@@ -52,7 +52,7 @@ const en: Messages = {
   },
   topbar: {
     searchCollection: "Search a card, a passcode…",
-    searchDatabase: "Search the whole catalogue…",
+    searchDatabase: "Search the database…",
     searchDisabled: "Import the catalogue first",
     clearSearch: "Clear the search",
     undo: "Undo (Ctrl+Z)",

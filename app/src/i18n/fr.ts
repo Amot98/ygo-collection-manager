@@ -56,7 +56,7 @@ const fr = {
   },
   topbar: {
     searchCollection: "Rechercher une carte, un passcode…",
-    searchDatabase: "Rechercher dans tout le catalogue…",
+    searchDatabase: "Rechercher dans la database…",
     searchDisabled: "Importez d'abord le catalogue",
     clearSearch: "Effacer la recherche",
     undo: "Annuler (Ctrl+Z)",
