@@ -109,8 +109,6 @@ const en: Messages = {
     ownershipMissing: "Missing",
     banlist: "Banlist",
     frame: "Card type",
-    monsterFilters: "Monster filters",
-    monsterHint: "shown because a monster type is checked",
     attribute: "Attribute",
     type: "Type",
     ability: "Ability",

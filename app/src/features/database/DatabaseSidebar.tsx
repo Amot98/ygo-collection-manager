@@ -1,5 +1,4 @@
 import { useSearch } from "@tanstack/react-router";
-import { Info } from "lucide-react";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import type { Attribute, Frame } from "@/bindings";
@@ -176,10 +175,6 @@ export function DatabaseSidebar() {
       )}
       {monsters && (
         <section className="my-3 flex flex-col rounded-md border border-border bg-surface-sunken px-3">
-          <p className="flex items-center gap-1.5 pt-3 text-caption text-fg-secondary">
-            <Info aria-hidden className="size-3.5" />
-            {t("filters.monsterFilters")} · {t("filters.monsterHint")}
-          </p>
           <FilterGroup title={t("filters.attribute")} count={search.attribute?.length ?? 0}>
             <PillGroup<Attribute>
               label={t("filters.attribute")}

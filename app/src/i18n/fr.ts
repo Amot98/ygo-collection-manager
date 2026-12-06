@@ -113,8 +113,6 @@ const fr = {
     ownershipMissing: "Manquantes",
     banlist: "Banlist",
     frame: "Type de carte",
-    monsterFilters: "Filtres de monstre",
-    monsterHint: "affichés car un type de monstre est coché",
     attribute: "Attribut",
     type: "Type",
     ability: "Capacité",
