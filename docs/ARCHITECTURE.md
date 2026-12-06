@@ -86,7 +86,8 @@ crates/ygo-core/src/
   prices/                     fichiers Cardmarket, rapprochement, instantanés, requêtes
   imports/                    registre des tâches, étapes, verrou, annulation
   images.rs                   cache, téléchargement à la demande
-  settings.rs
+  settings.rs                 préférences
+  themes.rs                   thèmes personnalisés : nom, 4 couleurs, retouches ; validation
 crates/ygo-cli/               outil de développement : une opération du cœur, en JSON
 src-tauri/src/
   lib.rs, commands/*.rs       une fonction par commande, validation d'entrée → ygo-core
@@ -214,6 +215,10 @@ create index idx_card_prices_passcode on card_prices (snapshot_id, passcode);
 create table settings (key text primary key, value_json text not null);
 ```
 
+`settings` tient deux clés : `preferences` (langues, mode, thème actif, preset du formulaire…) et
+`themes` (les thèmes modifiés ou créés, et les thèmes fournis supprimés, en JSON). Une valeur illisible est journalisée et lue
+comme la valeur par défaut, sans bloquer l'application.
+
 Enums en `text` sans `check` (une nouvelle rareté = une constante Rust). Une base écrite par une
 version plus récente de l'application refuse de s'ouvrir avec `DATABASE_TOO_NEW`.
 
@@ -249,6 +254,17 @@ version plus récente de l'application refuse de s'ouvrir avec `DATABASE_TOO_NEW
   sont lus **en place** et en flux ; chaque emplacement est vérifié avant de démarrer ; le nouvel
   instantané est écrit en **une transaction** : tant qu'il n'est pas validé, les prix précédents
   restent les prix courants. Ce qui n'est pas rapproché est compté, jamais deviné.
+
+- **Thèmes** : le cœur stocke le choix de l'utilisateur — un nom, quatre couleurs (`#RRGGBB`),
+  d'éventuelles retouches par token et par mode — jamais la palette dérivée : le front la recalcule
+  à chaque chargement (`app/src/theme/derive.ts`), si bien qu'une amélioration de la dérivation
+  profite aux thèmes existants. Les deux thèmes fournis se modifient (un enregistrement sous leur
+  id), se suppriment et se rétablissent tels que livrés ; tant que leurs couleurs n'ont pas changé,
+  le front les dessine avec leur palette exacte de `tokens.json`. Noms uniques sans tenir compte de
+  la casse ; les noms des thèmes fournis leur restent réservés, même renommés ou supprimés, pour
+  qu'un rétablissement ne crée jamais de doublon. Le dernier thème ne se supprime pas ; supprimer
+  le thème actif passe au premier thème restant dans la même transaction. Les thèmes ne passent
+  pas par le journal de la collection.
 
 ## 7. Événements et protocole
 

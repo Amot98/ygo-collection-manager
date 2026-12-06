@@ -1,0 +1,32 @@
+{
+  "$comment": "Palette token (tokens.json path) → CSS variable --ygo-<name>. Read by scripts/build-tokens.mjs for the built-in themes and by src/theme/derive.ts for custom ones.",
+  "vars": {
+    "background.default": "background",
+    "background.paper": "paper",
+    "surface.main": "surface",
+    "surface.elevated": "surface-elevated",
+    "surface.hover": "surface-hover",
+    "surface.sunken": "surface-sunken",
+    "surface.field": "field",
+    "border.default": "border",
+    "border.active": "border-active",
+    "text.primary": "fg",
+    "text.secondary": "fg-secondary",
+    "text.disabled": "fg-disabled",
+    "primary.main": "primary",
+    "primary.text": "primary-text",
+    "primary.contrastText": "primary-fg",
+    "secondary.main": "secondary",
+    "secondary.text": "secondary-text",
+    "secondary.contrastText": "secondary-fg",
+    "accent.main": "accent",
+    "accent.text": "accent-text",
+    "success.main": "success",
+    "warning.main": "warning",
+    "error.main": "error",
+    "error.contrastText": "error-fg",
+    "info.main": "info",
+    "backdrop": "backdrop",
+    "shadowColor": "shadow-color"
+  }
+}

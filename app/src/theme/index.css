@@ -143,6 +143,12 @@
   --spacing-dialog-history: 760px;
   --spacing-dialog-bulk: 640px;
   --spacing-dialog-welcome: 600px;
+  /* The theme editor: its form column, and the application drawn in its preview, at full size
+     before it is scaled down to the column. */
+  --spacing-theme-form: 440px;
+  --spacing-theme-preview-min: 480px;
+  --spacing-preview-app-w: 1320px;
+  --spacing-preview-app-h: 600px;
 }
 
 @layer base {
@@ -195,6 +201,11 @@
 /* Gallery: as many 196 px columns as fit. */
 @utility grid-cols-gallery {
   grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+}
+
+/* Preferences › Theme: as many 200 px theme cards as fit. */
+@utility grid-cols-themes {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
 }
 
 @utility bg-rarity-foil {

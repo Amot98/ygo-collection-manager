@@ -1,4 +1,4 @@
-import { Link, Outlet } from "@tanstack/react-router";
+import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import {
   Database,
   HardDrive,
@@ -60,6 +60,18 @@ function Shell() {
   const { t } = useTranslation();
   const space = useSpace();
   const { widths, setWidth, reset } = useStoredWidths("ygo.layout.sidebar", SIDEBAR_DEFAULT, SIDEBAR_LIMITS);
+  const fullPage = useRouterState({ select: (s) => s.location.pathname.startsWith("/settings/themes/") });
+  // The theme editor takes the whole window: it needs the width for its preview.
+  if (fullPage) {
+    return (
+      <div className="flex h-full flex-col">
+        <main className="min-h-0 flex-1 overflow-auto bg-background">
+          <Outlet />
+        </main>
+        <Overlays />
+      </div>
+    );
+  }
   return (
     <div className="flex h-full">
       <aside

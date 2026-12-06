@@ -21,3 +21,12 @@ export function notifyError(error: unknown) {
 export function notifySuccess(title: string, options: { description?: string; action?: ToastAction } = {}) {
   toast.success(title, { duration: 6000, description: options.description, action: options.action });
 }
+
+export function notifyInfo(title: string, options: { description?: string; action?: ToastAction } = {}) {
+  toast.info(title, { duration: 6000, description: options.description, action: options.action });
+}
+
+/** A failure worded by the screen (not from an error code), with an action such as « Réessayer ». */
+export function notifyFailure(title: string, options: { description?: string; action?: ToastAction } = {}) {
+  toast.error(title, { duration: 8000, description: options.description, action: options.action });
+}

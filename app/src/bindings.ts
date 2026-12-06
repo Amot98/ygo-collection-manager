@@ -10,6 +10,18 @@ export const commands = {
 	getAppInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo>("get_app_info", undefined, options),
 	getSettings: (options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("get_settings", undefined, options),
 	updateSettings: (patch: SettingsPatch_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("update_settings", { patch }, options),
+	listThemes: (options?: InvokeOptions) => __TAURI_INVOKE<ThemeLibrary_Serialize>("list_themes", undefined, options),
+	createTheme: (theme: ThemeInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CustomTheme_Serialize>("create_theme", { theme }, options),
+	updateTheme: (id: string, theme: ThemeInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CustomTheme_Serialize>("update_theme", { id, theme }, options),
+	/**
+	 *  Built-in themes included; deleting the active theme moves the preferences to the first theme
+	 *  left. Returns the stored record, if the theme had one, for « Annuler ».
+	 */
+	deleteTheme: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<CustomTheme_Serialize | null>("delete_theme", { id }, options),
+	/**  « Annuler » after a deletion: the theme comes back with its id. */
+	restoreTheme: (theme: CustomTheme_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CustomTheme_Serialize>("restore_theme", { theme }, options),
+	/**  A built-in theme as shipped: listed again, its edits dropped. */
+	resetBuiltinTheme: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("reset_builtin_theme", { id }, options),
 	/**  Opens `~/.ygo` in the system file manager. */
 	openDataDir: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_data_dir", undefined, options),
 	getCollectionSummary: (options?: InvokeOptions) => __TAURI_INVOKE<CollectionSummary_Serialize>("get_collection_summary", undefined, options),
@@ -677,6 +689,29 @@ export type CollectionSummary_Serialize = {
 /**  Condition, best to worst. */
 export type Condition = "MT" | "NM" | "EX" | "GD" | "LP" | "PL" | "PO";
 
+/**  A stored theme: one the user made (a UUID id), or a built-in one they edited (its id). */
+export type CustomTheme = CustomTheme_Serialize | CustomTheme_Deserialize;
+
+/**  A stored theme: one the user made (a UUID id), or a built-in one they edited (its id). */
+export type CustomTheme_Deserialize = {
+	id: string,
+	name: string,
+	seeds: ThemeSeeds,
+	overrides?: ThemeOverrides_Deserialize,
+	createdAt: string,
+	updatedAt: string,
+};
+
+/**  A stored theme: one the user made (a UUID id), or a built-in one they edited (its id). */
+export type CustomTheme_Serialize = {
+	id: string,
+	name: string,
+	seeds: ThemeSeeds,
+	overrides: ThemeOverrides_Serialize,
+	createdAt: string,
+	updatedAt: string,
+};
+
 export type ErrorCode = "VALIDATION" | "NOT_FOUND" | "CONFLICT_PRINTING" | "STALE_VERSION" | "NOTHING_TO_UNDO" | "NOTHING_TO_REDO" | "IMPORT_RUNNING" | "IMPORT_NOT_CANCELLABLE" | "CSV_EMPTY" | "CSV_MISSING_COLUMNS" | "CSV_INVALID_ROWS" | "CSV_ENCODING" | "PRICE_FILE_WRONG_KIND" | "PRICE_FILE_UNREADABLE" | "UPSTREAM_UNAVAILABLE" | "UPSTREAM_NOT_FOUND" | "FILE_IO" | "DATABASE_TOO_NEW" | "UPDATE_FAILED" | "INTERNAL";
 
 export type ExportOutcome = {
@@ -1052,7 +1087,8 @@ export type SettingsPatch = SettingsPatch_Serialize | SettingsPatch_Deserialize;
 export type SettingsPatch_Deserialize = {
 	uiLanguage?: UiLanguage | null,
 	cardLanguage?: CardLanguage | null,
-	theme?: ThemeId | null,
+	/**  Refused unless it names a built-in theme or an existing custom theme. */
+	theme?: string | null,
 	mode?: ThemeMode | null,
 	formPreset?: FormPreset_Deserialize | null,
 	welcomeSeen?: boolean | null,
@@ -1063,7 +1099,8 @@ export type SettingsPatch_Deserialize = {
 export type SettingsPatch_Serialize = {
 	uiLanguage: UiLanguage | null,
 	cardLanguage: CardLanguage | null,
-	theme: ThemeId | null,
+	/**  Refused unless it names a built-in theme or an existing custom theme. */
+	theme: string | null,
 	mode: ThemeMode | null,
 	formPreset?: FormPreset_Serialize | null,
 	welcomeSeen: boolean | null,
@@ -1073,7 +1110,8 @@ export type SettingsPatch_Serialize = {
 export type Settings_Deserialize = {
 	uiLanguage: UiLanguage,
 	cardLanguage: CardLanguage,
-	theme: ThemeId,
+	/**  A built-in theme (`darkMagician`, `blueEyes`) or the id of a custom theme ([`themes`]). */
+	theme: string,
 	mode: ThemeMode,
 	/**  The card form's remembered values ("Enregistrer les paramètres"). */
 	formPreset?: FormPreset_Deserialize | null,
@@ -1088,7 +1126,8 @@ export type Settings_Deserialize = {
 export type Settings_Serialize = {
 	uiLanguage: UiLanguage,
 	cardLanguage: CardLanguage,
-	theme: ThemeId,
+	/**  A built-in theme (`darkMagician`, `blueEyes`) or the id of a custom theme ([`themes`]). */
+	theme: string,
 	mode: ThemeMode,
 	/**  The card form's remembered values ("Enregistrer les paramètres"). */
 	formPreset: FormPreset_Serialize | null,
@@ -1135,9 +1174,67 @@ export type StageProgress_Serialize = {
 
 export type Subtype = "FLIP" | "GEMINI" | "SPIRIT" | "TOON" | "TUNER" | "UNION";
 
-export type ThemeId = "darkMagician" | "blueEyes";
+/**  What the editor sends: everything but the id and the timestamps. */
+export type ThemeInput = ThemeInput_Serialize | ThemeInput_Deserialize;
+
+/**  What the editor sends: everything but the id and the timestamps. */
+export type ThemeInput_Deserialize = {
+	name: string,
+	seeds: ThemeSeeds,
+	overrides?: ThemeOverrides_Deserialize | null,
+};
+
+/**  What the editor sends: everything but the id and the timestamps. */
+export type ThemeInput_Serialize = {
+	name: string,
+	seeds: ThemeSeeds,
+	overrides?: ThemeOverrides_Serialize | null,
+};
+
+/**  Everything stored about themes. */
+export type ThemeLibrary = ThemeLibrary_Serialize | ThemeLibrary_Deserialize;
+
+/**  Everything stored about themes. */
+export type ThemeLibrary_Deserialize = {
+	/**  Edited built-in themes and the user's own, by creation date. */
+	themes?: CustomTheme_Deserialize[],
+	/**  Built-in themes the user removed. */
+	removedBuiltins?: string[],
+};
+
+/**  Everything stored about themes. */
+export type ThemeLibrary_Serialize = {
+	/**  Edited built-in themes and the user's own, by creation date. */
+	themes: CustomTheme_Serialize[],
+	/**  Built-in themes the user removed. */
+	removedBuiltins: string[],
+};
 
 export type ThemeMode = "dark" | "light";
+
+/**  Retouched tokens per mode: token path → `#RRGGBB`. */
+export type ThemeOverrides = ThemeOverrides_Serialize | ThemeOverrides_Deserialize;
+
+/**  Retouched tokens per mode: token path → `#RRGGBB`. */
+export type ThemeOverrides_Deserialize = {
+	dark?: { [key in string]: string },
+	light?: { [key in string]: string },
+};
+
+/**  Retouched tokens per mode: token path → `#RRGGBB`. */
+export type ThemeOverrides_Serialize = {
+	dark: { [key in string]: string },
+	light: { [key in string]: string },
+};
+
+/**  The four colours a palette is derived from, `#RRGGBB` in capitals. */
+export type ThemeSeeds = {
+	primary: string,
+	secondary: string,
+	accent: string,
+	/**  Tints backgrounds, surfaces and borders: only its hue and saturation count. */
+	neutral: string,
+};
 
 export type UiLanguage = "fr" | "en";
 

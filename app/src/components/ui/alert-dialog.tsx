@@ -14,6 +14,7 @@ export function ConfirmDialog({
   onConfirm,
   pending = false,
   tone = "danger",
+  emphasis = "confirm",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -25,6 +26,9 @@ export function ConfirmDialog({
   onConfirm: () => void;
   pending?: boolean;
   tone?: "danger" | "primary";
+  /** Which answer is the main button: `cancel` when staying is the safe, expected answer
+   * (« Continuer l'édition »), the confirmation then shown as a text button. */
+  emphasis?: "confirm" | "cancel";
 }) {
   const { t } = useTranslation();
   return (
@@ -38,10 +42,20 @@ export function ConfirmDialog({
           </AlertDialogPrimitive.Description>
           <div className="flex justify-end gap-2">
             <AlertDialogPrimitive.Cancel asChild>
-              <Button variant="text">{cancelLabel ?? t("common.cancel")}</Button>
+              <Button variant={emphasis === "cancel" ? "contained" : "text"}>
+                {cancelLabel ?? t("common.cancel")}
+              </Button>
             </AlertDialogPrimitive.Cancel>
             <Button
-              variant={tone === "danger" ? "dangerSolid" : "contained"}
+              variant={
+                emphasis === "cancel"
+                  ? tone === "danger"
+                    ? "dangerText"
+                    : "text"
+                  : tone === "danger"
+                    ? "dangerSolid"
+                    : "contained"
+              }
               loading={pending}
               onClick={onConfirm}
             >

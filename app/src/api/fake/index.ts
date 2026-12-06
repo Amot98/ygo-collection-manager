@@ -8,6 +8,7 @@
  */
 import type {
   AppInfo,
+  CustomTheme_Serialize as CustomTheme,
   CollectionCard_Serialize as CollectionCard,
   Settings_Serialize as Settings,
   SettingsPatch_Deserialize as SettingsPatch,
@@ -16,6 +17,7 @@ import { CoreError, type CoreApi } from "@/api/core";
 import { FakeCatalogue } from "@/api/fake/catalogue";
 import { FakeCollection } from "@/api/fake/collection";
 import { SAMPLE_COLLECTION } from "@/api/fake/fixtures";
+import { FakeThemes, SAMPLE_THEMES } from "@/api/fake/themes";
 
 export const SCENARIOS = [
   "default",
@@ -26,6 +28,8 @@ export const SCENARIOS = [
   "import-failing",
   "slow",
   "update-available",
+  "themes-unavailable",
+  "missing-theme",
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -43,6 +47,8 @@ export type FakeCoreOptions = {
   files?: Map<string, string>;
   /** Milliseconds per simulated import step (400 by default). */
   importStep?: number;
+  /** The custom themes to start from; the sample theme « Écarlate » by default. */
+  themes?: CustomTheme[];
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -73,6 +79,11 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
   );
 
   const catalogue = new FakeCatalogue(collection, fresh, options.importStep);
+  const themes = new FakeThemes(options.themes ?? (fresh ? [] : SAMPLE_THEMES), () =>
+    new Date().toISOString().replace("Z", "000Z"),
+  );
+  // `missing-theme`: the preferences name a custom theme that is no longer there.
+  if (scenario === "missing-theme") settings = { ...settings, theme: "0193a3c4-0000-7000-8000-000000000000" };
 
   const appInfo: AppInfo = {
     version: "1.0.0",
@@ -102,6 +113,13 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     getSettings: () => call(() => settings),
     updateSettings: (patch: SettingsPatch) =>
       call(() => {
+        if (patch.theme != null && !themes.exists(patch.theme)) {
+          throw new CoreError({
+            code: "VALIDATION",
+            message: "Unknown theme",
+            fields: [{ path: "theme", code: "unknown_value", value: patch.theme }],
+          });
+        }
         const next = { ...settings };
         for (const [key, value] of Object.entries(patch) as [keyof Settings, unknown][]) {
           if (value === undefined) continue;
@@ -112,6 +130,30 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
         return settings;
       }),
     openDataDir: () => call(() => null),
+    listThemes: () =>
+      call(() => {
+        if (scenario === "themes-unavailable")
+          throw new CoreError({ code: "INTERNAL", message: "Simulated failure while reading", fields: [] });
+        return themes.list();
+      }),
+    createTheme: (theme) => call(() => themes.create(theme), write),
+    updateTheme: (id, theme) => call(() => themes.update(id, theme), write),
+    deleteTheme: (id) =>
+      call(() => {
+        const { record, fallback } = themes.delete(id);
+        if (settings.theme === id) settings = { ...settings, theme: fallback };
+        return record;
+      }, write),
+    restoreTheme: (theme) =>
+      call(
+        () =>
+          themes.restore({
+            ...theme,
+            overrides: { dark: theme.overrides?.dark ?? {}, light: theme.overrides?.light ?? {} },
+          }),
+        write,
+      ),
+    resetBuiltinTheme: (id) => call(() => themes.resetBuiltin(id), write),
 
     getCollectionSummary: () => call(() => collection.summary()),
     searchCollection: (query) => call(() => collection.search(query)),

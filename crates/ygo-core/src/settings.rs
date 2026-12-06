@@ -5,8 +5,9 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult, FieldError};
 use crate::storage::Db;
+use crate::themes::{self, DEFAULT_THEME};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "lowercase")]
@@ -41,13 +42,6 @@ impl CardLanguage {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub enum ThemeId {
-    DarkMagician,
-    BlueEyes,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "lowercase")]
 pub enum ThemeMode {
     Dark,
@@ -59,7 +53,8 @@ pub enum ThemeMode {
 pub struct Settings {
     pub ui_language: UiLanguage,
     pub card_language: CardLanguage,
-    pub theme: ThemeId,
+    /// A built-in theme (`darkMagician`, `blueEyes`) or the id of a custom theme ([`themes`]).
+    pub theme: String,
     pub mode: ThemeMode,
     /// The card form's remembered values ("Enregistrer les paramètres").
     pub form_preset: Option<FormPreset>,
@@ -80,7 +75,7 @@ impl Default for Settings {
         Self {
             ui_language: UiLanguage::Fr,
             card_language: CardLanguage::Fr,
-            theme: ThemeId::DarkMagician,
+            theme: DEFAULT_THEME.to_owned(),
             mode: ThemeMode::Dark,
             form_preset: None,
             welcome_seen: false,
@@ -112,7 +107,8 @@ pub struct FormPreset {
 pub struct SettingsPatch {
     pub ui_language: Option<UiLanguage>,
     pub card_language: Option<CardLanguage>,
-    pub theme: Option<ThemeId>,
+    /// Refused unless it names a built-in theme or an existing custom theme.
+    pub theme: Option<String>,
     pub mode: Option<ThemeMode>,
     #[serde(default, with = "double_option")]
     #[specta(optional, type = Option<FormPreset>)]
@@ -130,6 +126,13 @@ pub fn get(db: &Db) -> AppResult<Settings> {
 pub fn update(db: &Db, patch: SettingsPatch) -> AppResult<Settings> {
     db.write(|tx| {
         let mut settings = read(tx)?;
+        if let Some(theme) = &patch.theme
+            && !themes::exists(tx, theme)?
+        {
+            return Err(AppError::validation("Unknown theme").with_fields(vec![
+                FieldError::new("theme", "unknown_value").with_value(theme),
+            ]));
+        }
         if let Some(value) = patch.ui_language {
             settings.ui_language = value;
         }
@@ -151,16 +154,21 @@ pub fn update(db: &Db, patch: SettingsPatch) -> AppResult<Settings> {
         if let Some(value) = patch.check_updates {
             settings.check_updates = value;
         }
-        tx.execute(
-            "insert into settings (key, value_json) values (?1, ?2)
-             on conflict (key) do update set value_json = excluded.value_json",
-            params![KEY, serde_json::to_string(&settings)?],
-        )?;
+        write(tx, &settings)?;
         Ok(settings)
     })
 }
 
-fn read(connection: &Connection) -> AppResult<Settings> {
+pub(crate) fn write(connection: &Connection, settings: &Settings) -> AppResult<()> {
+    connection.execute(
+        "insert into settings (key, value_json) values (?1, ?2)
+         on conflict (key) do update set value_json = excluded.value_json",
+        params![KEY, serde_json::to_string(settings)?],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn read(connection: &Connection) -> AppResult<Settings> {
     let stored: Option<String> = connection
         .query_row(
             "select value_json from settings where key = ?1",
@@ -221,13 +229,20 @@ mod tests {
             serde_json::from_str(r#"{"mode":"light","formPreset":{"language":"EN"}}"#).unwrap();
         let updated = update(&db, patch).unwrap();
         assert_eq!(updated.mode, ThemeMode::Light);
-        assert_eq!(updated.theme, ThemeId::DarkMagician);
+        assert_eq!(updated.theme, "darkMagician");
         assert!(updated.form_preset.is_some());
 
         let keep: SettingsPatch = serde_json::from_str(r#"{"theme":"blueEyes"}"#).unwrap();
         assert!(
             update(&db, keep).unwrap().form_preset.is_some(),
             "an absent key keeps the preset"
+        );
+
+        let unknown: SettingsPatch = serde_json::from_str(r#"{"theme":"nope"}"#).unwrap();
+        assert_eq!(
+            update(&db, unknown).unwrap_err().code,
+            crate::ErrorCode::Validation,
+            "a theme that does not exist is refused"
         );
 
         let clear: SettingsPatch = serde_json::from_str(r#"{"formPreset":null}"#).unwrap();

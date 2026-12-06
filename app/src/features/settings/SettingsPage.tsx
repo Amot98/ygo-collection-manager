@@ -2,7 +2,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { ArrowLeft, Download, FolderOpen, Layers, Palette, ScrollText } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { CardLanguage, ThemeId, ThemeMode, UiLanguage } from "@/bindings";
+import type { CardLanguage, ThemeMode, UiLanguage } from "@/bindings";
 import { useAppInfo, useCheckUpdate, useOpenDataDir, useSettings, useUpdateSettings } from "@/api/queries";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { DataSettings } from "@/features/settings/DataSettings";
 import { ReleaseNotes } from "@/features/settings/ReleaseNotes";
 import { cn } from "@/lib/cn";
 import { SETTINGS_TABS } from "@/features/settings/tabs";
-import { THEME_SWATCHES, THEMES } from "@/theme/themes";
+import { ThemePicker } from "@/features/settings/themes/ThemePicker";
 
 const TAB_ICON = { preferences: Palette, collection: Layers, data: Download, releases: ScrollText } as const;
 
@@ -109,19 +109,8 @@ function Preferences() {
         />
       </SettingRow>
 
-      <SettingRow label={t("settings.theme")} hint={t("settings.themeHint")}>
-        <div role="group" aria-label={t("settings.theme")} className="flex gap-3">
-          {THEMES.map((theme) => (
-            <ThemeCard
-              key={theme.id}
-              id={theme.id}
-              label={t(theme.labelKey)}
-              mode={settings.mode}
-              active={settings.theme === theme.id}
-              onSelect={() => update.mutate({ theme: theme.id })}
-            />
-          ))}
-        </div>
+      <SettingRow label={t("settings.theme")} hint={t("settings.themeHint")} stacked>
+        <ThemePicker active={settings.theme} mode={settings.mode} />
       </SettingRow>
 
       <SettingRow label={t("update.title")} hint={t("update.hint")}>
@@ -166,50 +155,25 @@ function Updates({ checkUpdates, onToggle }: { checkUpdates: boolean; onToggle: 
   );
 }
 
-function SettingRow({ label, hint, children }: { label: string; hint: string; children: ReactNode }) {
+function SettingRow({
+  label,
+  hint,
+  stacked = false,
+  children,
+}: {
+  label: string;
+  hint: string;
+  /** Label above the control, which takes the full width (the theme cards). */
+  stacked?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="flex items-center justify-between gap-6 p-4">
+    <div className={cn("flex gap-6 p-4", stacked ? "flex-col gap-3" : "items-center justify-between")}>
       <div className="flex flex-col">
         <span className="text-body-strong">{label}</span>
         <span className="text-caption text-fg-secondary">{hint}</span>
       </div>
       {children}
     </div>
-  );
-}
-
-function ThemeCard({
-  id,
-  label,
-  mode,
-  active,
-  onSelect,
-}: {
-  id: ThemeId;
-  label: string;
-  mode: ThemeMode;
-  active: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      data-theme-card={id}
-      onClick={onSelect}
-      className={cn(
-        "flex flex-col gap-2 rounded-md border p-2 text-left text-caption",
-        active ? "border-border-active bg-primary/12" : "border-border hover:bg-surface-hover",
-      )}
-    >
-      {/* The swatch strip renders in the card's own theme: the palette variables are scoped by
-          these two attributes, not only on <html>. */}
-      <span className="flex h-6 overflow-hidden rounded-sm" data-theme={id} data-mode={mode}>
-        {THEME_SWATCHES.map((swatch) => (
-          <span key={swatch} className={cn("w-8", swatch)} />
-        ))}
-      </span>
-      {label}
-    </button>
   );
 }

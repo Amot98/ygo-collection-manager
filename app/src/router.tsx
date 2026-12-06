@@ -14,6 +14,7 @@ import { DatabasePage } from "@/features/database/DatabasePage";
 import { parseDatabaseSearch } from "@/features/database/search";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { SETTINGS_TABS, type SettingsTab } from "@/features/settings/tabs";
+import { ThemeEditorPage } from "@/features/settings/themes/ThemeEditorPage";
 
 /**
  * Routes. The window has no address bar, so history lives in memory; filters,
@@ -56,6 +57,21 @@ const settingsRoute = createRoute({
   component: SettingsPage,
 });
 
+/** The theme editor: a new theme (optionally a copy of `from`), or an existing custom theme. */
+export const newThemeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/themes/new",
+  validateSearch: (search: Record<string, unknown>): { from?: string } =>
+    typeof search.from === "string" ? { from: search.from } : {},
+  component: ThemeEditorPage,
+});
+
+export const editThemeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/themes/$themeId",
+  component: ThemeEditorPage,
+});
+
 /** Every domain component in every variant: what the screenshot tests compare. */
 const galleryRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -68,6 +84,8 @@ const routeTree = rootRoute.addChildren([
   collectionRoute,
   databaseRoute,
   settingsRoute,
+  newThemeRoute,
+  editThemeRoute,
   galleryRoute,
 ]);
 

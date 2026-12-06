@@ -19,21 +19,27 @@ import type {
   CatalogueImportRequest,
   CatalogueQuery_Deserialize as CatalogueQuery,
   CollectionQuery_Deserialize as CollectionQuery,
+  CustomTheme_Serialize as CustomTheme,
   FilterScope,
   ImportJob_Serialize as ImportJob,
   ImportMode,
   PriceImportRequest,
   SaveFilter,
   SettingsPatch_Deserialize as SettingsPatch,
+  Settings_Serialize as Settings,
+  ThemeInput_Deserialize as ThemeInput,
+  ThemeLibrary_Serialize as ThemeLibrary,
   UpsertCard_Deserialize as UpsertCard,
 } from "@/bindings";
 import { useCore } from "@/api/CoreProvider";
 import { notifyError, notifySuccess } from "@/api/notify";
 import i18n from "@/i18n";
+import { availableThemes } from "@/theme/library";
 
 export const queryKeys = {
   appInfo: ["app-info"] as const,
   settings: ["settings"] as const,
+  themes: ["themes"] as const,
   update: ["update"] as const,
   summary: ["collection", "summary"] as const,
   collection: (query: CollectionQuery) => ["collection", "search", query] as const,
@@ -84,6 +90,107 @@ export function useUpdateSettings() {
   return useMutation({
     mutationFn: (patch: SettingsPatch) => core.updateSettings(patch),
     onSuccess: (settings) => queryClient.setQueryData(queryKeys.settings, settings),
+    onError: notifyError,
+  });
+}
+
+// ── themes ──────────────────────────────────────────────────────────────────────────────────
+
+function upsertTheme(queryClient: QueryClient, theme: CustomTheme) {
+  queryClient.setQueryData<ThemeLibrary>(queryKeys.themes, (library) => {
+    const themes = library?.themes ?? [];
+    return {
+      removedBuiltins: (library?.removedBuiltins ?? []).filter((id) => id !== theme.id),
+      themes: themes.some((t) => t.id === theme.id)
+        ? themes.map((t) => (t.id === theme.id ? theme : t))
+        : [...themes, theme],
+    };
+  });
+}
+
+/** What the core stores about themes: edited built-in ones and the user's own, and the built-in
+ * ones removed. */
+export function useThemeLibrary() {
+  const core = useCore();
+  // A failed read is retried by « Réessayer » only, not by each screen that mounts.
+  return useQuery({
+    queryKey: queryKeys.themes,
+    queryFn: () => core.listThemes(),
+    staleTime: Infinity,
+    retryOnMount: false,
+  });
+}
+
+/** Creates (no `id`) or replaces a theme. Errors are the editor's to show (name taken, save
+ * failed), so nothing is toasted here. */
+export function useSaveTheme() {
+  const core = useCore();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, theme }: { id?: string; theme: ThemeInput }) =>
+      id ? core.updateTheme(id, theme) : core.createTheme(theme),
+    // In the cache at once, so the theme can be applied before the list is read again.
+    onSuccess: (saved) => {
+      upsertTheme(queryClient, saved);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.themes });
+    },
+  });
+}
+
+/** Deleting the active theme also moves the preferences to the first theme left. */
+export function useDeleteTheme() {
+  const core = useCore();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => core.deleteTheme(id),
+    onSuccess: (_record, id) => {
+      // As the core did, before the list changes, so the window never shows a missing theme.
+      const fallback = availableThemes(queryClient.getQueryData<ThemeLibrary>(queryKeys.themes)).find(
+        (other) => other !== id,
+      );
+      queryClient.setQueryData<Settings>(queryKeys.settings, (settings) =>
+        settings?.theme === id && fallback ? { ...settings, theme: fallback } : settings,
+      );
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.themes }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.settings }),
+      ]);
+    },
+    onError: notifyError,
+  });
+}
+
+/** « Annuler » after a deletion: the stored record back, id and dates kept. */
+export function useRestoreTheme() {
+  const core = useCore();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (theme: CustomTheme) => core.restoreTheme(theme),
+    onSuccess: (restored) => {
+      upsertTheme(queryClient, restored);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.themes });
+    },
+    onError: notifyError,
+  });
+}
+
+/** A built-in theme as shipped: listed again, its edits dropped. */
+export function useResetBuiltinTheme() {
+  const core = useCore();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => core.resetBuiltinTheme(id),
+    onSuccess: (_nothing, id) => {
+      queryClient.setQueryData<ThemeLibrary>(queryKeys.themes, (library) =>
+        library
+          ? {
+              themes: library.themes.filter((t) => t.id !== id),
+              removedBuiltins: library.removedBuiltins.filter((r) => r !== id),
+            }
+          : library,
+      );
+      return queryClient.invalidateQueries({ queryKey: queryKeys.themes });
+    },
     onError: notifyError,
   });
 }

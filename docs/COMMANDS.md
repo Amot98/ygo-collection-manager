@@ -41,7 +41,13 @@ champs sont en `camelCase` côté TypeScript.
 | `get_app_info` | — | `{ version, dataDir, firstLaunch, integrityOk }` |
 | `open_data_dir` | — | — (ouvre `~/.ygo` dans l'explorateur) |
 | `get_settings` | — | `Settings { uiLanguage, cardLanguage, theme, mode, formPreset?, welcomeSeen, checkUpdates }` |
-| `update_settings` | `Partial<Settings>` | `Settings` |
+| `update_settings` | `Partial<Settings>` | `Settings` ; `theme` doit être un thème fourni (`darkMagician`, `blueEyes`) ou l'id d'un thème personnalisé existant, sinon VALIDATION (`theme`, `unknown_value`) |
+| `list_themes` | — | `ThemeLibrary { themes: CustomTheme[], removedBuiltins: string[] }` — `CustomTheme { id, name, seeds: { primary, secondary, accent, neutral }, overrides: { dark, light }, createdAt, updatedAt }`, par date de création : les thèmes de l'utilisateur (id UUID) et les thèmes fournis qu'il a modifiés (leur id) ; `removedBuiltins` : les thèmes fournis supprimés |
+| `create_theme` | `{ theme: { name, seeds, overrides? } }` | `CustomTheme` ; VALIDATION : `name` `required` / `max_length` (32 après trim) / `taken` (même nom sans tenir compte de la casse ; les noms des thèmes fournis, dans les deux langues, restent réservés à chacun d'eux), `seeds.<x>` `invalid` (pas `#RRGGBB`), `overrides.<mode>.<token>` `unknown_value` (pas un des 20 tokens du thème) ou `invalid` |
+| `update_theme` | `{ id, theme }` | `CustomTheme` (mêmes validations, son propre nom n'est pas un doublon) ; un thème fourni modifié pour la première fois reçoit son enregistrement ; NOT_FOUND (thème inconnu ou supprimé) |
+| `delete_theme` | `{ id }` | l'enregistrement supprimé, ou `null` pour un thème fourni jamais modifié (pour « Annuler ») ; thèmes fournis compris ; si c'était le thème actif, les préférences passent au premier thème restant dans la même transaction ; NOT_FOUND ; VALIDATION `id` `last_theme` pour le dernier thème |
+| `restore_theme` | `{ theme: CustomTheme }` | `CustomTheme` remis tel quel (id et dates ; un thème fourni redevient listé) ; VALIDATION `id` `taken` s'il est déjà là |
+| `reset_builtin_theme` | `{ id }` | — ; un thème fourni tel que livré : de nouveau listé, ses modifications effacées ; NOT_FOUND si ce n'est pas un thème fourni |
 | `check_update` | — | `AvailableUpdate { version, currentVersion, date?, notes? }` ou `null` ; erreur `UPDATE_FAILED` |
 | `install_update` | — | ne revient pas : télécharge, vérifie la signature, lance l'installeur qui ferme et relance ygo ; progression par `update-progress` ; erreur `UPDATE_FAILED` |
 

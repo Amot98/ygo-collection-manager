@@ -1,8 +1,9 @@
-//! Application-level commands: information, preferences, the data folder.
+//! Application-level commands: information, preferences, themes, the data folder.
 
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 use ygo_core::settings::{self, Settings, SettingsPatch};
+use ygo_core::themes::{self, CustomTheme, ThemeInput, ThemeLibrary};
 use ygo_core::{AppError, AppInfo, Core};
 
 use super::CommandResult;
@@ -26,6 +27,53 @@ pub async fn update_settings(
     patch: SettingsPatch,
 ) -> CommandResult<Settings> {
     settings::update(core.db(), patch)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_themes(core: State<'_, Core>) -> CommandResult<ThemeLibrary> {
+    themes::list(core.db())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_theme(core: State<'_, Core>, theme: ThemeInput) -> CommandResult<CustomTheme> {
+    themes::create(core.db(), theme)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn update_theme(
+    core: State<'_, Core>,
+    id: String,
+    theme: ThemeInput,
+) -> CommandResult<CustomTheme> {
+    themes::update(core.db(), &id, theme)
+}
+
+/// Built-in themes included; deleting the active theme moves the preferences to the first theme
+/// left. Returns the stored record, if the theme had one, for « Annuler ».
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_theme(core: State<'_, Core>, id: String) -> CommandResult<Option<CustomTheme>> {
+    themes::delete(core.db(), &id)
+}
+
+/// « Annuler » after a deletion: the theme comes back with its id.
+#[tauri::command]
+#[specta::specta]
+pub async fn restore_theme(
+    core: State<'_, Core>,
+    theme: CustomTheme,
+) -> CommandResult<CustomTheme> {
+    themes::restore(core.db(), theme)
+}
+
+/// A built-in theme as shipped: listed again, its edits dropped.
+#[tauri::command]
+#[specta::specta]
+pub async fn reset_builtin_theme(core: State<'_, Core>, id: String) -> CommandResult<()> {
+    themes::reset_builtin(core.db(), &id)
 }
 
 /// Opens `~/.ygo` in the system file manager.

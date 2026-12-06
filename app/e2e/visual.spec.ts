@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 async function choose(page: Page, mode: string, theme: string) {
   await openApp(page, { path: "/settings/preferences" });
   await page.getByRole("group", { name: "Mode" }).getByRole("button", { name: mode }).click();
-  await page.getByRole("group", { name: "Thème" }).getByRole("button", { name: theme }).click();
+  await page.getByRole("group", { name: "Thème" }).getByRole("button", { name: theme, exact: true }).click();
 }
 
 test.describe("screens look like they did", () => {
@@ -43,6 +43,28 @@ test.describe("screens look like they did", () => {
     await openApp(page, { path: "/settings/data" });
     await expect(page.getByRole("heading", { name: "Import du catalogue" })).toBeVisible();
     await expect(page).toHaveScreenshot("settings-data.png");
+  });
+
+  test("preferences, theme cards", async ({ page }) => {
+    await openApp(page, { path: "/settings/preferences" });
+    await expect(page.getByRole("button", { name: "Écarlate", exact: true })).toBeVisible();
+    await expect(page).toHaveScreenshot("settings-preferences.png");
+  });
+
+  test("theme editor, new theme, dark preview", async ({ page }) => {
+    await openApp(page, { path: "/settings/themes/new" });
+    await expect(page.getByRole("button", { name: "Sombre · 7/7" })).toBeVisible();
+    await page.getByLabel("Nom du thème").blur();
+    await expect(page).toHaveScreenshot("theme-editor-dark.png");
+  });
+
+  test("theme editor, « Écarlate », light preview with an adjustment", async ({ page }) => {
+    await openApp(page, { path: "/settings/themes/0193a3c4-5d6e-7f80-9a1b-2c3d4e5f6a7b" });
+    await page.getByRole("button", { name: "Clair · 7/7" }).click();
+    await expect(page.getByText("Écart important", { exact: false })).toBeVisible();
+    await page.getByRole("button", { name: "Clair · 7/7" }).blur();
+    await expect(page).toHaveScreenshot("theme-editor-light.png", { fullPage: true });
+    await expectAccessible(page, "theme editor light");
   });
 
   test("component gallery", async ({ page }) => {

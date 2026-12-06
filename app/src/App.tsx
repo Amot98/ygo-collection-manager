@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { CoreApi } from "@/api/core";
 import { CoreProvider } from "@/api/CoreProvider";
-import { useSettings } from "@/api/queries";
+import { useThemeLibrary, useSettings } from "@/api/queries";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/misc";
@@ -34,12 +34,17 @@ export function App({ core, initialPath }: { core: CoreApi; initialPath?: string
   );
 }
 
-/** Nothing renders before the preferences are known: no flash of the wrong theme or language. */
+/** Nothing renders before the preferences and custom themes are known: no flash of the wrong
+ * theme or language. Custom themes that fail to load do not block: the built-in ones remain. */
 function Boot({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
   const settings = useSettings();
+  const themes = useThemeLibrary();
+  // Only the first answer is waited for: a later « Réessayer » must not unmount the window.
+  const [themesSettled, setThemesSettled] = useState(false);
+  if (!themesSettled && !themes.isPending) setThemesSettled(true);
 
-  if (settings.isPending) {
+  if (settings.isPending || (!themesSettled && settings.isSuccess)) {
     return (
       <p role="status" className="flex items-center gap-2 p-6 text-body text-fg-secondary">
         <Spinner />

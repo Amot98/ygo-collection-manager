@@ -21,7 +21,7 @@ describe("application shell on the simulated core", () => {
     expect(document.documentElement.dataset.mode).toBe("light");
 
     const themes = screen.getByRole("group", { name: "Thème" });
-    await user.click(within(themes).getByRole("button", { name: /Dragon Blanc/ }));
+    await user.click(within(themes).getByRole("button", { name: "Dragon Blanc aux Yeux Bleus" }));
     expect(document.documentElement.dataset.theme).toBe("blueEyes");
 
     await user.click(screen.getByRole("button", { name: "English" }));
@@ -29,6 +29,36 @@ describe("application shell on the simulated core", () => {
     expect(document.documentElement.lang).toBe("en");
 
     expect(await core.getSettings()).toMatchObject({ mode: "light", theme: "blueEyes", uiLanguage: "en" });
+  });
+
+  it("applies a custom theme from rules derived from its four colours", async () => {
+    const [sample] = (await createFakeCore().listThemes()).themes;
+    render(<App core={createFakeCore({ settings: { theme: sample?.id } })} />);
+    expect(await screen.findByRole("link", { name: /Ma collection/ })).toBeInTheDocument();
+    expect(document.documentElement.dataset.theme).toBe(sample?.id);
+    const rules = document.getElementById("ygo-custom-themes")?.textContent ?? "";
+    expect(rules).toContain(`[data-theme="${sample?.id}"][data-theme][data-mode="dark"]`);
+    expect(rules).toContain(`[data-theme="${sample?.id}"][data-theme][data-mode="light"]`);
+    expect(rules).toContain("--ygo-accent: #F2D25C;");
+  });
+
+  it("falls back on Magicien Sombre, once and saying so, when the active theme is gone", async () => {
+    const core = createFakeCore({ scenario: "missing-theme" });
+    render(<App core={core} />);
+    expect(
+      await screen.findByText(/Le thème choisi est introuvable, retour à Magicien Sombre/),
+    ).toBeInTheDocument();
+    expect(document.documentElement.dataset.theme).toBe("darkMagician");
+    expect(await core.getSettings()).toMatchObject({ theme: "darkMagician" });
+  });
+
+  it("keeps the built-in themes when the custom ones cannot be read", async () => {
+    render(
+      <App core={createFakeCore({ scenario: "themes-unavailable" })} initialPath="/settings/preferences" />,
+    );
+    expect(await screen.findByText("Thèmes personnalisés indisponibles")).toBeInTheDocument();
+    const themes = screen.getByRole("group", { name: "Thème" });
+    expect(within(themes).getByRole("button", { name: "Magicien Sombre" })).toBeInTheDocument();
   });
 
   it("explains an unreachable core and offers to retry", async () => {

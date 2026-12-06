@@ -17,8 +17,12 @@ test.describe("shell", () => {
 
     for (const mode of ["Sombre", "Clair"]) {
       await page.getByRole("group", { name: "Mode" }).getByRole("button", { name: mode }).click();
-      for (const theme of ["Magicien Sombre", "Dragon Blanc aux Yeux Bleus"]) {
-        await page.getByRole("group", { name: "Thème" }).getByRole("button", { name: theme }).click();
+      // Écarlate is the simulated core's custom theme: derived palettes are held to the same bar.
+      for (const theme of ["Magicien Sombre", "Dragon Blanc aux Yeux Bleus", "Écarlate"]) {
+        await page
+          .getByRole("group", { name: "Thème" })
+          .getByRole("button", { name: theme, exact: true })
+          .click();
         const results = await new AxeBuilder({ page }).analyze();
         const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
         expect(serious, `${mode} / ${theme}: ${serious.map((v) => v.id).join(", ")}`).toEqual([]);

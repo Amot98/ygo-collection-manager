@@ -13,8 +13,9 @@ Comment l'interface est pensée et ce qu'elle doit garder. Les règles d'écritu
    Aucune couleur ni taille en dur dans un composant (un script le vérifie) ; une dimension de mise
    en page qui revient devient un token nommé.
 3. **Plusieurs thèmes, deux modes.** « Magicien Sombre » et « Dragon Blanc aux Yeux Bleus », chacun
-   en sombre (défaut) et clair. Ajouter un thème = ajouter une palette ; changer de thème ou de mode
-   ne change que les couleurs.
+   en sombre (défaut) et clair, plus les thèmes que l'utilisateur crée ; tous se modifient et se
+   suppriment (§8). Changer de thème ou de
+   mode ne change que les couleurs.
 4. **Bilingue.** Interface FR (référence) et EN, langue des cartes réglée à part. Aucun libellé en
    dur ; prévoir +30 % de longueur en français, donc pas de largeur fixe sur un libellé.
 5. **Accessible (AA).** Contrastes vérifiés par un test, focus clavier visible partout,
@@ -49,7 +50,10 @@ dégradé), cadres de carte, attributs.
 - **Teintes** : `couleur/alpha`, avec des repères fixes — 8 % (fond d'alerte), 12 % (fond de puce,
   ligne sélectionnée), 15 % (actif), 18 % (bouton bascule actif), 35–45 % (bordures teintées).
 - **Contrastes** : tout couple texte/fond utilisé atteint 4,5:1 dans les quatre combinaisons ;
-  `app/src/theme/contrast.test.ts` le vérifie, et tout nouveau thème doit le passer.
+  `app/src/theme/contrast.test.ts` le vérifie, et tout nouveau thème doit le passer. Les palettes
+  dérivées des thèmes personnalisés sont tenues au même seuil (`derive.test.ts`, §8).
+- **Constantes d'un thème à l'autre** : les couleurs de statut (succès, avertissement, erreur,
+  info) et les couleurs métier (états, raretés, cadres, attributs, banlist).
 
 ## 3. Typographie, forme, élévation
 
@@ -153,7 +157,8 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
 - **Historique** : du plus récent au plus ancien, type (icône et couleur), nombre de cartes,
   détail (nom, fichier, champs modifiés), date relative ; « Annuler ce changement » (lui seul) et
   « Revenir ici » (lui et tous les plus récents).
-- **Paramètres** : Préférences (langues, mode, thème, mises à jour) ; Collection (import CSV
+- **Paramètres** : Préférences (langues, mode, thème — une carte par thème et « Créer un thème »,
+  §8 —, mises à jour) ; Collection (import CSV
   annulable, export, dossier des données) ; Données (contenu du catalogue, import du catalogue par
   portée, import des prix Cardmarket en trois fichiers avec liens de téléchargement, tâches
   récentes) ; Nouveautés (les notes de la version installée et des précédentes, la plus récente
@@ -190,3 +195,48 @@ Chaque état a un scénario du cœur simulé (`?scenario=`), testé et capturé.
 - **Valeur estimée** : calculée par le cœur, jamais recalculée par l'interface.
 - **Langue des cartes** : change les noms affichés sans changer l'interface.
 - **Liens** : nom → recherche ; set → filtre ; archétype → filtre ; Cardmarket → navigateur.
+
+## 8. Thèmes
+
+Un thème, c'est **un nom et quatre couleurs** : primaire, secondaire, accent et teinte
+des fonds (seules sa teinte et sa saturation comptent, plafonnée à 0,4). `app/src/theme/derive.ts`
+en déduit les 20 tokens du thème, en sombre et en clair ; les statuts et les couleurs métier ne
+changent pas. Le cœur stocke ces choix, pas la palette : elle est recalculée à chaque chargement.
+Les deux thèmes fournis sont des thèmes comme les autres — modifiables, renommables, supprimables
+— sauf qu'ils gardent leur palette exacte de `tokens.json` tant que leurs couleurs n'ont pas
+changé, et que « Rétablir l'original » les remet tels que livrés.
+
+- **Dérivation** : fonds, surfaces et bordures dans la teinte des fonds ; le texte coloré
+  (`*-text`) et le texte secondaire sont éclaircis (sombre) ou foncés (clair), teinte gardée,
+  jusqu'à 4,5:1 sur **toutes** les surfaces qui portent du texte, y compris teintées de leur
+  couleur (`bg-primary/18 text-primary-text`, ligne sélectionnée à 12 %) ; la bordure active
+  jusqu'à 3:1. Un ton moyen sur lequel ni le blanc ni le noir n'atteint 4,5:1 voit son fond de
+  bouton foncé. Testé sur un millier de couleurs tirées au hasard et des cas limites.
+- **Préférences › Thème** : grille de cartes (bandeau des quatre nuances du mode courant, nom,
+  « Fourni », « Fourni · modifié … » ou « Personnalisé · modifié … », coche si actif, menu `⋯`).
+  Un clic applique. Menu : Modifier, Dupliquer, Renommer (petit dialogue), « Rétablir l'original »
+  (thème fourni modifié), Supprimer (désactivé pour le dernier thème). Dernière carte : « Créer un
+  thème ». Sous la grille, un bouton « Rétablir … » par thème fourni supprimé.
+- **Dupliquer** ouvre l'éditeur sur une copie (« Nom (copie) », numérotée si besoin) : rien n'est
+  créé tant qu'elle n'est pas enregistrée.
+- **Éditeur** (page pleine largeur, sans barre latérale) : nom (32 caractères, compteur), « Partir
+  d'un thème », les quatre couleurs (sélecteur natif + code hexa, `#` ajouté, majuscules),
+  « Lisibilité (AA) » (les sept contrôles du mode de l'aperçu, puces Sombre/Clair qui comptent
+  les contrôles réussis, ajustements automatiques avant → après, avertissement si l'écart est
+  important), « Réglages avancés » (retouche de chaque token, par mode, avec sa valeur calculée),
+  et l'aperçu : la miniature de l'application et, en taille réelle, boutons, puces, toast,
+  alerte — avec les vrais composants, inerte, dans sa propre portée de variables. **L'éditeur
+  garde le thème actif** : rien ne s'applique avant « Enregistrer et appliquer » (Ctrl+S).
+- **Sortie** : Annuler, Échap, le fil d'Ariane ou toute navigation demandent « Quitter sans
+  enregistrer ? » s'il y a des changements. Une retouche qui fait échouer un contrôle n'empêche
+  pas d'enregistrer, mais le dialogue le dit d'abord.
+
+| État | Rendu |
+|---|---|
+| Nom vide / déjà pris | erreur sous le champ ; « Enregistrer » désactivé |
+| Code hexa invalide | erreur sous le champ ; l'aperçu garde la dernière couleur valide |
+| Enregistré | retour aux Préférences, thème actif, toast avec « Revenir à l'ancien » |
+| Échec d'enregistrement | toast d'erreur avec Réessayer ; l'éditeur garde tout |
+| Supprimer | confirmation (qui dit si c'est le thème actif, et vers quel thème on repasse) ; toast avec Annuler, qui remet le thème tel quel |
+| Thèmes illisibles | les thèmes fournis restent ; alerte « Thèmes personnalisés indisponibles » + Réessayer |
+| Thème actif introuvable | retour silencieux au premier thème restant, un toast l'annonce une fois |

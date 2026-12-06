@@ -16,36 +16,9 @@ const tokensPath = resolve(here, "../src/theme/tokens.json");
 const outPath = resolve(here, "../src/theme/tokens.css");
 const tokens = JSON.parse(readFileSync(tokensPath, "utf8"));
 
-/** Palette path in tokens.json → CSS variable suffix. The order is the order in the output. */
-const PALETTE = {
-  "background.default": "background",
-  "background.paper": "paper",
-  "surface.main": "surface",
-  "surface.elevated": "surface-elevated",
-  "surface.hover": "surface-hover",
-  "surface.sunken": "surface-sunken",
-  "surface.field": "field",
-  "border.default": "border",
-  "border.active": "border-active",
-  "text.primary": "fg",
-  "text.secondary": "fg-secondary",
-  "text.disabled": "fg-disabled",
-  "primary.main": "primary",
-  "primary.text": "primary-text",
-  "primary.contrastText": "primary-fg",
-  "secondary.main": "secondary",
-  "secondary.text": "secondary-text",
-  "secondary.contrastText": "secondary-fg",
-  "accent.main": "accent",
-  "accent.text": "accent-text",
-  "success.main": "success",
-  "warning.main": "warning",
-  "error.main": "error",
-  "error.contrastText": "error-fg",
-  "info.main": "info",
-  backdrop: "backdrop",
-  shadowColor: "shadow-color",
-};
+/** Palette path in tokens.json → CSS variable suffix, shared with src/theme/derive.ts (custom
+ * themes). The order is the order in the output. */
+const PALETTE = JSON.parse(readFileSync(resolve(here, "../src/theme/cssVars.json"), "utf8")).vars;
 
 /** tokens.json names frames and attributes in French; the code uses the wire enums. */
 const FRAMES = {

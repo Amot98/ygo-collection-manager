@@ -15,6 +15,7 @@ pub mod prices;
 pub mod settings;
 pub mod storage;
 pub mod text;
+pub mod themes;
 pub mod vocabulary;
 
 use std::sync::{Arc, OnceLock, RwLock};
