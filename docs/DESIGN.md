@@ -159,7 +159,9 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   « Revenir ici » (lui et tous les plus récents).
 - **Paramètres** : Préférences (langues, mode, thème — une carte par thème et « Créer un thème »,
   §8 —, mises à jour) ; Collection (import CSV
-  annulable, export, dossier des données) ; Données (contenu du catalogue, import du catalogue par
+  annulable, export, sauvegarde automatique — dossier choisi, dernière sauvegarde, échec
+  signalé en alerte, « Sauvegarder maintenant », « Changer de dossier… », « Désactiver » —,
+  dossier des données) ; Données (contenu du catalogue, import du catalogue par
   portée, import des prix Cardmarket en trois fichiers avec liens de téléchargement, tâches
   récentes) ; Nouveautés (les notes de la version installée et des précédentes, la plus récente
   en tête, marquée « Installée »).

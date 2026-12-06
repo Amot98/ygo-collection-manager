@@ -15,10 +15,11 @@ import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/misc";
 import { SegmentedGroup } from "@/components/ui/toggle-group";
 import { CsvImportError } from "@/features/collection/CsvImportError";
+import { BackupSettings } from "@/features/settings/BackupSettings";
 import { pickFileToOpen, pickFileToSave } from "@/lib/files";
 import { useFormat } from "@/lib/format";
 
-/** Paramètres › Collection: CSV in and out, and where the data lives. */
+/** Paramètres › Collection: CSV in and out, the automatic backup, and where the data lives. */
 export function CollectionSettings() {
   const { t } = useTranslation();
   const format = useFormat();
@@ -117,6 +118,8 @@ export function CollectionSettings() {
           {exportCsv.isPending ? t("collectionSettings.exporting") : t("collectionSettings.exportButton")}
         </Button>
       </section>
+
+      <BackupSettings />
 
       <Alert
         tone="success"

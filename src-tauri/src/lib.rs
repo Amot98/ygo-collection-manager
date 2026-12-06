@@ -36,6 +36,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             app::restore_theme,
             app::reset_builtin_theme,
             app::open_data_dir,
+            app::get_backup_status,
+            app::backup_now,
             collection::get_collection_summary,
             collection::search_collection,
             collection::add_card,
@@ -140,6 +142,7 @@ pub fn run() {
                     core.set_job_sink(Arc::new(move |job| {
                         let _ = events::ImportJobUpdated(job.clone()).emit(&handle);
                     }));
+                    core.start_backups();
                     app.manage(core);
                     Ok(())
                 }
@@ -154,8 +157,16 @@ pub fn run() {
                 }
             }
         })
-        .run(tauri::generate_context!())
-        .expect("the window could not be started");
+        .build(tauri::generate_context!())
+        .expect("the window could not be started")
+        .run(|app, event| {
+            // The last changes reach the backup folder before the process ends.
+            if let tauri::RunEvent::Exit = event
+                && let Some(core) = app.try_state::<Core>()
+            {
+                let _ = ygo_core::backup::backup_if_changed(core.db());
+            }
+        });
 }
 
 /// The real upstream, unless `YGO_UPSTREAM_BASE` points somewhere else: the smoke tests serve

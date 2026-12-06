@@ -1,7 +1,9 @@
-//! Application-level commands: information, preferences, themes, the data folder.
+//! Application-level commands: information, preferences, custom themes, the data folder, the
+//! automatic backup.
 
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
+use ygo_core::backup::{self, BackupStatus};
 use ygo_core::settings::{self, Settings, SettingsPatch};
 use ygo_core::themes::{self, CustomTheme, ThemeInput, ThemeLibrary};
 use ygo_core::{AppError, AppInfo, Core};
@@ -88,4 +90,18 @@ pub async fn open_data_dir(app: AppHandle, core: State<'_, Core>) -> CommandResu
                 format!("Cannot open the data folder: {error}"),
             )
         })
+}
+
+/// The automatic backup's folder, last success and last failure.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_backup_status(core: State<'_, Core>) -> CommandResult<BackupStatus> {
+    backup::status(core.db())
+}
+
+/// « Sauvegarder maintenant »: a backup into the chosen folder, changed or not.
+#[tauri::command]
+#[specta::specta]
+pub async fn backup_now(core: State<'_, Core>) -> CommandResult<BackupStatus> {
+    backup::backup_now(core.db())
 }

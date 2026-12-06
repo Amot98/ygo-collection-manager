@@ -21,6 +21,32 @@ test.describe("Paramètres", () => {
     await expect(page.getByRole("alert")).toContainText("Le fichier n'a pas pu être lu ou écrit.");
   });
 
+  test("automatic backup: a folder is chosen, backed up at once, and turned off", async ({ page }) => {
+    await openApp(page, { path: "/settings/collection" });
+    const section = page.getByRole("region", { name: "Sauvegarde automatique" });
+    answerFileDialog(page, "G:/Mon Drive/ygo");
+    await section.getByRole("button", { name: "Choisir un dossier…" }).click();
+    await expect(page.getByText("Sauvegarde automatique activée")).toBeVisible();
+    await expect(section.getByText("G:/Mon Drive/ygo")).toBeVisible();
+    await expect(section.getByText(/· \d+ lignes/)).toBeVisible();
+    await expectAccessible(page, "settings backup");
+
+    await section.getByRole("button", { name: "Sauvegarder maintenant" }).click();
+    await expect(page.getByText("Collection sauvegardée")).toBeVisible();
+
+    await section.getByRole("button", { name: "Désactiver" }).click();
+    await expect(section.getByRole("button", { name: "Choisir un dossier…" })).toBeVisible();
+  });
+
+  test("a backup folder that cannot be written says so", async ({ page }) => {
+    await openApp(page, { path: "/settings/collection", scenario: "backup-failing" });
+    const section = page.getByRole("region", { name: "Sauvegarde automatique" });
+    await expect(section.getByRole("alert")).toContainText("a échoué");
+    await section.getByRole("button", { name: "Sauvegarder maintenant" }).click();
+    await expect(page.getByText("Le fichier n'a pas pu être lu ou écrit.").first()).toBeVisible();
+    await expectAccessible(page, "settings backup failing");
+  });
+
   test("a price file in the wrong slot is named, and import waits for three good ones", async ({ page }) => {
     await openApp(page, { path: "/settings/data" });
     const importPrices = page.getByRole("button", { name: "Importer les prix" });

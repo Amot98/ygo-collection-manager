@@ -20,6 +20,7 @@ Ce document décrit comment l'application est construite et pourquoi. Il complè
 | D11 | Historique des prix | Chaque import Cardmarket est un **instantané daté** ; les 12 derniers sont gardés. La sparkline relie les tendances d'une impression d'un instantané à l'autre, plus `avg30 → avg7 → avg1 → trend` du dernier |
 | D12 | Plateformes | **Windows d'abord** ; macOS et Linux compilent, sans installeur pour l'instant |
 | D13 | Distribution | Pas de CI : `scripts/release.ps1` vérifie tout, construit, signe et publie sur **GitHub Releases** (`Amot98/ygo-collection-manager`, public) |
+| D14 | Sauvegarde | **Automatique, en CSV, dans un dossier choisi** (`backup.rs`) : `ygo-collection.csv` réécrit quand le contenu change (empreinte du CSV, vérifiée toutes les 30 s par un fil du cœur et à la fermeture), plus une copie datée par jour (`ygo-collection-AAAA-MM-JJ.csv`, 7 gardées). Pas de réseau ni de compte : un dossier synchronisé (Google Drive, OneDrive…) met la copie en ligne. La base elle-même n'y est jamais copiée (un client de synchronisation qui envoie un SQLite en cours d'écriture peut le corrompre) |
 
 Choix de comportement à connaître :
 
@@ -87,6 +88,7 @@ crates/ygo-core/src/
   imports/                    registre des tâches, étapes, verrou, annulation
   images.rs                   cache, téléchargement à la demande
   settings.rs                 préférences
+  backup.rs                   sauvegarde automatique en CSV dans un dossier choisi (D14)
   themes.rs                   thèmes personnalisés : nom, 4 couleurs, retouches ; validation
 crates/ygo-cli/               outil de développement : une opération du cœur, en JSON
 src-tauri/src/
@@ -254,6 +256,14 @@ version plus récente de l'application refuse de s'ouvrir avec `DATABASE_TOO_NEW
   sont lus **en place** et en flux ; chaque emplacement est vérifié avant de démarrer ; le nouvel
   instantané est écrit en **une transaction** : tant qu'il n'est pas validé, les prix précédents
   restent les prix courants. Ce qui n'est pas rapproché est compté, jamais deviné.
+
+- **Sauvegarde automatique** : l'état (dossier, empreinte, dernière réussite, dernier échec) est
+  rangé dans `settings` sous la clé `backup`, hors journal. Un dossier refusé au choix s'il
+  n'existe pas (VALIDATION `backupDir` `not_a_directory`) ; s'il disparaît ensuite (disque
+  débranché), l'échec est noté une fois et chaque tour réessaie ; la réussite suivante l'efface. Le
+  nettoyage ne supprime que les noms `ygo-collection-AAAA-MM-JJ.csv` : le reste du dossier n'est
+  jamais touché. Désactiver laisse les fichiers en place. Le fil n'est lancé que par le shell
+  (`Core::start_backups`) : tests et `ygo-cli` n'écrivent jamais hors de leur dossier.
 
 - **Thèmes** : le cœur stocke le choix de l'utilisateur — un nom, quatre couleurs (`#RRGGBB`),
   d'éventuelles retouches par token et par mode — jamais la palette dérivée : le front la recalcule

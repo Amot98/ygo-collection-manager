@@ -5,6 +5,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+use crate::backup;
 use crate::error::{AppError, AppResult, FieldError};
 use crate::storage::Db;
 use crate::themes::{self, DEFAULT_THEME};
@@ -63,6 +64,9 @@ pub struct Settings {
     /// the field existed read as on.
     #[serde(default = "enabled")]
     pub check_updates: bool,
+    /// The folder the collection is backed up to as CSV ([`crate::backup`]); `None`: off.
+    #[serde(default)]
+    pub backup_dir: Option<String>,
 }
 
 fn enabled() -> bool {
@@ -80,6 +84,7 @@ impl Default for Settings {
             form_preset: None,
             welcome_seen: false,
             check_updates: true,
+            backup_dir: None,
         }
     }
 }
@@ -115,6 +120,10 @@ pub struct SettingsPatch {
     pub form_preset: Option<Option<FormPreset>>,
     pub welcome_seen: Option<bool>,
     pub check_updates: Option<bool>,
+    /// A folder that exists, or `null` to turn automatic backup off.
+    #[serde(default, with = "double_option")]
+    #[specta(optional, type = Option<String>)]
+    pub backup_dir: Option<Option<String>>,
 }
 
 const KEY: &str = "preferences";
@@ -132,6 +141,9 @@ pub fn update(db: &Db, patch: SettingsPatch) -> AppResult<Settings> {
             return Err(AppError::validation("Unknown theme").with_fields(vec![
                 FieldError::new("theme", "unknown_value").with_value(theme),
             ]));
+        }
+        if let Some(Some(dir)) = &patch.backup_dir {
+            backup::validate_dir(dir)?;
         }
         if let Some(value) = patch.ui_language {
             settings.ui_language = value;
@@ -153,6 +165,9 @@ pub fn update(db: &Db, patch: SettingsPatch) -> AppResult<Settings> {
         }
         if let Some(value) = patch.check_updates {
             settings.check_updates = value;
+        }
+        if let Some(value) = patch.backup_dir {
+            settings.backup_dir = value;
         }
         write(tx, &settings)?;
         Ok(settings)

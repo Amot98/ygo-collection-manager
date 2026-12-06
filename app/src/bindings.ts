@@ -24,6 +24,10 @@ export const commands = {
 	resetBuiltinTheme: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("reset_builtin_theme", { id }, options),
 	/**  Opens `~/.ygo` in the system file manager. */
 	openDataDir: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_data_dir", undefined, options),
+	/**  The automatic backup's folder, last success and last failure. */
+	getBackupStatus: (options?: InvokeOptions) => __TAURI_INVOKE<BackupStatus_Serialize>("get_backup_status", undefined, options),
+	/**  « Sauvegarder maintenant »: a backup into the chosen folder, changed or not. */
+	backupNow: (options?: InvokeOptions) => __TAURI_INVOKE<BackupStatus_Serialize>("backup_now", undefined, options),
 	getCollectionSummary: (options?: InvokeOptions) => __TAURI_INVOKE<CollectionSummary_Serialize>("get_collection_summary", undefined, options),
 	searchCollection: (query: CollectionQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CollectionPage_Serialize>("search_collection", { query }, options),
 	addCard: (card: UpsertCard_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AddedCard>("add_card", { card }, options),
@@ -151,6 +155,39 @@ export type AvailableUpdate_Serialize = {
 	date: string | null,
 	/**  The release notes, as written in the manifest. */
 	notes: string | null,
+};
+
+/**  What the settings screen shows about the backup. */
+export type BackupStatus = BackupStatus_Serialize | BackupStatus_Deserialize;
+
+/**  What the settings screen shows about the backup. */
+export type BackupStatus_Deserialize = {
+	/**  The chosen folder; `None` when automatic backup is off. */
+	dir?: string | null,
+	/**  The last backup written into that folder. */
+	lastBackupAt?: string | null,
+	/**  Rows in that backup. */
+	rows?: number | null,
+	/**
+	 *  The last attempt failed (folder missing, unplugged, read-only…), at this instant. Cleared
+	 *  by the next backup that succeeds.
+	 */
+	failedAt?: string | null,
+};
+
+/**  What the settings screen shows about the backup. */
+export type BackupStatus_Serialize = {
+	/**  The chosen folder; `None` when automatic backup is off. */
+	dir: string | null,
+	/**  The last backup written into that folder. */
+	lastBackupAt: string | null,
+	/**  Rows in that backup. */
+	rows: number | null,
+	/**
+	 *  The last attempt failed (folder missing, unplugged, read-only…), at this instant. Cleared
+	 *  by the next backup that succeeds.
+	 */
+	failedAt: string | null,
 };
 
 export type BulkOutcome = {
@@ -1093,6 +1130,8 @@ export type SettingsPatch_Deserialize = {
 	formPreset?: FormPreset_Deserialize | null,
 	welcomeSeen?: boolean | null,
 	checkUpdates?: boolean | null,
+	/**  A folder that exists, or `null` to turn automatic backup off. */
+	backupDir?: string | null,
 };
 
 /**  A partial update: absent fields are left alone. `formPreset: null` clears the preset. */
@@ -1105,6 +1144,8 @@ export type SettingsPatch_Serialize = {
 	formPreset?: FormPreset_Serialize | null,
 	welcomeSeen: boolean | null,
 	checkUpdates: boolean | null,
+	/**  A folder that exists, or `null` to turn automatic backup off. */
+	backupDir?: string | null,
 };
 
 export type Settings_Deserialize = {
@@ -1121,6 +1162,8 @@ export type Settings_Deserialize = {
 	 *  the field existed read as on.
 	 */
 	checkUpdates?: boolean,
+	/**  The folder the collection is backed up to as CSV ([`crate::backup`]); `None`: off. */
+	backupDir?: string | null,
 };
 
 export type Settings_Serialize = {
@@ -1137,6 +1180,8 @@ export type Settings_Serialize = {
 	 *  the field existed read as on.
 	 */
 	checkUpdates: boolean,
+	/**  The folder the collection is backed up to as CSV ([`crate::backup`]); `None`: off. */
+	backupDir: string | null,
 };
 
 export type Sort<F> = {

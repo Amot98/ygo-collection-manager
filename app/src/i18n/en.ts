@@ -397,6 +397,25 @@ const en: Messages = {
       unknown_value: "unknown value",
     },
   },
+  backup: {
+    title: "Automatic backup",
+    hint: "On every change, ygo writes the collection as CSV into the chosen folder (ygo-collection.csv), plus one dated copy a day, keeping the 7 most recent. Choose a synced folder (Google Drive, OneDrive, Dropbox…) to have it online too.",
+    choose: "Choose a folder…",
+    folder: "Folder:",
+    last: "Last backup:",
+    lastValue: "{{date}} · {{rows}} lines",
+    never: "not yet",
+    now: "Back up now",
+    change: "Change folder…",
+    disable: "Turn off",
+    enabled: "Automatic backup turned on",
+    disabled: "Automatic backup turned off · files already written stay in the folder",
+    done: "Collection backed up",
+    failed: "The backup of {{date}} failed",
+    failedBody:
+      "The folder cannot be found or written to (drive unplugged, sync stopped…). ygo tries again every 30 seconds.",
+    restore: "To restore: Import a CSV › Replace the collection, with ygo-collection.csv or a dated copy.",
+  },
   data: {
     stages: {
       SETS: "Sets",

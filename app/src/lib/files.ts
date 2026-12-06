@@ -22,3 +22,10 @@ export async function pickFileToSave(filters: Filter[], defaultPath: string): Pr
   if (__FAKE_CORE__) return window.prompt(filters[0]?.name ?? "", defaultPath);
   return save({ filters, defaultPath });
 }
+
+/** A folder, from the native folder picker (a prompt in the web build). */
+export async function pickFolder(fallback: string): Promise<string | null> {
+  if (__FAKE_CORE__) return window.prompt("", fallback);
+  const picked = await open({ multiple: false, directory: true });
+  return typeof picked === "string" ? picked : null;
+}

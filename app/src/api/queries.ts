@@ -39,6 +39,7 @@ import { availableThemes } from "@/theme/library";
 export const queryKeys = {
   appInfo: ["app-info"] as const,
   settings: ["settings"] as const,
+  backup: ["backup"] as const,
   themes: ["themes"] as const,
   update: ["update"] as const,
   summary: ["collection", "summary"] as const,
@@ -227,6 +228,46 @@ export function useInstallUpdate() {
 export function useOpenDataDir() {
   const core = useCore();
   return useMutation({ mutationFn: () => core.openDataDir(), onError: notifyError });
+}
+
+// ── automatic backup ────────────────────────────────────────────────────────────────────────
+
+/** The core backs up on its own thread: the status is read again while the screen is open. */
+export function useBackupStatus() {
+  const core = useCore();
+  return useQuery({
+    queryKey: queryKeys.backup,
+    queryFn: () => core.getBackupStatus(),
+    refetchInterval: 30_000,
+  });
+}
+
+/** Chooses the backup folder (`null`: off). Choosing one writes a first backup at once; its
+ * failure is the screen's to show, from the status. */
+export function useSetBackupDir() {
+  const core = useCore();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (dir: string | null) => {
+      const settings = await core.updateSettings({ backupDir: dir });
+      queryClient.setQueryData(queryKeys.settings, settings);
+      return dir ? core.backupNow() : core.getBackupStatus();
+    },
+    onSuccess: (status) => queryClient.setQueryData(queryKeys.backup, status),
+    onError: notifyError,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.backup }),
+  });
+}
+
+export function useBackupNow() {
+  const core = useCore();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => core.backupNow(),
+    onSuccess: (status) => queryClient.setQueryData(queryKeys.backup, status),
+    onError: notifyError,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.backup }),
+  });
 }
 
 // ── collection ──────────────────────────────────────────────────────────────────────────────

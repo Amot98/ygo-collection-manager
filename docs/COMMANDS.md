@@ -40,8 +40,10 @@ champs sont en `camelCase` côté TypeScript.
 |---|---|---|
 | `get_app_info` | — | `{ version, dataDir, firstLaunch, integrityOk }` |
 | `open_data_dir` | — | — (ouvre `~/.ygo` dans l'explorateur) |
-| `get_settings` | — | `Settings { uiLanguage, cardLanguage, theme, mode, formPreset?, welcomeSeen, checkUpdates }` |
-| `update_settings` | `Partial<Settings>` | `Settings` ; `theme` doit être un thème fourni (`darkMagician`, `blueEyes`) ou l'id d'un thème personnalisé existant, sinon VALIDATION (`theme`, `unknown_value`) |
+| `get_settings` | — | `Settings { uiLanguage, cardLanguage, theme, mode, formPreset?, welcomeSeen, checkUpdates, backupDir? }` |
+| `update_settings` | `Partial<Settings>` | `Settings` ; `theme` doit être un thème fourni (`darkMagician`, `blueEyes`) ou l'id d'un thème personnalisé existant, sinon VALIDATION (`theme`, `unknown_value`) ; `backupDir` doit être un dossier existant (chemin absolu), sinon VALIDATION (`backupDir`, `not_a_directory`) ; `null` désactive la sauvegarde |
+| `get_backup_status` | — | `BackupStatus { dir?, lastBackupAt?, rows?, failedAt? }` — la dernière réussite et le dernier échec **dans le dossier choisi** (tout à `null` si aucun) |
+| `backup_now` | — | `BackupStatus` ; écrit `ygo-collection.csv` et la copie du jour même sans changement ; VALIDATION (`backupDir`, `required`) sans dossier ; FILE_IO si le dossier est introuvable ou protégé (l'échec est aussi noté dans le statut) |
 | `list_themes` | — | `ThemeLibrary { themes: CustomTheme[], removedBuiltins: string[] }` — `CustomTheme { id, name, seeds: { primary, secondary, accent, neutral }, overrides: { dark, light }, createdAt, updatedAt }`, par date de création : les thèmes de l'utilisateur (id UUID) et les thèmes fournis qu'il a modifiés (leur id) ; `removedBuiltins` : les thèmes fournis supprimés |
 | `create_theme` | `{ theme: { name, seeds, overrides? } }` | `CustomTheme` ; VALIDATION : `name` `required` / `max_length` (32 après trim) / `taken` (même nom sans tenir compte de la casse ; les noms des thèmes fournis, dans les deux langues, restent réservés à chacun d'eux), `seeds.<x>` `invalid` (pas `#RRGGBB`), `overrides.<mode>.<token>` `unknown_value` (pas un des 20 tokens du thème) ou `invalid` |
 | `update_theme` | `{ id, theme }` | `CustomTheme` (mêmes validations, son propre nom n'est pas un doublon) ; un thème fourni modifié pour la première fois reçoit son enregistrement ; NOT_FOUND (thème inconnu ou supprimé) |

@@ -4,6 +4,7 @@
 //! is what lets its rules be exercised in plain `cargo test`, and a future command-line tool reuse
 //! them unchanged.
 
+pub mod backup;
 pub mod catalogue;
 pub mod collection;
 pub mod error;
@@ -122,6 +123,25 @@ impl Core {
 
     pub fn db(&self) -> &Db {
         &self.db
+    }
+
+    /// Starts the automatic backup ([`backup`]): a thread that writes one whenever the
+    /// collection changed, checking every [`backup::CHECK_EVERY`]. Started by the desktop shell
+    /// only, so tests and `ygo-cli` never write outside their data folder.
+    pub fn start_backups(&self) {
+        let db = self.db_handle();
+        let spawned = std::thread::Builder::new()
+            .name("backup".into())
+            .spawn(move || {
+                loop {
+                    // A failure is recorded for the screen and logged; the next turn retries.
+                    let _ = backup::backup_if_changed(&db);
+                    std::thread::sleep(backup::CHECK_EVERY);
+                }
+            });
+        if let Err(error) = spawned {
+            tracing::error!(%error, "backup thread not started");
+        }
     }
 
     pub fn app_info(&self) -> AppResult<AppInfo> {

@@ -402,6 +402,26 @@ const fr = {
       unknown_value: "valeur inconnue",
     },
   },
+  backup: {
+    title: "Sauvegarde automatique",
+    hint: "À chaque modification, ygo écrit la collection en CSV dans le dossier choisi (ygo-collection.csv), plus une copie datée par jour, dont les 7 plus récentes sont gardées. Choisissez un dossier synchronisé (Google Drive, OneDrive, Dropbox…) pour l'avoir aussi en ligne.",
+    choose: "Choisir un dossier…",
+    folder: "Dossier :",
+    last: "Dernière sauvegarde :",
+    lastValue: "{{date}} · {{rows}} lignes",
+    never: "pas encore",
+    now: "Sauvegarder maintenant",
+    change: "Changer de dossier…",
+    disable: "Désactiver",
+    enabled: "Sauvegarde automatique activée",
+    disabled: "Sauvegarde automatique désactivée · les fichiers déjà écrits restent dans le dossier",
+    done: "Collection sauvegardée",
+    failed: "La sauvegarde du {{date}} a échoué",
+    failedBody:
+      "Le dossier est introuvable ou protégé en écriture (disque débranché, synchronisation arrêtée…). ygo réessaie toutes les 30 secondes.",
+    restore:
+      "Pour restaurer : Importer un CSV › Remplacer la collection, avec ygo-collection.csv ou une copie datée.",
+  },
   data: {
     stages: {
       SETS: "Sets",

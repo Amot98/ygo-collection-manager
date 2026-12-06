@@ -8,6 +8,7 @@
  */
 import type {
   AppInfo,
+  BackupStatus_Serialize as BackupStatus,
   CustomTheme_Serialize as CustomTheme,
   CollectionCard_Serialize as CollectionCard,
   Settings_Serialize as Settings,
@@ -30,6 +31,7 @@ export const SCENARIOS = [
   "update-available",
   "themes-unavailable",
   "missing-theme",
+  "backup-failing",
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -59,6 +61,7 @@ export const DEFAULT_SETTINGS: Settings = {
   formPreset: null,
   welcomeSeen: true,
   checkUpdates: true,
+  backupDir: null,
 };
 
 export type FakeCore = CoreApi & { readonly collection: FakeCollection; readonly catalogue: FakeCatalogue };
@@ -104,6 +107,41 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     return structuredClone(produce());
   }
   const write = { write: true };
+  const now = () => new Date().toISOString().replace("Z", "000Z");
+
+  // The automatic backup: a folder in the preferences, the last attempt here. `backup-failing`:
+  // the folder is chosen but cannot be written (a drive unplugged).
+  let backup: BackupStatus = {
+    dir: settings.backupDir,
+    lastBackupAt: scenario === "backup-failing" ? "2026-12-01T18:30:00.000000Z" : null,
+    rows: scenario === "backup-failing" ? collection.summary().rows : null,
+    failedAt: scenario === "backup-failing" ? "2026-12-02T09:15:00.000000Z" : null,
+  };
+  if (scenario === "backup-failing" && !settings.backupDir) {
+    settings = { ...settings, backupDir: "G:\\Mon Drive\\ygo" };
+    backup.dir = settings.backupDir;
+  }
+  const backupStatus = (): BackupStatus =>
+    backup.dir === settings.backupDir
+      ? { ...backup, dir: settings.backupDir }
+      : { dir: settings.backupDir, lastBackupAt: null, rows: null, failedAt: null };
+  const backupNow = (): BackupStatus => {
+    const dir = settings.backupDir;
+    if (!dir) {
+      throw new CoreError({
+        code: "VALIDATION",
+        message: "No backup folder is chosen",
+        fields: [{ path: "backupDir", code: "required" }],
+      });
+    }
+    const previous = backupStatus();
+    if (scenario === "backup-failing") {
+      backup = { ...previous, dir, failedAt: now() };
+      throw new CoreError({ code: "FILE_IO", message: "Backup folder not found", fields: [] });
+    }
+    backup = { dir, lastBackupAt: now(), rows: collection.summary().rows, failedAt: null };
+    return backupStatus();
+  };
   const updateListeners = new Set<(progress: { downloaded: number; total: number | null }) => void>();
 
   return {
@@ -123,13 +161,16 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
         const next = { ...settings };
         for (const [key, value] of Object.entries(patch) as [keyof Settings, unknown][]) {
           if (value === undefined) continue;
-          if (value === null && key !== "formPreset") continue;
+          if (value === null && key !== "formPreset" && key !== "backupDir") continue;
           (next as Record<string, unknown>)[key] = value;
         }
         settings = next;
         return settings;
       }),
     openDataDir: () => call(() => null),
+    getBackupStatus: () => call(() => backupStatus()),
+    backupNow: () => call(backupNow),
+
     listThemes: () =>
       call(() => {
         if (scenario === "themes-unavailable")

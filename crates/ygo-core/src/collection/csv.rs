@@ -120,6 +120,13 @@ pub fn import(db: &Db, path: &Path, mode: ImportMode) -> AppResult<ImportOutcome
 }
 
 pub fn export(db: &Db, path: &Path) -> AppResult<ExportOutcome> {
+    let (text, rows) = render(db)?;
+    write_whole(path, text.as_bytes())?;
+    Ok(ExportOutcome { rows })
+}
+
+/// The whole collection in this dialect, and its number of rows.
+pub(crate) fn render(db: &Db) -> AppResult<(String, u32)> {
     let cards = db.read(|conn| store::all(conn, &store::collection_id(conn)?))?;
     let mut out = HEADER.join(&DELIMITER.to_string());
     out.push('\n');
@@ -150,13 +157,19 @@ pub fn export(db: &Db, path: &Path) -> AppResult<ExportOutcome> {
         );
         out.push('\n');
     }
-    // Written beside the target then renamed: a failed export never leaves half a file behind.
+    Ok((out, cards.len() as u32))
+}
+
+/// Written beside the target then renamed: a failed write never leaves half a file behind (nor
+/// hands one to a folder a sync client is watching).
+pub(crate) fn write_whole(path: &Path, bytes: &[u8]) -> AppResult<()> {
     let partial = path.with_extension("csv.partial");
-    std::fs::write(&partial, out)?;
-    std::fs::rename(&partial, path)?;
-    Ok(ExportOutcome {
-        rows: cards.len() as u32,
-    })
+    std::fs::write(&partial, bytes)?;
+    if let Err(error) = std::fs::rename(&partial, path) {
+        let _ = std::fs::remove_file(&partial);
+        return Err(error.into());
+    }
+    Ok(())
 }
 
 fn decode(bytes: &[u8]) -> AppResult<String> {
