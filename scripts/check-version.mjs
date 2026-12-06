@@ -2,7 +2,7 @@
 // has no version of its own (Tauri reads the crate's), and app/package.json must match.
 // Major >= 1 and plain major.minor.patch, as Windows installers require.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -16,6 +16,10 @@ const problems = [];
 if (!version) problems.push("Cargo.toml has no [workspace.package] version");
 else if (!/^[1-9]\d*\.\d+\.\d+$/.test(version)) problems.push(`version ${version} is not major.minor.patch with major >= 1`);
 if (app !== version) problems.push(`app/package.json is ${app}, Cargo.toml is ${version}`);
+// Each release has its notes, shown in Paramètres › Nouveautés and used for the GitHub release.
+const notes = resolve(root, `app/release-notes/${version}.md`);
+if (version && (!existsSync(notes) || !readFileSync(notes, "utf8").trim()))
+  problems.push(`app/release-notes/${version}.md is missing or empty: write this version's release notes`);
 if ("version" in tauri) problems.push("src-tauri/tauri.conf.json must not set a version (it follows Cargo.toml)");
 
 if (problems.length) {

@@ -70,6 +70,17 @@ test.describe("Paramètres", () => {
     await expect(task.getByRole("button", { name: "Relancer" })).toBeVisible();
   });
 
+  test("« Nouveautés » shows the installed version's notes, not the unreleased ones", async ({ page }) => {
+    await openApp(page, { path: "/settings/preferences" });
+    await page.getByRole("link", { name: "Nouveautés" }).click();
+    const installed = page.getByRole("article", { name: "Version 1.0.0" });
+    await expect(installed).toBeVisible();
+    await expect(installed.getByText("Installée")).toBeVisible();
+    await expect(installed.getByRole("heading", { name: "Nouveautés" })).toBeVisible();
+    await expect(page.getByRole("article", { name: /^Version 1\.0\.1/ })).toHaveCount(0);
+    await expectAccessible(page, "release notes");
+  });
+
   test("the card language is a preference", async ({ page }) => {
     await openApp(page, { path: "/settings/preferences" });
     await page.getByRole("combobox", { name: "Langue des cartes" }).click();

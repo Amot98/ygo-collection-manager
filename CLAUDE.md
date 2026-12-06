@@ -46,6 +46,12 @@ shortcuts), signs the updater artifacts, writes `latest.json`, and with `-Publis
 GitHub release. Installed copies read `latest.json` from the URL in `src-tauri/tauri.conf.json`
 (`plugins.updater.endpoints`) and install a new version only when the user clicks **Mettre à jour**.
 
+- **Every release has its notes**: `app/release-notes/X.Y.Z.md`, in French, written for the user
+  (what changed, not how). The app bundles them and shows them in **Paramètres › Nouveautés**
+  (versions up to the installed one); `release.ps1` uses the same text for the GitHub release and
+  `latest.json`; `check-version.mjs` refuses a version without its file. Supported Markdown:
+  `###` headings, `-` lists, paragraphs, `**bold**`, `` `code` `` (`features/settings/releaseNotes.ts`).
+  Write the next version's file as changes land; it stays hidden until that version is installed.
 - **The updater private key is `~/.tauri/ygo-updater.key` and is never committed.** Its public half
   is in `tauri.conf.json`. Losing it means installed copies can no longer be updated: they accept
   only installers signed with it.

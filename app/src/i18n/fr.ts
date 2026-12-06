@@ -351,7 +351,7 @@ const fr = {
   settings: {
     title: "Paramètres",
     subtitle: "Réglages de l'application, import et export de la collection, téléchargement des données.",
-    tabs: { preferences: "Préférences", collection: "Collection", data: "Données" },
+    tabs: { preferences: "Préférences", collection: "Collection", data: "Données", releases: "Nouveautés" },
     uiLanguage: "Langue de l'interface",
     uiLanguageHint: "Langue des menus, boutons et messages.",
     cardLanguage: "Langue des cartes",
@@ -361,6 +361,12 @@ const fr = {
     theme: "Thème",
     themeHint: "Palette de couleurs de l'application.",
     openDataDir: "Ouvrir le dossier",
+  },
+  releaseNotes: {
+    hint: "Ce qui a changé dans la version installée et les précédentes.",
+    version: "Version {{version}}",
+    installed: "Installée",
+    empty: "Aucune note de version.",
   },
   collectionSettings: {
     csvFiles: "Fichier CSV",

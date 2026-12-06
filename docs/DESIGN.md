@@ -104,7 +104,7 @@ quantités et compteurs ; montants formatés par `Intl.NumberFormat` dans la lan
   pourquoi) ; action principale « Ajouter une carte ».
 - **Bandeau de stats** : la valeur estimée domine (or, sous-titre « Prix tendance Cardmarket · mis
   à jour le … ») ; présent dans les deux espaces.
-- **Paramètres** est une page à onglets (Préférences, Collection, Données) ; formulaire,
+- **Paramètres** est une page à onglets (Préférences, Collection, Données, Nouveautés) ; formulaire,
   historique, aide et confirmations sont des panneaux ou des dialogues, pas des pages.
 
 ## 5. Composants métier
@@ -156,7 +156,8 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
 - **Paramètres** : Préférences (langues, mode, thème, mises à jour) ; Collection (import CSV
   annulable, export, dossier des données) ; Données (contenu du catalogue, import du catalogue par
   portée, import des prix Cardmarket en trois fichiers avec liens de téléchargement, tâches
-  récentes).
+  récentes) ; Nouveautés (les notes de la version installée et des précédentes, la plus récente
+  en tête, marquée « Installée »).
 - **Accueil** : au premier lancement et depuis l'Aide — ce qu'est ygo, où sont les données, et
   « Importer le catalogue ».
 

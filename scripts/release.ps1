@@ -3,10 +3,12 @@
 #
 #   scripts/release.ps1                  checks and tests everything, builds the signed installer,
 #                                        the portable zip, latest.json and the release notes
+#                                        (app/release-notes/<version>.md, written before)
 #   scripts/release.ps1 -Publish         ...then creates the GitHub release v<version> with them
 #   scripts/release.ps1 -SkipTests       build only, for trying an installer (refuses -Publish)
 #
-# The version is the workspace Cargo.toml's (bump it with `node scripts/set-version.mjs 1.0.1`).
+# The version is the workspace Cargo.toml's (bump it with `node scripts/set-version.mjs 1.0.1`),
+# and app/release-notes/<version>.md holds what changed for the user.
 # The updater signing key lives outside the repository, in ~/.tauri/ygo-updater.key (or the path
 # in YGO_UPDATER_KEY); it is never committed. Publishing needs `gh auth login` once.
 
@@ -83,19 +85,17 @@ try {
     $portable = Join-Path $out "ygo_${version}_x64-portable.zip"
     Compress-Archive -Force -Path (Join-Path $root 'target\release\ygo.exe') -DestinationPath $portable
 
-    # Release notes: the commit subjects since the previous tag.
-    $ErrorActionPreference = 'Continue'   # no tag yet: git describe fails, and that is fine
-    $previous = git describe --tags --abbrev=0 2>$null
-    $ErrorActionPreference = 'Stop'
-    $range = if ($previous) { "$previous..HEAD" } else { 'HEAD' }
-    $subjects = git log $range --no-merges --pretty=format:'- %s' | Select-Object -First 40
+    # Release notes: app/release-notes/<version>.md, the same text Paramètres › Nouveautés shows
+    # (check-version.mjs has refused a version without one).
+    $userNotes = [System.IO.File]::ReadAllText((Join-Path $root "app/release-notes/$version.md"))
+    $userNotes = ([regex]::Replace($userNotes, '<!--[\s\S]*?-->', '')).Trim()
     $notes = @(
         "## ygo $version",
         '',
-        "Installation : [docs/INSTALL.md](https://github.com/$Repository/blob/$tag/docs/INSTALL.md) — installeur par utilisateur, sans administrateur ; Windows SmartScreen avertit car l'installeur n'est pas signé.",
+        $userNotes,
         '',
-        '### Changements'
-    ) + @($subjects) -join "`n"
+        "Installation : [docs/INSTALL.md](https://github.com/$Repository/blob/$tag/docs/INSTALL.md) — installeur par utilisateur, sans administrateur ; Windows SmartScreen avertit car l'installeur n'est pas signé."
+    ) -join "`n"
     $notesFile = Join-Path $out 'notes.md'
     # UTF-8 without BOM: the updater parses latest.json strictly, and gh shows notes as written.
     $utf8 = New-Object System.Text.UTF8Encoding $false
@@ -104,7 +104,7 @@ try {
     # The manifest every installed copy reads (plugins.updater.endpoints in tauri.conf.json).
     $manifest = [ordered]@{
         version   = $version
-        notes     = "ygo $version"
+        notes     = $userNotes
         pub_date  = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
         platforms = [ordered]@{
             'windows-x86_64' = [ordered]@{

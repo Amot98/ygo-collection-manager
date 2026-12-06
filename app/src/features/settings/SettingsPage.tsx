@@ -1,5 +1,5 @@
 import { Link, useParams } from "@tanstack/react-router";
-import { ArrowLeft, Download, FolderOpen, Layers, Palette } from "lucide-react";
+import { ArrowLeft, Download, FolderOpen, Layers, Palette, ScrollText } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { CardLanguage, ThemeId, ThemeMode, UiLanguage } from "@/bindings";
@@ -10,11 +10,12 @@ import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { CollectionSettings } from "@/features/settings/CollectionSettings";
 import { DataSettings } from "@/features/settings/DataSettings";
+import { ReleaseNotes } from "@/features/settings/ReleaseNotes";
 import { cn } from "@/lib/cn";
 import { SETTINGS_TABS } from "@/features/settings/tabs";
 import { THEME_SWATCHES, THEMES } from "@/theme/themes";
 
-const TAB_ICON = { preferences: Palette, collection: Layers, data: Download } as const;
+const TAB_ICON = { preferences: Palette, collection: Layers, data: Download, releases: ScrollText } as const;
 
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -49,7 +50,15 @@ export function SettingsPage() {
         ))}
       </nav>
 
-      {tab === "collection" ? <CollectionSettings /> : tab === "data" ? <DataSettings /> : <Preferences />}
+      {tab === "collection" ? (
+        <CollectionSettings />
+      ) : tab === "data" ? (
+        <DataSettings />
+      ) : tab === "releases" ? (
+        <ReleaseNotes />
+      ) : (
+        <Preferences />
+      )}
     </div>
   );
 }

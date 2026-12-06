@@ -347,7 +347,7 @@ const en: Messages = {
   settings: {
     title: "Settings",
     subtitle: "Application settings, collection import and export, data downloads.",
-    tabs: { preferences: "Preferences", collection: "Collection", data: "Data" },
+    tabs: { preferences: "Preferences", collection: "Collection", data: "Data", releases: "What's new" },
     uiLanguage: "Interface language",
     uiLanguageHint: "Language of menus, buttons and messages.",
     cardLanguage: "Card language",
@@ -357,6 +357,12 @@ const en: Messages = {
     theme: "Theme",
     themeHint: "The application's colour palette.",
     openDataDir: "Open the folder",
+  },
+  releaseNotes: {
+    hint: "What changed in the installed version and the ones before it (notes are written in French).",
+    version: "Version {{version}}",
+    installed: "Installed",
+    empty: "No release notes.",
   },
   collectionSettings: {
     csvFiles: "CSV file",
