@@ -359,7 +359,7 @@ const en: Messages = {
     openDataDir: "Open the folder",
   },
   releaseNotes: {
-    hint: "What changed in the installed version and the ones before it (notes are written in French).",
+    hint: "What changed in the installed version and the ones before it.",
     version: "Version {{version}}",
     installed: "Installed",
     empty: "No release notes.",

@@ -4,10 +4,10 @@ import { releaseNotes, type Block, type Inline } from "@/features/settings/notes
 
 /** Paramètres › Nouveautés: what changed in the installed version and the ones before it. */
 export function ReleaseNotes() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const installed = useAppInfo().data?.version;
   if (!installed) return null;
-  const notes = releaseNotes(installed);
+  const notes = releaseNotes(installed, i18n.language);
 
   if (!notes.length) return <p className="text-body text-fg-secondary">{t("releaseNotes.empty")}</p>;
   return (

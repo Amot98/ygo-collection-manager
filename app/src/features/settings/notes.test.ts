@@ -10,13 +10,27 @@ describe("release notes", () => {
 
   it("shows the installed version and older ones, newest first", () => {
     const sources = {
-      "/release-notes/1.0.0.md": "a",
-      "/release-notes/1.0.10.md": "c",
-      "/release-notes/1.0.2.md": "b",
-      "/release-notes/1.1.0.md": "not released yet",
-      "/release-notes/README.md": "not a version",
+      "/release-notes/fr/1.0.0.md": "a",
+      "/release-notes/fr/1.0.10.md": "c",
+      "/release-notes/fr/1.0.2.md": "b",
+      "/release-notes/fr/1.1.0.md": "not released yet",
+      "/release-notes/fr/README.md": "not a version",
     };
-    expect(releaseNotes("1.0.10", sources).map((n) => n.version)).toEqual(["1.0.10", "1.0.2", "1.0.0"]);
+    expect(releaseNotes("1.0.10", "fr", sources).map((n) => n.version)).toEqual(["1.0.10", "1.0.2", "1.0.0"]);
+  });
+
+  it("reads the interface's language, French when a translation is missing", () => {
+    const sources = {
+      "/release-notes/fr/1.0.0.md": "Première",
+      "/release-notes/fr/1.0.1.md": "Corrections",
+      "/release-notes/en/1.0.1.md": "Fixes",
+    };
+    const text = (language: string) =>
+      releaseNotes("1.0.1", language, sources).map(
+        (n) => n.blocks[0]?.kind === "paragraph" && n.blocks[0].text[0]?.text,
+      );
+    expect(text("en")).toEqual(["Fixes", "Première"]);
+    expect(text("fr")).toEqual(["Corrections", "Première"]);
   });
 
   it("reads headings, lists, paragraphs, bold and code", () => {
@@ -50,7 +64,9 @@ describe("release notes", () => {
     ]);
   });
 
-  it("has a note for every bundled version", () => {
-    expect(releaseNotes("999.0.0").length).toBeGreaterThan(0);
+  it("bundles the notes in both languages", () => {
+    const versions = (language: string) => releaseNotes("999.0.0", language).map((n) => n.version);
+    expect(versions("fr").length).toBeGreaterThan(0);
+    expect(versions("en")).toEqual(versions("fr"));
   });
 });

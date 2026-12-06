@@ -16,10 +16,14 @@ const problems = [];
 if (!version) problems.push("Cargo.toml has no [workspace.package] version");
 else if (!/^[1-9]\d*\.\d+\.\d+$/.test(version)) problems.push(`version ${version} is not major.minor.patch with major >= 1`);
 if (app !== version) problems.push(`app/package.json is ${app}, Cargo.toml is ${version}`);
-// Each release has its notes, shown in Paramètres › Nouveautés and used for the GitHub release.
-const notes = resolve(root, `app/release-notes/${version}.md`);
-if (version && (!existsSync(notes) || !readFileSync(notes, "utf8").trim()))
-  problems.push(`app/release-notes/${version}.md is missing or empty: write this version's release notes`);
+// Each release has its notes in both languages, shown in Paramètres › Nouveautés and used for the
+// GitHub release.
+for (const language of ["fr", "en"]) {
+  const notes = `app/release-notes/${language}/${version}.md`;
+  const path = resolve(root, notes);
+  if (version && (!existsSync(path) || !readFileSync(path, "utf8").trim()))
+    problems.push(`${notes} is missing or empty: write this version's release notes`);
+}
 if ("version" in tauri) problems.push("src-tauri/tauri.conf.json must not set a version (it follows Cargo.toml)");
 
 if (problems.length) {

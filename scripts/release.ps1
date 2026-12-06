@@ -3,12 +3,12 @@
 #
 #   scripts/release.ps1                  checks and tests everything, builds the signed installer,
 #                                        the portable zip, latest.json and the release notes
-#                                        (app/release-notes/<version>.md, written before)
+#                                        (app/release-notes/{fr,en}/<version>.md, written before)
 #   scripts/release.ps1 -Publish         ...then creates the GitHub release v<version> with them
 #   scripts/release.ps1 -SkipTests       build only, for trying an installer (refuses -Publish)
 #
 # The version is the workspace Cargo.toml's (bump it with `node scripts/set-version.mjs 1.0.1`),
-# and app/release-notes/<version>.md holds what changed for the user.
+# and app/release-notes/{fr,en}/<version>.md hold what changed for the user.
 # The updater signing key lives outside the repository, in ~/.tauri/ygo-updater.key (or the path
 # in YGO_UPDATER_KEY); it is never committed. Publishing needs `gh auth login` once.
 
@@ -85,10 +85,13 @@ try {
     $portable = Join-Path $out "ygo_${version}_x64-portable.zip"
     Compress-Archive -Force -Path (Join-Path $root 'target\release\ygo.exe') -DestinationPath $portable
 
-    # Release notes: app/release-notes/<version>.md, the same text Paramètres › Nouveautés shows
-    # (check-version.mjs has refused a version without one).
-    $userNotes = [System.IO.File]::ReadAllText((Join-Path $root "app/release-notes/$version.md"))
-    $userNotes = ([regex]::Replace($userNotes, '<!--[\s\S]*?-->', '')).Trim()
+    # Release notes: app/release-notes/{fr,en}/<version>.md, the same text Paramètres › Nouveautés
+    # shows (check-version.mjs has refused a version without both). French first, then English.
+    function Read-Notes([string]$language) {
+        $text = [System.IO.File]::ReadAllText((Join-Path $root "app/release-notes/$language/$version.md"))
+        ([regex]::Replace($text, '<!--[\s\S]*?-->', '')).Trim()
+    }
+    $userNotes = (Read-Notes 'fr') + "`n`n---`n`n" + (Read-Notes 'en')
     $notes = @(
         "## ygo $version",
         '',
