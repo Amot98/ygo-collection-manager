@@ -63,7 +63,7 @@
     h2 { font: 700 clamp(26px, 3.4vw, 36px)/1.15 var(--display); letter-spacing: -.01em; margin: 0 0 12px; }
     .sub { color: var(--fg2); margin: 0 0 40px; max-width: 62ch; }
 
-    .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
     .feature { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
     .feature .icon { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: rgba(108,63,199,.18); color: var(--primary-text); margin-bottom: 14px; }
     .feature .icon.gold { background: rgba(217,169,58,.16); color: var(--accent-text); }
@@ -155,7 +155,7 @@
           <article class="feature">
             <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg></div>
             <h3>Rien ne se perd</h3>
-            <p>Chaque changement s'annule (<kbd>Ctrl</kbd> + <kbd>Z</kbd>), un historique complet permet de revenir en arrière, et la collection s'exporte en CSV.</p>
+            <p>Chaque changement s'annule (<kbd>Ctrl</kbd> + <kbd>Z</kbd>), un historique complet permet de revenir en arrière, et la collection s'exporte ou se réimporte en CSV.</p>
           </article>
           <article class="feature">
             <div class="icon gold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
@@ -165,7 +165,17 @@
           <article class="feature">
             <div class="icon blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div>
             <h3>Rapide au clavier</h3>
-            <p>Ajout en série avec preset, <kbd>Ctrl</kbd> + <kbd>K</kbd> pour chercher, deux thèmes en sombre et clair, interface en français et en anglais, mises à jour en un clic.</p>
+            <p>Ajout en série avec preset, <kbd>Ctrl</kbd> + <kbd>K</kbd> pour chercher, interface en français et en anglais, mises à jour en un clic.</p>
+          </article>
+          <article class="feature">
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16a6 6 0 0 0 6-6c0-4.9-4.5-8.6-10-8.6Z"/></svg></div>
+            <h3>Vos propres thèmes</h3>
+            <p>Magicien Sombre et Dragon Blanc aux Yeux Bleus sont fournis ; créez les vôtres avec un nom et quatre couleurs. ygo en tire une palette complète, en sombre et en clair, et vérifie que tout reste lisible.</p>
+          </article>
+          <article class="feature">
+            <div class="icon gold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="m9 14 2 2 4-4"/></svg></div>
+            <h3>Sauvegarde automatique</h3>
+            <p>Choisissez un dossier : à chaque modification, ygo y écrit la collection en CSV, plus une copie datée par jour. Dans un dossier Google Drive, OneDrive ou Dropbox, elle est aussi en ligne.</p>
           </article>
         </div>
       </div>
@@ -174,7 +184,7 @@
     <section id="apercu" class="alt">
       <div class="wrap">
         <h2>Aperçu</h2>
-        <p class="sub">Une fenêtre, deux espaces : votre collection et la Database.</p>
+        <p class="sub">Une fenêtre, deux espaces : votre collection et la Database, à vos couleurs.</p>
         <div class="gallery">
           <figure>
             <figcaption>
@@ -192,10 +202,17 @@
           </figure>
           <figure>
             <figcaption>
-              <h3>Deux thèmes, deux modes</h3>
-              <p>« Magicien Sombre » et « Dragon Blanc aux Yeux Bleus », en sombre ou en clair.</p>
+              <h3>Vos thèmes, vos couleurs</h3>
+              <p>Quatre couleurs suffisent : l'aperçu montre l'application avant de l'appliquer, en sombre comme en clair, et la lisibilité de chaque texte est vérifiée. Les réglages avancés retouchent chaque teinte.</p>
             </figcaption>
-            <div class="frame"><img src="assets/collection-light.png" width="1440" height="900" loading="lazy" alt="La collection en thème Dragon Blanc aux Yeux Bleus, mode clair"></div>
+            <div class="frame"><img src="assets/themes.png" width="1440" height="900" loading="lazy" alt="L'éditeur de thème : nom, quatre couleurs, vérification de la lisibilité et aperçu de l'application dans le thème Écarlate"></div>
+          </figure>
+          <figure>
+            <figcaption>
+              <h3>Sauvegardée sans y penser</h3>
+              <p>Un dossier à choisir une fois, et la collection y est réécrite à chaque changement. Pour restaurer, il suffit d'importer le fichier.</p>
+            </figcaption>
+            <div class="frame"><img src="assets/backup.png" width="1440" height="900" loading="lazy" alt="Paramètres, onglet Collection : import et export CSV, et la sauvegarde automatique avec son dossier et la date de la dernière sauvegarde"></div>
           </figure>
         </div>
       </div>
