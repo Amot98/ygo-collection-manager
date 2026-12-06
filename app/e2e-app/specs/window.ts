@@ -1,4 +1,5 @@
 import { $, browser, expect } from "@wdio/globals";
+import { APP_VERSION } from "../version.ts";
 import { invoke } from "../ipc.ts";
 
 /**
@@ -36,6 +37,6 @@ describe("the window on the real application", () => {
     await $("button=Continuer l'import").click();
     await expect(ask).not.toBeDisplayed();
     // Still alive: the core answers.
-    expect(await invoke<{ version: string }>("get_app_info")).toMatchObject({ version: "1.0.0" });
+    expect(await invoke<{ version: string }>("get_app_info")).toMatchObject({ version: APP_VERSION });
   });
 });
