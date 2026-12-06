@@ -424,6 +424,41 @@ fn search_in_every_language_with_filters_sets_and_ownership() {
         "no ATK sorts last"
     );
 
+    // An ATK or DEF of « ? » is stored -1: no range matches it, and it sorts last either way.
+    core.db()
+        .write(|tx| {
+            Ok(tx.execute(
+                "update cards set atk = -1, def = -1 where passcode = 38033121",
+                [],
+            )?)
+        })
+        .unwrap();
+    assert_eq!(
+        filtered(CatalogueFilters {
+            max_atk: Some(3000),
+            max_def: Some(3000),
+            ..Default::default()
+        }),
+        ["Blue-Eyes White Dragon", "Dark Magician"],
+        "« ? » is in no ATK or DEF range"
+    );
+    for direction in [SortDirection::Asc, SortDirection::Desc] {
+        for field in [CatalogueSortField::Atk, CatalogueSortField::Def] {
+            let sorted = names(
+                &core,
+                CatalogueQuery {
+                    sort: vec![Sort { field, direction }],
+                    ..query(CardLanguage::En)
+                },
+            );
+            assert_eq!(
+                &sorted[2..],
+                ["Dark Magician Girl", "Pot of Greed"],
+                "« ? » sorts after the values, before no value ({field:?} {direction:?})"
+            );
+        }
+    }
+
     // A set: its printings, by number, with their rarities; ownership counts that set only.
     cards::add_card(
         core.db(),

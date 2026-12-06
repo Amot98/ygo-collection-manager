@@ -310,7 +310,9 @@ pub fn search(db: &Db, query: CatalogueQuery) -> AppResult<CataloguePage> {
         ] {
             if let Some(bound) = bound {
                 args.push(Value::Integer(bound.into()));
-                conditions.push(format!("{column} {op} ?{}", args.len()));
+                // An ATK or DEF of « ? » (stored -1) is no value: a range never matches it.
+                let known = if column == "c.level" { String::new() } else { format!("{column} >= 0 and ") };
+                conditions.push(format!("{known}{column} {op} ?{}", args.len()));
             }
         }
 
@@ -427,7 +429,11 @@ fn order_by(sort: &[Sort<CatalogueSortField>], ranked: bool, in_set: bool) -> St
             CatalogueSortField::Atk => "c.atk",
             CatalogueSortField::Def => "c.def",
         };
+        // Absent values sort last either way; an ATK or DEF of « ? » (stored -1) just before them.
         keys.push(format!("({column} is null) asc"));
+        if matches!(field, CatalogueSortField::Atk | CatalogueSortField::Def) {
+            keys.push(format!("({column} < 0) asc"));
+        }
         keys.push(format!(
             "{column} {}",
             if *direction == SortDirection::Desc {

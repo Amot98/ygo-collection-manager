@@ -131,8 +131,13 @@ export class FakeCatalogue {
           (!f.subtype?.length || f.subtype.some((s) => c.subtypes.includes(s))) &&
           (f.extra == null || c.extra === f.extra) &&
           range(c.level, f.minLevel, f.maxLevel) &&
-          range(c.atk, f.minAtk, f.maxAtk) &&
-          range(c.def, f.minDef, f.maxDef),
+          // « ? » (-1) is in no ATK or DEF range, as in the core.
+          (f.minAtk == null && f.maxAtk == null
+            ? true
+            : (c.atk ?? -1) >= 0 && range(c.atk, f.minAtk, f.maxAtk)) &&
+          (f.minDef == null && f.maxDef == null
+            ? true
+            : (c.def ?? -1) >= 0 && range(c.def, f.minDef, f.maxDef)),
       )
       .map((card) => ({ card, printing: null }));
 
@@ -158,8 +163,11 @@ export class FakeCatalogue {
           ({ NAME: displayName(c), ARCHETYPE: c.archetype, LEVEL: c.level, ATK: c.atk, DEF: c.def })[field];
         const [x, y] = [value(a.card), value(b.card)];
         if (x === y) continue;
-        if (x == null) return 1;
-        if (y == null) return -1;
+        // Absent last either way, as in the core; an ATK or DEF of « ? » (-1) just before.
+        const last = (v: typeof x) =>
+          v == null ? 2 : typeof v === "number" && v < 0 && field !== "LEVEL" ? 1 : 0;
+        if (last(x) !== last(y)) return last(x) - last(y);
+        if (x == null || y == null) continue;
         return (x < y ? -1 : 1) * (direction === "desc" ? -1 : 1);
       }
       if (!keys.length && set && !q)

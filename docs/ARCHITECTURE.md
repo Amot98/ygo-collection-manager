@@ -237,6 +237,9 @@ version plus récente de l'application refuse de s'ouvrir avec `DATABASE_TOO_NEW
   de la langue demandée, repli anglais.
 - **Tris** : liste de `(champ, sens)` ; absents en dernier dans les deux sens ; départage final
   par id/passcode.
+- **ATK / DEF « ? »** : stockées -1 comme chez YGOPRODeck, affichées « ? ». Elles ne sont dans
+  aucune plage ATK/DEF des filtres et se trient en dernier dans les deux sens, avant les cartes
+  sans ATK/DEF (magies, pièges).
 - **Imports** : un verrou par type d'import, pris par la commande, libéré par un garde `Drop` dans
   la tâche, quoi qui la termine. Tâches en mémoire (20 dernières). Un import de catalogue arrêté
   garde ce qu'il a écrit.
