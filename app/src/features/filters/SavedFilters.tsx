@@ -8,26 +8,23 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/field";
 import { cn } from "@/lib/cn";
-
-/** The filter state a saved filter stores: everything but the page. */
-const stateOf = (search: Record<string, unknown>) => {
-  const rest = { ...search };
-  delete rest.page;
-  return JSON.stringify(rest, Object.keys(rest).sort());
-};
+import { readState, stateOf } from "@/features/filters/state";
 
 /**
  * Named filter states of a space: a chip reapplies one and is marked when it equals
  * the current state; saving asks for a name (same name replaces); deleting offers « Annuler ».
  */
-export function SavedFilters({
+export function SavedFilters<T extends Record<string, unknown>>({
   scope,
   search,
+  parse,
   onApply,
 }: {
   scope: FilterScope;
   search: Record<string, unknown>;
-  onApply: (state: Record<string, unknown>) => void;
+  /** The route's own validation: a stored state is as untrusted as a typed URL. */
+  parse: (raw: Record<string, unknown>) => T;
+  onApply: (state: T) => void;
 }) {
   const { t } = useTranslation();
   const saved = useSavedFilters(scope);
@@ -63,7 +60,8 @@ export function SavedFilters({
       {saved.data?.length ? (
         <ul className="flex flex-wrap gap-1.5">
           {saved.data.map((filter) => {
-            const active = stateOf(JSON.parse(filter.state) as Record<string, unknown>) === current;
+            const state = parse(readState(filter.state));
+            const active = stateOf(state) === current;
             return (
               <li
                 key={filter.id}
@@ -75,7 +73,7 @@ export function SavedFilters({
                 <button
                   type="button"
                   aria-pressed={active}
-                  onClick={() => onApply(JSON.parse(filter.state) as Record<string, unknown>)}
+                  onClick={() => onApply(state)}
                   className="inline-flex h-control-sm items-center gap-1.5 pr-1 pl-3 text-body-strong"
                 >
                   <Bookmark aria-hidden className="size-3.5" />

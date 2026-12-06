@@ -17,6 +17,7 @@ import { activeFilterCount, withoutFilters } from "@/features/collection/search"
 import {
   DATABASE_FILTER_KEYS,
   hasMonsterFrame,
+  parseDatabaseSearch,
   typesForFrames,
   toCatalogueQuery,
   type DatabaseSearch,
@@ -62,7 +63,8 @@ export function DatabaseSidebar() {
         <SavedFilters
           scope="CATALOGUE"
           search={search}
-          onApply={(state) => go(() => state as DatabaseSearch)}
+          parse={parseDatabaseSearch}
+          onApply={(state) => go(() => state)}
         />
       }
     >

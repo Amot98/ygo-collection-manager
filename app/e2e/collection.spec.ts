@@ -51,6 +51,27 @@ test.describe("Ma collection", () => {
     await expect(page.getByText("20 résultats")).toBeVisible();
   });
 
+  test("a saved filter reapplies its sort with its filters", async ({ page }) => {
+    const sort = encodeURIComponent(JSON.stringify([{ field: "PRICE", direction: "desc" }]));
+    await openApp(page, { path: `/collection?sort=${sort}&minQuantity=1` });
+    await expect(page.getByRole("button", { name: /^Tri : Prix/ })).toBeVisible();
+    await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await page.getByLabel("Nom").fill("Par prix");
+    await page.getByRole("dialog").getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Par prix", exact: true, pressed: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "Tout effacer" }).click();
+    await page.getByRole("button", { name: /^Tri : Prix/ }).click();
+    await page.getByRole("button", { name: "Tri par défaut" }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Par prix", exact: true, pressed: false })).toBeVisible();
+
+    await page.getByRole("button", { name: "Par prix", exact: true }).click();
+    await expect(page.getByRole("button", { name: /^Tri : Prix/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Par prix", exact: true, pressed: true })).toBeVisible();
+    await expect(page.getByText("La recherche a échoué")).toBeHidden();
+  });
+
   test("bulk delete says what is lost and can be undone", async ({ page }) => {
     await openApp(page);
     await page.getByRole("checkbox", { name: /^Sélectionner Accesscode/ }).click();

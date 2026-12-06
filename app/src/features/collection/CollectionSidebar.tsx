@@ -17,6 +17,7 @@ import { useCollectionNavigation } from "@/features/collection/navigation";
 import {
   COLLECTION_FILTER_KEYS,
   activeFilterCount,
+  parseCollectionSearch,
   toCollectionQuery,
   withoutFilters,
   type CollectionSearch,
@@ -54,7 +55,12 @@ export function CollectionSidebar() {
       count={activeFilterCount(search, COLLECTION_FILTER_KEYS)}
       onReset={() => go((s) => withoutFilters(s, COLLECTION_FILTER_KEYS))}
       saved={
-        <SavedFilters scope="MINE" search={search} onApply={(state) => go(() => state as CollectionSearch)} />
+        <SavedFilters
+          scope="MINE"
+          search={search}
+          parse={parseCollectionSearch}
+          onApply={(state) => go(() => state)}
+        />
       }
     >
       <FilterGroup title={t("filters.set")} count={search.set?.length ?? 0}>
