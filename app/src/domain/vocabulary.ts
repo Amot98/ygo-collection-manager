@@ -161,3 +161,10 @@ export const FRAME_BORDER: Record<Frame, string> = {
 /** Cardmarket's search, in French. */
 export const cardmarketUrl = (name: string) =>
   `https://www.cardmarket.com/fr/YuGiOh/Products/Search?searchString=${encodeURIComponent(name)}`;
+
+/**
+ * An ATK or DEF as printed: the catalogue (YGOPRODeck) stores the printed « ? » as -1, and a
+ * monster without a value shows « ? » too.
+ */
+export const statValue = (value: number | null | undefined) =>
+  value == null || value < 0 ? "?" : String(value);

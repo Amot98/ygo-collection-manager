@@ -34,7 +34,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/icon-button";
 import { Skeleton, Spinner } from "@/components/ui/misc";
 import { SegmentedGroup } from "@/components/ui/toggle-group";
-import { RARITY_CODE, cardmarketUrl } from "@/domain/vocabulary";
+import { RARITY_CODE, cardmarketUrl, statValue } from "@/domain/vocabulary";
 import { activeFilterCount, withoutFilters } from "@/features/collection/search";
 import { useDatabaseNavigation } from "@/features/database/navigation";
 import {
@@ -313,8 +313,8 @@ export function CatalogueCard({
               <div className="flex flex-wrap items-center gap-3">
                 {card.atk != null && (
                   <span className="font-mono text-code font-semibold tabular-nums">
-                    {t("card.atk")} {card.atk}
-                    {card.frame !== "LINK" && ` / ${t("card.def")} ${card.def ?? "?"}`}
+                    {t("card.atk")} {statValue(card.atk)}
+                    {card.frame !== "LINK" && ` / ${t("card.def")} ${statValue(card.def)}`}
                   </span>
                 )}
                 <BanlistIndicator limit={card.limit} />
