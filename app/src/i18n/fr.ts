@@ -331,6 +331,7 @@ const fr = {
     add: "Ajouter",
     textMore: "Lire la suite",
     textLess: "Réduire",
+    searchQuoted: "Rechercher « {{term}} » dans la database",
     viewCopies: "Voir les exemplaires ({{count}})",
     copiesTitle: "Exemplaires de {{name}}",
     pricesTitle: "Prix du marché par impression",

@@ -327,6 +327,7 @@ const en: Messages = {
     add: "Add",
     textMore: "Read more",
     textLess: "Show less",
+    searchQuoted: "Search the database for “{{term}}”",
     viewCopies: "View copies ({{count}})",
     copiesTitle: "Copies of {{name}}",
     pricesTitle: "Market price per printing",

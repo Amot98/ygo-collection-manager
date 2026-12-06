@@ -37,6 +37,7 @@ import { SegmentedGroup } from "@/components/ui/toggle-group";
 import { RARITY_CODE, cardmarketUrl, statValue } from "@/domain/vocabulary";
 import { activeFilterCount, withoutFilters } from "@/features/collection/search";
 import { useDatabaseNavigation } from "@/features/database/navigation";
+import { splitQuoted } from "@/features/database/quoted";
 import {
   DATABASE_FILTER_KEYS,
   DATABASE_PAGE_SIZE,
@@ -399,8 +400,10 @@ function knownRarities<R extends string>(rarities: readonly R[]): readonly R[] {
  * A card's text, two lines at first. « Lire la suite » appears only when the text is cut: the
  * clamp is measured, not guessed from the length, so it follows the column's width.
  */
+/** The card text, clamped to two lines; each quoted name in it searches the Database. */
 function CardText({ id, text }: { id: string; text: string }) {
   const { t } = useTranslation();
+  const go = useDatabaseNavigation();
   const ref = useRef<HTMLParagraphElement>(null);
   const [open, setOpen] = useState(false);
   const [clamped, setClamped] = useState(false);
@@ -421,7 +424,21 @@ function CardText({ id, text }: { id: string; text: string }) {
         ref={ref}
         className={cn("text-body whitespace-pre-line text-fg-secondary", !open && "line-clamp-2")}
       >
-        {text}
+        {splitQuoted(text).map((part, i) =>
+          part.term ? (
+            <button
+              key={i}
+              type="button"
+              aria-label={t("database.searchQuoted", { term: part.term })}
+              onClick={() => go((s) => ({ ...withoutFilters(s, DATABASE_FILTER_KEYS), q: part.term }))}
+              className="rounded-xs text-primary-text underline decoration-dotted underline-offset-2 hover:decoration-solid"
+            >
+              {part.text}
+            </button>
+          ) : (
+            part.text
+          ),
+        )}
       </p>
       {(clamped || open) && (
         <button

@@ -12,6 +12,15 @@ test.describe("La Database", () => {
     await expectAccessible(page, "database");
   });
 
+  test("a quoted name in a card text searches the Database for it", async ({ page }) => {
+    await openApp(page, { path: "/database?frame=%5B%22EFFECT%22%5D" });
+    const quoted = page.getByRole("button", { name: "Rechercher « Dark Magician » dans la database" });
+    await quoted.click();
+    await expect(page.getByRole("searchbox")).toHaveValue("Dark Magician");
+    await expect(page.getByRole("button", { name: /^Retirer le filtre Type de carte/ })).toBeHidden();
+    await expect(page.getByRole("heading", { level: 3, name: "Magicien Sombre", exact: true })).toBeVisible();
+  });
+
   test("monster filters appear with a monster frame, and go with it", async ({ page }) => {
     await openApp(page, { path: "/database" });
     const frames = page.getByRole("toolbar", { name: "Type de carte" });

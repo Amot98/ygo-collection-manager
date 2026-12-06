@@ -385,11 +385,14 @@ const SEEDS: Seed[] = [
   ],
 ];
 
-/** One card with a text long enough to be cut at two lines, so « Lire la suite » has work. */
+/**
+ * One card with a text long enough to be cut at two lines, so « Lire la suite » has work, and a
+ * quoted name, which searches the Database.
+ */
 const LONG_TEXT: Record<string, string> = {
   "Dark Magician Girl":
-    "Dark Magician Girl: effect text as printed on the card. It gains attack for every copy of a " +
-    "named card in either graveyard, and its first effect applies while it is face-up on the field. " +
+    "Dark Magician Girl: effect text as printed on the card. It gains attack for every " +
+    '"Dark Magician" in either graveyard, and its first effect applies while it is face-up on the field. ' +
     "A second paragraph explains what happens when it is sent to the graveyard by a card effect, " +
     "then a third one adds a condition that only matters during the opponent's turn.",
 };
