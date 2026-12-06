@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareVersions, parseNote, releaseNotes } from "@/features/settings/notes";
+import { compareVersions, parseNote, releaseNotes, updateNotes } from "@/features/settings/notes";
 
 describe("release notes", () => {
   it("compares versions numerically", () => {
@@ -68,5 +68,19 @@ describe("release notes", () => {
     const versions = (language: string) => releaseNotes("999.0.0", language).map((n) => n.version);
     expect(versions("fr").length).toBeGreaterThan(0);
     expect(versions("en")).toEqual(versions("fr"));
+  });
+
+  it("keeps only the interface's language of an update's notes", () => {
+    const notes = "### Nouveautés\n\n- Thèmes\n\n---\n\n### New\n\n- Themes";
+    const heading = (language: string) => {
+      const blocks = updateNotes(notes, language);
+      return [blocks.length, blocks[0]?.kind === "heading" && blocks[0].text[0]?.text];
+    };
+    expect(heading("fr")).toEqual([2, "Nouveautés"]);
+    expect(heading("en")).toEqual([2, "New"]);
+    expect(heading("en-GB")).toEqual([2, "New"]);
+    expect(updateNotes("- Corrections", "en")).toEqual([
+      { kind: "list", items: [[{ kind: "text", text: "Corrections" }]] },
+    ]);
   });
 });

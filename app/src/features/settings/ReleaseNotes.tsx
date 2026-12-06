@@ -29,13 +29,16 @@ export function ReleaseNotes() {
               </span>
             )}
           </header>
-          {note.blocks.map((block, i) => (
-            <NoteBlock key={i} block={block} />
-          ))}
+          <NoteBlocks blocks={note.blocks} />
         </article>
       ))}
     </div>
   );
+}
+
+/** A note's headings, paragraphs and lists, as in Nouveautés and the update banner. */
+export function NoteBlocks({ blocks }: { blocks: Block[] }) {
+  return blocks.map((block, i) => <NoteBlock key={i} block={block} />);
 }
 
 function NoteBlock({ block }: { block: Block }) {

@@ -86,7 +86,8 @@ try {
     Compress-Archive -Force -Path (Join-Path $root 'target\release\ygo.exe') -DestinationPath $portable
 
     # Release notes: app/release-notes/{fr,en}/<version>.md, the same text Paramètres › Nouveautés
-    # shows (check-version.mjs has refused a version without both). French first, then English.
+    # shows (check-version.mjs has refused a version without both). French first, a `---` line, then
+    # English: the update banner splits latest.json's notes on that line (updateNotes, notes.ts).
     function Read-Notes([string]$language) {
         $text = [System.IO.File]::ReadAllText((Join-Path $root "app/release-notes/$language/$version.md"))
         ([regex]::Replace($text, '<!--[\s\S]*?-->', '')).Trim()

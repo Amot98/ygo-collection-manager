@@ -105,3 +105,13 @@ export function releaseNotes(
       return markdown == null ? [] : [{ version, blocks: parseNote(markdown) }];
     });
 }
+
+/**
+ * The notes an available update brings, from the updater's manifest (`latest.json`, written by
+ * scripts/release.ps1): the French note, a `---` line, then the English one. Only the interface's
+ * language is kept — French when there is no English part.
+ */
+export function updateNotes(notes: string, language: string): Block[] {
+  const [fr = "", en] = notes.split(/^\s*---\s*$/m);
+  return parseNote(language.startsWith("en") && en?.trim() ? en : fr);
+}

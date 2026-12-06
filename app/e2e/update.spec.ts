@@ -6,6 +6,11 @@ test.describe("automatic updates (D8)", () => {
     await openApp(page, { scenario: "update-available" });
     const banner = page.getByRole("status").filter({ hasText: "ygo 1.1.0 est disponible" });
     await expect(banner).toContainText("Vous avez la version 1.0.0");
+    // The notes are laid out, in the interface's language only.
+    await expect(banner.getByRole("heading", { name: "Nouveautés" })).toBeVisible();
+    await expect(banner.getByRole("listitem")).toHaveCount(2);
+    await expect(banner).not.toContainText("Custom themes");
+    await expect(banner).not.toContainText("###");
     await expectAccessible(page, "update banner");
     await banner.getByRole("button", { name: "Mettre à jour" }).click();
     await expect(banner.getByRole("progressbar")).toBeVisible();

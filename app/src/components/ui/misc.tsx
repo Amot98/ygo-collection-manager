@@ -90,7 +90,7 @@ export function Alert({
       {icon && <span className="mt-0.5 shrink-0">{icon}</span>}
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         {title && <span className="text-body-strong">{title}</span>}
-        {children && <span className="text-body text-fg-secondary">{children}</span>}
+        {children && <div className="text-body text-fg-secondary">{children}</div>}
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>

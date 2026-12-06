@@ -5,6 +5,8 @@ import { useCore } from "@/api/CoreProvider";
 import { useAvailableUpdate, useInstallUpdate, useSettings } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Alert, Progress } from "@/components/ui/misc";
+import { NoteBlocks } from "@/features/settings/ReleaseNotes";
+import { updateNotes } from "@/features/settings/notes";
 
 /**
  * « ygo 1.1.0 est disponible » (D8), on every screen once the check found one: install now,
@@ -12,7 +14,7 @@ import { Alert, Progress } from "@/components/ui/misc";
  * own.
  */
 export function UpdateBanner() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const core = useCore();
   const settings = useSettings().data;
   const update = useAvailableUpdate(Boolean(settings?.checkUpdates)).data;
@@ -58,13 +60,11 @@ export function UpdateBanner() {
         </div>
       }
     >
-      <span className="flex flex-col gap-2">
-        <span>
-          {t("update.current", { current: update.currentVersion })}
-          {update.notes ? ` ${update.notes}` : ""}
-        </span>
+      <div className="flex flex-col gap-2">
+        <p>{t("update.current", { current: update.currentVersion })}</p>
+        {update.notes && <NoteBlocks blocks={updateNotes(update.notes, i18n.language)} />}
         {busy && <Progress value={percent ?? 0} label={t("update.install")} />}
-      </span>
+      </div>
     </Alert>
   );
 }

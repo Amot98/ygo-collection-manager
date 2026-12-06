@@ -246,7 +246,10 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
               version: "1.1.0",
               currentVersion: "1.0.0",
               date: "2026-12-20T10:00:00Z",
-              notes: "Corrections et améliorations.",
+              // As release.ps1 writes it: French, a `---` line, English.
+              notes:
+                "### Nouveautés\n\n- **Thèmes personnalisés** : créez vos propres thèmes.\n- Corrections.\n\n---\n\n" +
+                "### New\n\n- **Custom themes**: make your own themes.\n- Fixes.",
             }
           : null,
       ),
