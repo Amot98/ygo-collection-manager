@@ -1,6 +1,8 @@
+import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 
-type Option<T extends string> = { value: T; label: string };
+/** `icon` goes before the label, which stays the accessible name. */
+type Option<T extends string> = { value: T; label: string; icon?: LucideIcon };
 
 /**
  * A choice among a few exclusive options, applied at once. Native buttons with
@@ -28,10 +30,11 @@ export function Segmented<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              "h-control-sm rounded-sm px-3 text-body-strong transition-colors",
+              "inline-flex h-control-sm items-center gap-1.5 rounded-sm px-3 text-body-strong transition-colors",
               active ? "bg-primary/18 text-primary-text" : "text-fg-secondary hover:bg-surface-hover",
             )}
           >
+            {option.icon && <option.icon aria-hidden className="size-4" />}
             {option.label}
           </button>
         );

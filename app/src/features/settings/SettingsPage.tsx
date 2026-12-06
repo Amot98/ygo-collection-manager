@@ -1,5 +1,5 @@
 import { Link, useParams } from "@tanstack/react-router";
-import { ArrowLeft, Download, FolderOpen, Layers, Palette, ScrollText } from "lucide-react";
+import { ArrowLeft, Download, FolderOpen, Layers, Moon, Palette, ScrollText, Sun } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { CardLanguage, ThemeMode, UiLanguage } from "@/bindings";
@@ -102,8 +102,8 @@ function Preferences() {
           label={t("settings.mode")}
           value={settings.mode}
           options={[
-            { value: "dark", label: t("modes.dark") },
-            { value: "light", label: t("modes.light") },
+            { value: "dark", label: t("modes.dark"), icon: Moon },
+            { value: "light", label: t("modes.light"), icon: Sun },
           ]}
           onChange={(mode) => update.mutate({ mode })}
         />
