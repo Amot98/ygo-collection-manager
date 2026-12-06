@@ -97,6 +97,7 @@ export function CollectionPage() {
     <div className="flex flex-col gap-4">
       <StatsBand
         results={total}
+        narrowed={filterCount || search.q?.trim() ? results.data : null}
         resultsHint={
           filterCount ? t("stats.resultsHint", { count: filterCount }) : t("stats.resultsHintNone")
         }

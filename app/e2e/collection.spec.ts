@@ -15,6 +15,21 @@ test.describe("Ma collection", () => {
     await expect(cards).toContainText("32");
   });
 
+  test("a search narrows the estimated value and the cards to what it matches", async ({ page }) => {
+    await openApp(page);
+    const value = page.getByText("Valeur estimée", { exact: true }).locator("..");
+    const cards = page.getByText("Cartes", { exact: true }).locator("..");
+    await expect(cards).toContainText("31");
+    const whole = (await value.locator("span").first().textContent()) ?? "";
+    await page.getByRole("searchbox").fill("magicien");
+    await expect(value).toContainText(`Selon la recherche · sur ${whole} au total`);
+    await expect(value.locator("span").first()).not.toHaveText(whole);
+    await expect(cards).toContainText("exemplaires correspondants, sur 31");
+    await page.getByRole("searchbox").fill("");
+    await expect(value).toContainText("Prix tendance Cardmarket");
+    await expect(cards).toContainText("exemplaires dans la collection");
+  });
+
   test("« Ajouter et continuer » keeps the printing and goes back to the name", async ({ page }) => {
     await openApp(page);
     await page.getByRole("button", { name: "Ajouter une carte" }).click();

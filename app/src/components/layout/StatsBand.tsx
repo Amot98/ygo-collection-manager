@@ -4,32 +4,52 @@ import { useCollectionSummary } from "@/api/queries";
 import { StatCard } from "@/components/domain/layout";
 import { useFormat } from "@/lib/format";
 
+/** What a filtered collection search adds up to: the core's totals over every matching row. */
+export type NarrowedTotals = { estimatedValueCents: number; declaredValueCents: number; totalCards: number };
+
 /**
  * Estimated value (dominant, gold), cards owned, results: present in both spaces.
- * The value is the core's (D10), never recomputed here.
+ * The value is the core's (D10), never recomputed here. With `narrowed` (a filtered collection
+ * search), value and cards are those of the matching rows, the whole collection's in the hint.
  */
-export function StatsBand({ results, resultsHint }: { results: number | null; resultsHint: string }) {
+export function StatsBand({
+  results,
+  resultsHint,
+  narrowed,
+}: {
+  results: number | null;
+  resultsHint: string;
+  narrowed?: NarrowedTotals | null;
+}) {
   const { t } = useTranslation();
   const format = useFormat();
   const summary = useCollectionSummary().data;
   const dash = t("common.none");
+  const shown = narrowed ?? summary;
+  const declared = shown ? t("stats.declared", { value: format.money(shown.declaredValueCents) }) : "";
   return (
     <div className="grid grid-cols-[1.7fr_1fr_1fr] gap-4">
       <StatCard
         dominant
         icon={<Coins aria-hidden className="size-6" />}
         label={t("stats.estimatedValue")}
-        value={summary ? format.money(summary.estimatedValueCents) : dash}
+        value={shown ? format.money(shown.estimatedValueCents) : dash}
         hint={
-          summary?.pricesUpdatedAt
-            ? `${t("stats.estimatedHint", { date: format.date(summary.pricesUpdatedAt) })} · ${t("stats.declared", { value: format.money(summary.declaredValueCents) })}`
-            : t("stats.estimatedNoPrices")
+          narrowed && summary
+            ? `${t("stats.estimatedNarrowed", { value: format.money(summary.estimatedValueCents) })} · ${declared}`
+            : summary?.pricesUpdatedAt
+              ? `${t("stats.estimatedHint", { date: format.date(summary.pricesUpdatedAt) })} · ${declared}`
+              : t("stats.estimatedNoPrices")
         }
       />
       <StatCard
         label={t("stats.cards")}
-        value={summary ? format.number(summary.totalCards) : dash}
-        hint={t("stats.cardsHint")}
+        value={shown ? format.number(shown.totalCards) : dash}
+        hint={
+          narrowed && summary
+            ? t("stats.cardsHintNarrowed", { total: format.number(summary.totalCards) })
+            : t("stats.cardsHint")
+        }
       />
       <StatCard
         label={t("stats.results")}
