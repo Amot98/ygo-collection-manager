@@ -76,6 +76,9 @@ const en: Messages = {
     resultsHint_one: "with {{count}} active filter",
     resultsHint_other: "with {{count}} active filters",
     resultsHintNone: "no filter",
+    resultsHintSearch: "for “{{q}}”",
+    resultsHintSearchFilters_one: "for “{{q}}”, with {{count}} active filter",
+    resultsHintSearchFilters_other: "for “{{q}}”, with {{count}} active filters",
     resultsHintDatabase: "cards in the catalogue",
   },
   filters: {

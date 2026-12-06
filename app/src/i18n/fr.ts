@@ -80,6 +80,9 @@ const fr = {
     resultsHint_one: "avec {{count}} filtre actif",
     resultsHint_other: "avec {{count}} filtres actifs",
     resultsHintNone: "sans filtre",
+    resultsHintSearch: "pour « {{q}} »",
+    resultsHintSearchFilters_one: "pour « {{q}} », avec {{count}} filtre actif",
+    resultsHintSearchFilters_other: "pour « {{q}} », avec {{count}} filtres actifs",
     resultsHintDatabase: "cartes du catalogue",
   },
   filters: {

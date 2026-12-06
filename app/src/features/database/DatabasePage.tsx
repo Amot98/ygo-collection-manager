@@ -27,6 +27,7 @@ import {
 import { ActiveFilterChip } from "@/components/domain/layout";
 import { Price, PriceTrend, Sparkline } from "@/components/domain/price";
 import { EmptyState } from "@/components/feedback/EmptyState";
+import { resultsHint } from "@/components/layout/resultsHint";
 import { StatsBand } from "@/components/layout/StatsBand";
 import { useUiState } from "@/components/layout/UiState";
 import { Button } from "@/components/ui/button";
@@ -73,12 +74,7 @@ export function DatabasePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <StatsBand
-        results={total}
-        resultsHint={
-          filterCount ? t("stats.resultsHint", { count: filterCount }) : t("stats.resultsHintNone")
-        }
-      />
+      <StatsBand results={total} resultsHint={resultsHint(t, search.q, filterCount)} />
       <Toolbar search={search} total={total} />
 
       {results.isPending && <ListSkeleton />}

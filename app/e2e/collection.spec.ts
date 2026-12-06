@@ -25,6 +25,9 @@ test.describe("Ma collection", () => {
     await expect(value).toContainText(`Selon la recherche · sur ${whole} au total`);
     await expect(value.locator("span").first()).not.toHaveText(whole);
     await expect(cards).toContainText("exemplaires correspondants, sur 31");
+    await expect(page.getByText("Résultats", { exact: true }).locator("..")).toContainText(
+      "pour « magicien »",
+    );
     await page.getByRole("searchbox").fill("");
     await expect(value).toContainText("Prix tendance Cardmarket");
     await expect(cards).toContainText("exemplaires dans la collection");

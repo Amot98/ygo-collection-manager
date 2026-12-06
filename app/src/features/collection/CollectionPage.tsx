@@ -7,6 +7,7 @@ import { toCoreError } from "@/api/core";
 import { useCatalogueStatus, useCollectionSearch, useCollectionSummary } from "@/api/queries";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { ActiveFilterChip } from "@/components/domain/layout";
+import { resultsHint } from "@/components/layout/resultsHint";
 import { StatsBand } from "@/components/layout/StatsBand";
 import { useUiState } from "@/components/layout/UiState";
 import { Button } from "@/components/ui/button";
@@ -98,9 +99,7 @@ export function CollectionPage() {
       <StatsBand
         results={total}
         narrowed={filterCount || search.q?.trim() ? results.data : null}
-        resultsHint={
-          filterCount ? t("stats.resultsHint", { count: filterCount }) : t("stats.resultsHintNone")
-        }
+        resultsHint={resultsHint(t, search.q, filterCount)}
       />
 
       {selected.size > 0 ? (
