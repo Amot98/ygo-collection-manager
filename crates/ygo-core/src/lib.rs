@@ -1,0 +1,190 @@
+//! `ygo-core`: everything the application knows, with no dependency on a window.
+//!
+//! The Tauri crate is a thin layer of commands over [`Core`]. Keeping the window out of this crate
+//! is what lets its rules be exercised in plain `cargo test`, and a future command-line tool reuse
+//! them unchanged.
+
+pub mod catalogue;
+pub mod collection;
+pub mod error;
+pub mod history;
+pub mod home;
+pub mod images;
+pub mod imports;
+pub mod prices;
+pub mod settings;
+pub mod storage;
+pub mod text;
+pub mod vocabulary;
+
+use std::sync::{Arc, OnceLock, RwLock};
+
+use serde::Serialize;
+use specta::Type;
+
+use catalogue::upstream::{Http, Upstream};
+pub use error::{AppError, AppResult, ErrorCode};
+pub use home::Home;
+use imports::job::{ImportLock, JobSink, JobStore};
+use storage::Db;
+
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+pub struct Core {
+    home: Home,
+    db: Arc<Db>,
+    first_launch: bool,
+    upstream: Upstream,
+    pub(crate) imports: Imports,
+    artwork: images::OnDemand,
+    /// Created on first use, on a thread that is not async: reqwest's blocking client must never
+    /// be built or dropped inside an async runtime.
+    http: OnceLock<Result<Arc<Http>, String>>,
+}
+
+/// Import bookkeeping: the last jobs, one lock per kind, and where progress is published.
+#[derive(Default)]
+pub(crate) struct Imports {
+    pub jobs: JobStore,
+    pub catalogue: Arc<ImportLock>,
+    pub prices: Arc<ImportLock>,
+    pub sink: RwLock<Option<JobSink>>,
+}
+
+impl Imports {
+    pub fn sink(&self) -> Option<JobSink> {
+        self.sink.read().unwrap_or_else(|p| p.into_inner()).clone()
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    pub version: String,
+    pub data_dir: String,
+    /// The database file was created by this start.
+    pub first_launch: bool,
+    pub integrity_ok: bool,
+}
+
+impl Core {
+    pub fn open(home: Home) -> AppResult<Self> {
+        Self::open_with(home, Upstream::default())
+    }
+
+    /// Like [`Core::open`], reading the catalogue from `upstream` (tests point it at a local
+    /// server).
+    pub fn open_with(home: Home, upstream: Upstream) -> AppResult<Self> {
+        let database = home.database_file();
+        let first_launch = !database.exists();
+        let db = Db::open(&database)?;
+        ensure_collection(&db)?;
+        tracing::info!(home = %home.root().display(), first_launch, "core opened");
+        Ok(Self {
+            home,
+            db: Arc::new(db),
+            first_launch,
+            upstream,
+            imports: Imports::default(),
+            artwork: images::OnDemand::default(),
+            http: OnceLock::new(),
+        })
+    }
+
+    pub(crate) fn db_handle(&self) -> Arc<Db> {
+        Arc::clone(&self.db)
+    }
+
+    pub fn upstream(&self) -> &Upstream {
+        &self.upstream
+    }
+
+    /// Where import progress goes (the desktop shell emits it as an event).
+    pub fn set_job_sink(&self, sink: JobSink) {
+        *self.imports.sink.write().unwrap_or_else(|p| p.into_inner()) = Some(sink);
+    }
+
+    /// A card's artwork from the cache, or downloaded now. **Blocking**: call it from a plain
+    /// thread, never from async code. `None` when upstream has no artwork for it.
+    pub fn artwork(&self, passcode: u32) -> Option<Vec<u8>> {
+        let http = self
+            .http
+            .get_or_init(|| Http::new(self.upstream.clone()).map(Arc::new))
+            .as_ref()
+            .ok()?;
+        self.artwork.get(http, &self.home.images_dir(), passcode)
+    }
+
+    pub fn home(&self) -> &Home {
+        &self.home
+    }
+
+    pub fn db(&self) -> &Db {
+        &self.db
+    }
+
+    pub fn app_info(&self) -> AppResult<AppInfo> {
+        Ok(AppInfo {
+            version: VERSION.to_owned(),
+            data_dir: self.home.root().display().to_string(),
+            first_launch: self.first_launch,
+            integrity_ok: self.db.quick_check()?,
+        })
+    }
+}
+
+/// There is exactly one collection; it is created with the database and never again.
+fn ensure_collection(db: &Db) -> AppResult<()> {
+    db.write(|tx| {
+        let now = now();
+        tx.execute(
+            "insert into collections (id, created_at, updated_at)
+             select ?1, ?2, ?2 where not exists (select 1 from collections)",
+            rusqlite::params![uuid::Uuid::now_v7().to_string(), now],
+        )?;
+        Ok(())
+    })
+}
+
+/// The current instant as stored everywhere. See [`timestamp`].
+pub fn now() -> String {
+    timestamp(time::OffsetDateTime::now_utc())
+}
+
+/// An instant as stored everywhere: RFC 3339 in UTC with exactly six fractional digits, so that
+/// text order is time order (`order by updated_at` must not depend on how many digits a
+/// fraction happened to need).
+pub fn timestamp(at: time::OffsetDateTime) -> String {
+    let format = time::macros::format_description!(
+        "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:6]Z"
+    );
+    at.to_offset(time::UtcOffset::UTC)
+        .format(&format)
+        .expect("UTC instants always format")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn opens_once_as_first_launch_and_seeds_one_collection() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = Home::at(dir.path().to_path_buf()).unwrap();
+
+        let core = Core::open(home.clone()).unwrap();
+        let info = core.app_info().unwrap();
+        assert!(info.first_launch);
+        assert!(info.integrity_ok);
+        assert_eq!(info.version, VERSION);
+        drop(core);
+
+        let core = Core::open(home).unwrap();
+        assert!(!core.app_info().unwrap().first_launch);
+        let collections: i64 = core
+            .db()
+            .read(|c| Ok(c.query_row("select count(*) from collections", [], |r| r.get(0))?))
+            .unwrap();
+        assert_eq!(collections, 1);
+    }
+}

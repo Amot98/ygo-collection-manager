@@ -1,0 +1,51 @@
+//! Cardmarket prices: the import of an export, and the prices it yields.
+
+use std::path::PathBuf;
+
+use tauri::State;
+use ygo_core::Core;
+use ygo_core::imports::job::ImportJob;
+use ygo_core::prices::files::{self, PriceFileInfo};
+use ygo_core::prices::import::{self, PriceImportRequest};
+use ygo_core::prices::query::{self, PrintingPrice};
+
+use super::CommandResult;
+
+/// What a chosen file is, so each of the three slots can say at once whether it holds the right
+/// one. `path` comes from the native file dialog.
+#[tauri::command]
+#[specta::specta]
+pub async fn inspect_price_file(path: String) -> CommandResult<PriceFileInfo> {
+    files::inspect(&PathBuf::from(path))
+}
+
+/// Starts the import on its own thread; progress arrives as `importJobUpdated` events.
+#[tauri::command]
+#[specta::specta]
+pub async fn import_prices(
+    core: State<'_, Core>,
+    request: PriceImportRequest,
+) -> CommandResult<ImportJob> {
+    import::start(&core, request)
+}
+
+/// Every priced printing of a card, with its trend across imports.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_card_prices(
+    core: State<'_, Core>,
+    passcode: u32,
+) -> CommandResult<Vec<PrintingPrice>> {
+    query::card_prices(core.db(), passcode)
+}
+
+/// One price per card: the base printing in `setCode`, or the cheapest.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_best_prices(
+    core: State<'_, Core>,
+    passcodes: Vec<u32>,
+    set_code: Option<String>,
+) -> CommandResult<Vec<PrintingPrice>> {
+    query::best_prices(core.db(), &passcodes, set_code.as_deref())
+}

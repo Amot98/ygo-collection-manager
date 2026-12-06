@@ -1,0 +1,50 @@
+[workspace]
+resolver = "3"
+members = ["crates/ygo-core", "crates/ygo-cli", "src-tauri"]
+
+# The one version of the application: the installer, the window title, `get_app_info` and the
+# front's package.json all derive from it (`scripts/check-version.mjs` enforces the last one).
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.90"
+publish = false
+
+[workspace.dependencies]
+ygo-core = { path = "crates/ygo-core" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = { version = "0.1", features = ["log"] }
+uuid = { version = "1", features = ["v4", "v7", "serde"] }
+time = { version = "0.3", features = ["serde", "formatting", "parsing", "macros", "local-offset"] }
+
+rusqlite = { version = "0.43", features = ["bundled", "functions"] }
+rusqlite_migration = "2.9"
+r2d2 = "0.8"
+r2d2_sqlite = "0.38"
+unicode-normalization = "0.1"
+reqwest = { version = "0.13", features = ["blocking", "gzip", "query"] }
+
+specta = { version = "=2.0.0-rc.28", features = ["derive"] }
+specta-typescript = "0.0.15"
+tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
+
+tauri = "2.13"
+tauri-build = "2.8"
+tauri-plugin-dialog = "2.9"
+tauri-plugin-log = "2.10"
+tauri-plugin-opener = "2.7"
+tauri-plugin-single-instance = "2.5"
+tauri-plugin-window-state = "2.5"
+tauri-plugin-updater = "2"
+
+tempfile = "3"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

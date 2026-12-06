@@ -1,0 +1,81 @@
+import { expect, test } from "@playwright/test";
+import { expectAccessible, fillDarkMagician, openApp } from "./helpers";
+
+test.describe("Ma collection", () => {
+  test("adds a card from the form, and the totals follow", async ({ page }) => {
+    await openApp(page);
+    const cards = page.getByText("Cartes", { exact: true }).locator("..");
+    await expect(cards).toContainText("31");
+    await page.getByRole("button", { name: "Ajouter une carte" }).click();
+    const sheet = await fillDarkMagician(page);
+    await expectAccessible(page, "card form");
+    await sheet.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect(page.getByText(/Carte ajoutée · Magicien Sombre ×1|Déjà possédée/)).toBeVisible();
+    await expect(sheet).toBeHidden();
+    await expect(cards).toContainText("32");
+  });
+
+  test("« Ajouter et continuer » keeps the printing and goes back to the name", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Ajouter une carte" }).click();
+    const sheet = await fillDarkMagician(page);
+    await page.keyboard.press("Control+Enter");
+    await expect(page.getByText(/Carte ajoutée|Déjà possédée/)).toBeVisible();
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByLabel("Nom de la carte")).toBeFocused();
+    await expect(sheet.getByLabel("Nom de la carte")).toHaveValue("");
+    await expect(sheet.getByText(/^2e carte de cette série/)).toBeVisible();
+  });
+
+  test("a failed save keeps everything that was typed", async ({ page }) => {
+    await openApp(page, { scenario: "save-error" });
+    await page.getByRole("button", { name: "Ajouter une carte" }).click();
+    const sheet = await fillDarkMagician(page);
+    await sheet.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect(sheet.getByRole("alert")).toContainText("Enregistrement impossible — rien n'a été perdu");
+    await expect(sheet.getByLabel("Nom de la carte")).toHaveValue("Magicien Sombre");
+    await expect(sheet.getByLabel("Set / code d'impression")).toHaveValue("LOB");
+    await expect(sheet.getByRole("button", { name: "Réessayer" })).toBeVisible();
+  });
+
+  test("filters apply at once, show as chips, and clear", async ({ page }) => {
+    await openApp(page);
+    await expect(page.getByText("20 résultats")).toBeVisible();
+    await page.getByRole("button", { name: /^Rareté : Toutes les raretés/ }).click();
+    await page.getByRole("option", { name: /^Ultra Rare/ }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: /^Retirer le filtre Rareté/ })).toBeVisible();
+    const filtered = page.getByText(/^\d+ résultats?$/);
+    await expect(filtered).not.toHaveText("20 résultats");
+    await page.getByRole("button", { name: "Tout effacer" }).click();
+    await expect(page.getByText("20 résultats")).toBeVisible();
+  });
+
+  test("bulk delete says what is lost and can be undone", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("checkbox", { name: /^Sélectionner Accesscode/ }).click();
+    await page.getByRole("checkbox", { name: /^Sélectionner Cyber Dragon/ }).click();
+    await expect(page.getByRole("region", { name: "2 exemplaires sélectionnés" })).toBeVisible();
+    await page.getByRole("button", { name: "Supprimer", exact: true }).click();
+    const confirm = page.getByRole("alertdialog");
+    await expect(confirm).toContainText("Accesscode Talker");
+    await confirm.getByRole("button", { name: "Supprimer" }).click();
+    await expect(page.getByRole("checkbox", { name: /^Sélectionner Accesscode/ })).toBeHidden();
+    await page.getByRole("button", { name: "Annuler", exact: true }).click();
+    await expect(page.getByRole("checkbox", { name: /^Sélectionner Accesscode/ })).toBeVisible();
+  });
+
+  test("the history lists a change and undoes it", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Ajouter une carte" }).click();
+    const sheet = await fillDarkMagician(page);
+    await sheet.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect(sheet).toBeHidden();
+    await page.keyboard.press("Control+z");
+    await expect(page.getByText("Changement annulé")).toBeVisible();
+    await page.getByRole("button", { name: /Historique/ }).click();
+    const history = page.getByRole("dialog", { name: "Historique" });
+    await expect(history).toContainText("Magicien Sombre");
+    await expectAccessible(page, "history");
+  });
+});

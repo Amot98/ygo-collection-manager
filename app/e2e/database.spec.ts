@@ -1,0 +1,62 @@
+import { expect, test } from "@playwright/test";
+import { expectAccessible, openApp } from "./helpers";
+
+test.describe("La Database", () => {
+  test("searches the catalogue in the card language", async ({ page }) => {
+    await openApp(page, { path: "/database" });
+    const count = page.getByRole("main").getByText(/^\d+ cartes?$/);
+    await expect(count).toHaveText("24 cartes");
+    await page.getByRole("searchbox").fill("magicien");
+    await expect(page.getByRole("heading", { level: 3, name: "Magicien Sombre", exact: true })).toBeVisible();
+    await expect(count).not.toHaveText("24 cartes");
+    await expectAccessible(page, "database");
+  });
+
+  test("monster filters appear with a monster frame, and go with it", async ({ page }) => {
+    await openApp(page, { path: "/database" });
+    const frames = page.getByRole("toolbar", { name: "Type de carte" });
+    await expect(page.getByRole("toolbar", { name: "Attribut" })).toBeHidden();
+    await frames.getByRole("button", { name: "Normal" }).click();
+    const attributes = page.getByRole("toolbar", { name: "Attribut" });
+    await attributes.getByRole("button", { name: "Ténèbres" }).click();
+    await expect(page.getByRole("button", { name: /^Retirer le filtre Attribut/ })).toBeVisible();
+    await frames.getByRole("button", { name: "Normal" }).click();
+    await expect(attributes).toBeHidden();
+    await expect(page.getByRole("button", { name: /^Retirer le filtre Attribut/ })).toBeHidden();
+  });
+
+  test("possession and rarity appear once a set is chosen, and go with it", async ({ page }) => {
+    await openApp(page, { path: "/database" });
+    const possession = page.getByRole("radiogroup", { name: "Possession" });
+    await expect(possession).toBeHidden();
+    await page.getByRole("button", { name: /^Set : Tous les sets/ }).click();
+    await page.getByRole("option", { name: /^LOB/ }).click();
+    await expect(possession).toBeVisible();
+    await possession.getByRole("radio", { name: "Manquantes" }).click();
+    await page.getByRole("button", { name: /^Set : LOB/ }).click();
+    await page.getByRole("option", { name: /^LOB/ }).click();
+    await expect(possession).toBeHidden();
+    await expect(page.getByRole("button", { name: /^Retirer le filtre Possession/ })).toBeHidden();
+  });
+
+  test("« Ajouter » opens the form on that card", async ({ page }) => {
+    // Opened already filtered: typing first raced the debounced search re-rendering the list.
+    await openApp(page, { path: "/database?q=magicien sombre" });
+    const card = page.getByRole("article", { name: "Magicien Sombre" });
+    await card.getByRole("button", { name: "Ajouter" }).click();
+    const sheet = page.getByRole("dialog", { name: "Ajouter un exemplaire" });
+    await expect(sheet.getByLabel("Nom de la carte")).toHaveValue("Magicien Sombre");
+  });
+
+  test("shows market prices per printing and the copies held", async ({ page }) => {
+    await openApp(page, { path: "/database" });
+    await page.getByRole("searchbox").fill("magicien sombre");
+    const card = page.getByRole("article", { name: "Magicien Sombre" });
+    await card.getByRole("button", { name: "Prix par impression" }).click();
+    await expect(card.getByRole("table")).toContainText("LOB");
+    await card.getByRole("button", { name: /Voir les exemplaires/ }).click();
+    const copies = page.getByRole("dialog", { name: /Exemplaires de Magicien Sombre/ });
+    await expect(copies).toContainText("LOB");
+    await expectAccessible(page, "copies");
+  });
+});

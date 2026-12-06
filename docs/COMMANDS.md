@@ -1,0 +1,169 @@
+# ygo — Contrat interface ↔ cœur
+
+La source exacte est `app/src/bindings.ts`, généré depuis Rust ; ce document en donne le sens.
+Chaque commande est une fonction Rust `#[tauri::command]` exportée par `tauri-specta`. Les noms de
+champs sont en `camelCase` côté TypeScript.
+
+## 1. Conventions
+
+- **Résultat** : `Result<T, AppError>`. `AppError = { code: ErrorCode, message: string, fields?:
+  FieldError[] }`, `FieldError = { path: string, code: string, line?: number, value?: string }` —
+  `value` porte la valeur fautive (`SHINY`) ou, pour `CONFLICT_PRINTING`, l'id de la ligne en
+  conflit. Le front affiche `t("errors." + code, params)` ; `message` (anglais) est le repli et va
+  dans les logs.
+- **Codes** : `VALIDATION`, `NOT_FOUND`, `CONFLICT_PRINTING`, `STALE_VERSION`, `NOTHING_TO_UNDO`,
+  `NOTHING_TO_REDO`, `IMPORT_RUNNING`, `IMPORT_NOT_CANCELLABLE`, `CSV_EMPTY`, `CSV_MISSING_COLUMNS`,
+  `CSV_INVALID_ROWS`, `CSV_ENCODING`, `PRICE_FILE_WRONG_KIND`, `PRICE_FILE_UNREADABLE`,
+  `UPSTREAM_UNAVAILABLE`, `UPSTREAM_NOT_FOUND`, `FILE_IO`, `DATABASE_TOO_NEW`, `UPDATE_FAILED`,
+  `INTERNAL`. Ajouter un code casse le test i18n du front tant qu'il n'est pas traduit.
+- **Validation** : stricte, pagination et `limit` compris. Une entrée invalide est refusée en
+  `VALIDATION`, jamais corrigée en silence. Une liste vide rend `[]`, une ressource unitaire absente
+  `NOT_FOUND`.
+- **Identifiants** : lignes, changements, filtres, tâches = UUID en chaîne ; cartes = `passcode`
+  (entier positif, non vérifié contre le catalogue, qui peut être absent ou en retard) ; sets = code
+  en majuscules.
+- **Montants** : centimes entiers (`priceCents`, `trendCents`…).
+- **Dates** : ISO-8601 UTC.
+- **Langue des cartes** : paramètre `lang: CardLanguage` (`en fr de it es pt`) des commandes 🌐.
+- **Pagination** : `page` ≥ 0, `pageSize` 1–100. Réponse `Page<T> = { items, totalCount, page,
+  pageSize, totalPages }`.
+- **Tri** : `sort: { field, direction: "asc"|"desc" }[]` ; vide → pertinence si `q`, sinon nom
+  croissant ; absents en dernier ; départage final stable.
+- **Texte** : règles de `ARCHITECTURE.md` §6 (passcode d'abord, préfixes, `"nom exact"`).
+- **Concurrence** : `update_card` exige la `version` lue ; écart → `STALE_VERSION`.
+
+## 2. Commandes
+
+### Application
+
+| Commande | Entrée | Sortie |
+|---|---|---|
+| `get_app_info` | — | `{ version, dataDir, firstLaunch, integrityOk }` |
+| `open_data_dir` | — | — (ouvre `~/.ygo` dans l'explorateur) |
+| `get_settings` | — | `Settings { uiLanguage, cardLanguage, theme, mode, formPreset?, welcomeSeen, checkUpdates }` |
+| `update_settings` | `Partial<Settings>` | `Settings` |
+| `check_update` | — | `AvailableUpdate { version, currentVersion, date?, notes? }` ou `null` ; erreur `UPDATE_FAILED` |
+| `install_update` | — | ne revient pas : télécharge, vérifie la signature, lance l'installeur qui ferme et relance ygo ; progression par `update-progress` ; erreur `UPDATE_FAILED` |
+
+### Collection
+
+| Commande | Entrée | Sortie | Erreurs |
+|---|---|---|---|
+| `get_collection_summary` | — | `{ createdAt, updatedAt, totalCards, rows, declaredValueCents, estimatedValueCents, pricedRows, pricesUpdatedAt? }` | |
+| `search_collection` | `{ q?, page, pageSize, sort: Sort<CollectionSortField>[], filters: CollectionFilters }` | `Page<CollectionRow> & { totalCards, declaredValueCents, estimatedValueCents }` — `CollectionRow` = `CollectionCard` + `market?: { trendCents, avg30Cents, exactMatch, updatedAt }` | VALIDATION |
+| `add_card` | `UpsertCard` | `{ id, merged: boolean, quantity }` (le toast peut dire « quantité portée à 3 ») | VALIDATION |
+| `add_cards` | `UpsertCard[]` (1–500) | `{ ids: string[], merged: number }` | VALIDATION (`cards[2].priceCents`) |
+| `update_card` | `{ id, expectedVersion, card: UpsertCard }` | `CollectionCard` | NOT_FOUND, CONFLICT_PRINTING (`fields[0].value` = id en conflit), STALE_VERSION, VALIDATION |
+| `bulk_update_cards` | `{ ids (1–500), comment: Patch<string>, archetype: Patch<string>, priceCents: Patch<number> }` | `{ affected, missing: string[] }` | VALIDATION |
+| `delete_card` | `{ id }` | — | NOT_FOUND |
+| `delete_cards` | `{ ids (1–500) }` | `{ affected, missing: string[] }` | VALIDATION |
+| `get_ownership` | `{ passcodes (1–500) }` | `CardOwnership[]` (ordre demandé, `totalQuantity: 0` si absente) | VALIDATION |
+| `list_collection_archetypes` | — | `string[]` | |
+| `list_collection_sets` | — | `{ code, name? }[]` | |
+| `import_collection_csv` | `{ path, mode: "merge"\|"replace" }` | `{ rows, copies, changeId }` | CSV_EMPTY, CSV_MISSING_COLUMNS (`params.columns`), CSV_INVALID_ROWS (`fields[]` avec `line`, 5 max + `params.more`), FILE_IO |
+| `export_collection_csv` | `{ path }` | `{ rows }` | FILE_IO |
+
+```ts
+type CollectionCard = UpsertCard & { id; version; createdAt; updatedAt }
+type UpsertCard = { passcode; name; language: Language; quantity; set; rarity: CollectionRarity;
+  firstEdition: boolean; condition: Condition; archetype?: string; priceCents; comment?: string }
+type CollectionFilters = { set?: string[]; archetype?: string[]; rarity?: CollectionRarity[];
+  language?: Language[]; condition?: Condition[]; firstEdition?: boolean; comment?: string;
+  minPriceCents?; maxPriceCents?; minQuantity?; maxQuantity? }
+type CollectionSortField = "NAME" | "SET" | "ARCHETYPE" | "RARITY" | "LANGUAGE" | "CONDITION"
+  | "FIRST_EDITION" | "PRICE" | "QUANTITY" | "UPDATED"
+type Patch<T> = { op: "keep" } | { op: "set", value: T } | { op: "clear" }   // "clear" refusé pour priceCents
+type CardOwnership = { passcode; totalQuantity; copies: CollectionCard[] }
+```
+
+`mode: "merge"` additionne les quantités aux lignes existantes ; `mode: "replace"` supprime toutes
+les lignes puis importe. Dans les deux cas, **un seul** changement annulable de type `IMPORT`.
+
+### Filtres enregistrés
+
+| Commande | Entrée | Sortie |
+|---|---|---|
+| `list_saved_filters` | `{ scope: "MINE"\|"CATALOGUE" }` | `SavedFilter[]` |
+| `save_filter` | `{ scope, name (1–60, trim), state: unknown }` | `SavedFilter` (remplace un filtre du même nom) |
+| `delete_saved_filter` | `{ id }` | `SavedFilter` (supprimé, pour l'action Annuler du toast) |
+
+`state` est opaque pour le cœur (JSON ≤ 8 Ko) : c'est l'objet de recherche validé du routeur.
+
+### Historique
+
+| Commande | Entrée | Sortie | Erreurs |
+|---|---|---|---|
+| `get_history` | `{ limit (1–100) }` | `{ changes: Change[], canUndo, canRedo }` | |
+| `undo` / `redo` | — | `{ affected, history }` | NOTHING_TO_UNDO / NOTHING_TO_REDO |
+| `rewind_to` | `{ changeId }` | `{ affected, history }` | NOT_FOUND |
+| `revert_change` | `{ changeId }` | `{ affected, history }` | NOT_FOUND |
+
+`Change = { id, kind: ChangeKind, cardCount, summary? /* nom si 1 carte */, source? /* fichier
+CSV */, fields?: string[] /* champs modifiés, UPDATE et BULK_UPDATE */, undone, createdAt }`.
+
+### Catalogue 🌐
+
+| Commande | Entrée | Sortie |
+|---|---|---|
+| `search_catalogue` | `{ q?, lang, page, pageSize, sort: Sort<CatalogueSortField>[], filters: CatalogueFilters }` | `Page<CatalogueItem>` |
+| `autocomplete_cards` | `q, lang, limit (1–20)` | `CardSuggestion[]` |
+| `get_card` | `passcode, lang` | `CardDetail { card, printings (récentes d'abord), ownership }` |
+| `list_sets` | — | `SetSummary[] { code, name, totalCards, releaseDate? }` |
+| `list_catalogue_archetypes` | — | `string[]` |
+| `get_catalogue_status` | — | `{ sets, cards, lastFullImportAt?, lastFullImportDurationMs? }` |
+
+```ts
+type CatalogueFilters = { set?: string; rarity?: CatalogueRarity[]; ownership?: "any"|"owned"|"missing";
+  limit?: (0|1|2)[]; frame?: Frame[]; attribute?: Attribute[]; type?: Type[]; subtype?: Subtype[];
+  archetype?: string[]; extra?: boolean; minLevel?; maxLevel?; minAtk?; maxAtk?; minDef?; maxDef? }  // type → cardType
+type CatalogueItem = { card: Card; printingsCount; owned /* du set seulement avec le filtre set */;
+  printing?: { set, number, rarities: CatalogueRarity[] } /* avec le filtre set : une ligne par numéro */
+  price?: PrintingPrice /* base du set avec le filtre set, sinon la moins chère (« dès X € ») */ }
+type Card = { passcode; name; description; pendulumText?; frame; attribute?; type; subtypes;
+  level?; atk?; def?; limit: 0|1|2|3; extra; archetype? }          // textes localisés
+type CardSuggestion = { passcode; name; frame; attribute?; type; printingsCount; owned }
+```
+
+`rarity` et `ownership` ne s'appliquent qu'avec `set` ; sans `set`, ils sont refusés en
+`VALIDATION` plutôt qu'ignorés.
+
+### Prix
+
+| Commande | Entrée | Sortie |
+|---|---|---|
+| `get_card_prices` | `passcode` | `PrintingPrice[]`, set le plus récent d'abord, impression de base d'abord ; chacun avec `history: { at, trendCents }[]` sur les instantanés gardés (D11) |
+| `get_best_prices` | `passcodes (1–500), setCode?` | `PrintingPrice[]` dans l'ordre demandé : impression de base dans le set, sinon la moins chère |
+
+`PrintingPrice = { idProduct, passcode, setCode, setName?, productName, version?, exactMatch,
+avgCents?, lowCents?, trendCents?, avg1Cents?, avg7Cents?, avg30Cents?, updatedAt, history }`.
+« Impression de base » : plus petite `version` (absente d'abord), puis plus petit `idProduct`.
+
+### Imports
+
+| Commande | Entrée | Sortie | Erreurs |
+|---|---|---|---|
+| `start_catalogue_import` | `{ scope: ImportScope, setCode?, passcode?, force }` | `ImportJob` | VALIDATION, IMPORT_RUNNING |
+| `cancel_import` | `jobId` | `ImportJob` | NOT_FOUND, IMPORT_NOT_CANCELLABLE |
+| `list_import_jobs` | `kind?: ImportKind` | `ImportJob[]` (20 dernières, récentes d'abord ; perdues au redémarrage, le dernier import complet réussi est persisté) | |
+| `inspect_price_file` | `path` | `{ kind: "PRICE_GUIDE"\|"SINGLES"\|"NON_SINGLES", createdAt?, rows }` | PRICE_FILE_UNREADABLE |
+| `import_prices` | `{ priceGuidePath, singlesPath, nonSinglesPath }` | `ImportJob` (`PRICES`, non interruptible) | PRICE_FILE_WRONG_KIND (`fields[0].path` = emplacement, `value` = type détecté), PRICE_FILE_UNREADABLE, IMPORT_RUNNING |
+
+`ImportJob = { id, kind, status, scope?, setCode?, passcode?, force, startedAt, finishedAt?,
+durationMs?, error?, cancelRequested, stages: StageProgress[] }` ;
+`StageProgress = { stage, status, startedAt?, finishedAt?, total, done, counts: Record<string, number> }`. Chaque clé de
+`counts` a un libellé `data.counts.*` dans les deux langues (un test le vérifie).
+
+### Événements
+
+| Nom | Charge | Quand |
+|---|---|---|
+| `update-progress` | `{ downloaded, total? }` (octets) | pendant `install_update` — côté front : `CoreApi.onUpdateProgress` |
+| `import-job-updated` | `ImportJob` | changement d'étape, de statut, et ≤ 4/s pendant une étape — côté front : `CoreApi.onImportJobUpdated` |
+
+Le front invalide ses requêtes après ses propres modifications ; il n'y a pas d'événement
+`collection-changed` tant qu'une seule fenêtre existe.
+
+### Illustrations
+
+Protocole `ygo://localhost/{passcode}` (`http://ygo.localhost/{passcode}` sous Windows) : le fichier
+du cache, téléchargé à la demande ; 404 vide si l'image n'existe pas en amont.

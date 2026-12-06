@@ -1,0 +1,426 @@
+/**
+ * The simulated catalogue: search with the core's visible rules (passcode, word prefixes over the
+ * English and requested-language names, exact quoted names, filters, set printings, ownership,
+ * sort), card detail, sets, and imports that progress over time and report through the same
+ * listener the real core's events feed.
+ */
+import type {
+  CardDetail_Serialize as CardDetail,
+  CardLanguage,
+  CardSuggestion_Serialize as CardSuggestion,
+  Card_Serialize as Card,
+  CatalogueImportRequest,
+  PriceImportRequest,
+  CataloguePage_Serialize as CataloguePage,
+  CatalogueQuery_Deserialize as CatalogueQuery,
+  CatalogueStatus_Serialize as CatalogueStatus,
+  ImportJob_Serialize as ImportJob,
+  ImportKind,
+  ImportStage,
+  SetSummary_Serialize as SetSummary,
+} from "@/bindings";
+import { CoreError } from "@/api/core";
+import type { FakeCollection } from "@/api/fake/collection";
+import { SAMPLE_CATALOGUE, SAMPLE_SETS, type FakeCatalogueCard } from "@/api/fake/catalogueFixtures";
+import { FakePrices } from "@/api/fake/prices";
+
+const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const words = (text: string) =>
+  fold(text)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+const fail = (code: CoreError["code"], message: string) => new CoreError({ code, message, fields: [] });
+
+type Listener = (job: ImportJob) => void;
+
+export class FakeCatalogue {
+  private cards: FakeCatalogueCard[];
+  private sets: SetSummary[];
+  private jobs: ImportJob[] = [];
+  private listeners = new Set<Listener>();
+  private running: Partial<Record<ImportKind, ImportJob>> = {};
+  readonly prices: FakePrices;
+  private lastFullImport: string | null;
+
+  constructor(
+    private readonly collection: FakeCollection,
+    empty = false,
+    /** Milliseconds per simulated import step. */
+    private readonly step = 400,
+  ) {
+    this.cards = empty ? [] : SAMPLE_CATALOGUE;
+    this.sets = empty ? [] : SAMPLE_SETS;
+    this.lastFullImport = empty ? null : "2026-11-28T20:14:00.000000Z";
+    this.prices = new FakePrices(
+      () => this.cards,
+      () => this.sets,
+      empty,
+    );
+    collection.priceOf = (set, passcode) => this.prices.market(set, passcode);
+    collection.pricesUpdatedAt = () => this.prices.updatedAt;
+  }
+
+  // ── reading ──────────────────────────────────────────────────────────────────────────────
+
+  status(): CatalogueStatus {
+    return {
+      sets: this.sets.length,
+      cards: this.cards.length,
+      lastFullImportAt: this.lastFullImport,
+      lastFullImportDurationMs: this.lastFullImport ? 312_000 : null,
+    };
+  }
+
+  listSets(): SetSummary[] {
+    return this.sets;
+  }
+
+  archetypes(): string[] {
+    return [...new Set(this.cards.flatMap((c) => (c.archetype ? [c.archetype] : [])))].sort();
+  }
+
+  search(query: CatalogueQuery): CataloguePage {
+    if (query.pageSize < 1 || query.pageSize > 100)
+      throw fail("VALIDATION", "pageSize must be between 1 and 100");
+    const f = query.filters ?? {};
+    const set = f.set?.trim().toUpperCase() || null;
+    if (!set && ((f.rarity?.length ?? 0) > 0 || (f.ownership && f.ownership !== "any"))) {
+      throw fail("VALIDATION", "rarity and ownership filters need a set");
+    }
+    const q = query.q?.trim() ?? "";
+    if (/^\d+$/.test(q)) {
+      const hit = this.cards.find((c) => c.passcode === Number(q));
+      if (hit)
+        return {
+          items: [this.item(hit, query.lang, null)],
+          totalCount: 1,
+          page: 0,
+          pageSize: 1,
+          totalPages: 1,
+        };
+    }
+    const exact = q.length > 2 && q.startsWith('"') && q.endsWith('"') ? fold(q.slice(1, -1)) : null;
+    const terms = exact ? [] : words(q).filter((w) => w.length >= 2);
+    if (q && !exact && terms.length === 0)
+      return { items: [], totalCount: 0, page: query.page, pageSize: query.pageSize, totalPages: 0 };
+
+    const names = (c: FakeCatalogueCard) => [c.name, ...(query.lang === "fr" && c.nameFr ? [c.nameFr] : [])];
+    const textMatches = (c: FakeCatalogueCard) =>
+      !q ||
+      (exact
+        ? names(c).some((n) => fold(n) === exact)
+        : names(c).some((n) => terms.every((t) => words(n).some((w) => w.startsWith(t)))));
+    const inList = <T>(list: T[] | undefined, value: T) => !list?.length || list.includes(value);
+    const range = (value: number | null, min?: number | null, max?: number | null) =>
+      (min == null && max == null) ||
+      (value != null && (min == null || value >= min) && (max == null || value <= max));
+
+    type Hit = {
+      card: FakeCatalogueCard;
+      printing: { set: string; number: string; rarities: string[] } | null;
+    };
+    let hits: Hit[] = this.cards
+      .filter(
+        (c) =>
+          textMatches(c) &&
+          inList(f.limit, c.limit) &&
+          inList(f.frame, c.frame) &&
+          inList(f.attribute, c.attribute ?? undefined) &&
+          inList(f.cardType, c.cardType ?? undefined) &&
+          inList(f.archetype, c.archetype ?? "") &&
+          (!f.subtype?.length || f.subtype.some((s) => c.subtypes.includes(s))) &&
+          (f.extra == null || c.extra === f.extra) &&
+          range(c.level, f.minLevel, f.maxLevel) &&
+          range(c.atk, f.minAtk, f.maxAtk) &&
+          range(c.def, f.minDef, f.maxDef),
+      )
+      .map((card) => ({ card, printing: null }));
+
+    if (set) {
+      hits = hits.flatMap(({ card }) => {
+        const numbers = new Map<string, string[]>();
+        for (const [s, number, rarity] of card.printings) {
+          if (s === set) numbers.set(number, [...(numbers.get(number) ?? []), rarity]);
+        }
+        return [...numbers].map(([number, rarities]) => ({ card, printing: { set, number, rarities } }));
+      });
+      if (f.rarity?.length)
+        hits = hits.filter((h) => h.printing?.rarities.some((r) => f.rarity?.includes(r as never)));
+      if (f.ownership === "owned") hits = hits.filter((h) => this.owned(h.card.passcode, set) > 0);
+      if (f.ownership === "missing") hits = hits.filter((h) => this.owned(h.card.passcode, set) === 0);
+    }
+
+    const displayName = (c: FakeCatalogueCard) => fold(query.lang === "fr" && c.nameFr ? c.nameFr : c.name);
+    const keys = query.sort ?? [];
+    hits.sort((a, b) => {
+      for (const { field, direction } of keys) {
+        const value = (c: FakeCatalogueCard) =>
+          ({ NAME: displayName(c), ARCHETYPE: c.archetype, LEVEL: c.level, ATK: c.atk, DEF: c.def })[field];
+        const [x, y] = [value(a.card), value(b.card)];
+        if (x === y) continue;
+        if (x == null) return 1;
+        if (y == null) return -1;
+        return (x < y ? -1 : 1) * (direction === "desc" ? -1 : 1);
+      }
+      if (!keys.length && set && !q)
+        return (a.printing?.number ?? "").localeCompare(b.printing?.number ?? "");
+      if (!keys.length) return displayName(a.card).localeCompare(displayName(b.card));
+      return a.card.passcode - b.card.passcode;
+    });
+
+    const page = hits.slice(query.page * query.pageSize, (query.page + 1) * query.pageSize);
+    return {
+      items: page.map((h) => this.item(h.card, query.lang, h.printing as never, set)),
+      totalCount: hits.length,
+      page: query.page,
+      pageSize: query.pageSize,
+      totalPages: Math.ceil(hits.length / query.pageSize),
+    };
+  }
+
+  autocomplete(q: string, lang: CardLanguage, limit: number): CardSuggestion[] {
+    if (limit < 1 || limit > 20) throw fail("VALIDATION", "limit must be between 1 and 20");
+    return this.search({ q, lang, page: 0, pageSize: limit }).items.map((item) => ({
+      passcode: item.card.passcode,
+      name: item.card.name,
+      frame: item.card.frame,
+      attribute: item.card.attribute,
+      cardType: item.card.cardType,
+      printingsCount: item.printingsCount,
+      owned: item.owned,
+    }));
+  }
+
+  card(passcode: number, lang: CardLanguage): CardDetail {
+    const card = this.cards.find((c) => c.passcode === passcode);
+    if (!card) throw fail("NOT_FOUND", "This card is not in the catalogue");
+    const release = (code: string) => this.sets.find((s) => s.code === code)?.releaseDate ?? null;
+    return {
+      card: this.toCard(card, lang),
+      printings: card.printings
+        .map(([set, number, rarity]) => ({
+          set,
+          setName: this.sets.find((s) => s.code === set)?.name ?? set,
+          releaseDate: release(set),
+          number,
+          rarity,
+        }))
+        .sort((a, b) => (b.releaseDate ?? "").localeCompare(a.releaseDate ?? "")),
+      ownership: this.collection.ownership([passcode])[0] ?? { passcode, totalQuantity: 0, copies: [] },
+    };
+  }
+
+  private owned(passcode: number, set: string | null) {
+    const [ownership] = this.collection.ownership([passcode]);
+    return (ownership?.copies ?? []).filter((c) => !set || c.set === set).reduce((s, c) => s + c.quantity, 0);
+  }
+
+  private toCard(c: FakeCatalogueCard, lang: CardLanguage): Card {
+    return {
+      passcode: c.passcode,
+      name: lang === "fr" && c.nameFr ? c.nameFr : c.name,
+      description: c.description,
+      pendulumText: c.pendulumText,
+      frame: c.frame,
+      attribute: c.attribute,
+      cardType: c.cardType,
+      subtypes: c.subtypes,
+      level: c.level,
+      atk: c.atk,
+      def: c.def,
+      limit: c.limit,
+      extra: c.extra,
+      archetype: c.archetype,
+    };
+  }
+
+  private item(
+    c: FakeCatalogueCard,
+    lang: CardLanguage,
+    printing: CataloguePage["items"][number]["printing"],
+    set: string | null = null,
+  ) {
+    return {
+      card: this.toCard(c, lang),
+      printingsCount: c.printings.length,
+      printing,
+      owned: this.owned(c.passcode, set),
+      price: this.prices.best([c.passcode], set)[0] ?? null,
+    };
+  }
+
+  // ── imports ──────────────────────────────────────────────────────────────────────────────
+
+  onJob(listener: Listener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  listJobs(kind: ImportKind | null): ImportJob[] {
+    return this.jobs.filter((j) => !kind || j.kind === kind).map((j) => structuredClone(j));
+  }
+
+  startImport(request: CatalogueImportRequest, { fail: failing = false } = {}): ImportJob {
+    if (this.running.CATALOGUE) throw fail("IMPORT_RUNNING", "An import of this kind is already running");
+    if (request.scope === "SET" && !request.setCode?.trim()) throw fail("VALIDATION", "setCode: required");
+    if (request.scope === "CARD" && !request.passcode) throw fail("VALIDATION", "passcode: required");
+    const stages: ImportStage[] =
+      request.scope === "BANLIST" ? ["BANLIST"] : ["SETS", "CARDS", "TRANSLATIONS", "IMAGES"];
+    const job: ImportJob = {
+      id: `job-${Date.now().toString(36)}`,
+      kind: "CATALOGUE",
+      status: "RUNNING",
+      scope: request.scope,
+      setCode: request.setCode?.trim().toUpperCase() ?? null,
+      passcode: request.passcode ?? null,
+      force: request.force ?? false,
+      startedAt: new Date().toISOString(),
+      finishedAt: null,
+      durationMs: null,
+      error: null,
+      cancelRequested: false,
+      stages: stages.map((stage) => ({
+        stage,
+        status: "PENDING",
+        startedAt: null,
+        finishedAt: null,
+        total: 0,
+        done: 0,
+        counts: {},
+      })),
+    };
+    this.jobs.unshift(job);
+    this.jobs = this.jobs.slice(0, 20);
+    this.running.CATALOGUE = job;
+    this.advance(job, 0, 0, failing);
+    return structuredClone(job);
+  }
+
+  importPrices(request: PriceImportRequest): ImportJob {
+    const slots: [keyof PriceImportRequest, string][] = [
+      ["priceGuidePath", "PRICE_GUIDE"],
+      ["singlesPath", "SINGLES"],
+      ["nonSinglesPath", "NON_SINGLES"],
+    ];
+    for (const [slot, expected] of slots) {
+      const { kind } = this.prices.inspect(request[slot]);
+      if (kind !== expected) {
+        throw new CoreError({
+          code: "PRICE_FILE_WRONG_KIND",
+          message: `This is the ${kind} file, not the ${expected} file`,
+          fields: [{ path: slot.replace("Path", ""), code: "wrong_kind", value: kind }],
+        });
+      }
+    }
+    if (this.running.PRICES) throw fail("IMPORT_RUNNING", "An import of this kind is already running");
+    const job = this.newJob("PRICES", null, ["EXPANSIONS", "PRODUCTS", "PRICES"]);
+    this.running.PRICES = job;
+    this.advance(job, 0, 0, false);
+    return structuredClone(job);
+  }
+
+  private newJob(kind: ImportKind, scope: ImportJob["scope"], stages: ImportStage[]): ImportJob {
+    const job: ImportJob = {
+      id: `job-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      kind,
+      status: "RUNNING",
+      scope,
+      setCode: null,
+      passcode: null,
+      force: false,
+      startedAt: new Date().toISOString(),
+      finishedAt: null,
+      durationMs: null,
+      error: null,
+      cancelRequested: false,
+      stages: stages.map((stage) => ({
+        stage,
+        status: "PENDING",
+        startedAt: null,
+        finishedAt: null,
+        total: 0,
+        done: 0,
+        counts: {},
+      })),
+    };
+    this.jobs.unshift(job);
+    this.jobs = this.jobs.slice(0, 20);
+    return job;
+  }
+
+  cancel(jobId: string): ImportJob {
+    const job = this.jobs.find((j) => j.id === jobId);
+    if (!job) throw fail("NOT_FOUND", "This import is no longer listed");
+    if (job.kind !== "CATALOGUE") throw fail("IMPORT_NOT_CANCELLABLE", "This import cannot be stopped");
+    if (job.status === "RUNNING") job.cancelRequested = true;
+    this.publish(job);
+    return structuredClone(job);
+  }
+
+  /** One simulated step: four ticks per stage, then the next stage. */
+  private advance(job: ImportJob, stageIndex: number, tick: number, failing: boolean) {
+    const stage = job.stages[stageIndex];
+    if (!stage) return this.finish(job, "COMPLETED", null);
+    if (job.cancelRequested) return this.finish(job, "CANCELLED", null);
+    const now = new Date().toISOString();
+    if (tick === 0) {
+      stage.status = "RUNNING";
+      stage.startedAt = now;
+      stage.total = stage.stage === "SETS" ? this.sets.length || SAMPLE_SETS.length : SAMPLE_CATALOGUE.length;
+    }
+    if (failing && stage.stage === "TRANSLATIONS") {
+      return this.finish(job, "FAILED", "Translation catalogue fetch failed: connection reset");
+    }
+    stage.done = Math.min(stage.total, Math.round(((tick + 1) / 4) * stage.total));
+    const outcome =
+      {
+        SETS: "written",
+        CARDS: "indexed",
+        TRANSLATIONS: "translated",
+        IMAGES: "downloaded",
+        BANLIST: "unchanged",
+        EXPANSIONS: "resolved",
+        PRODUCTS: "matched",
+        PRICES: "written",
+      }[stage.stage as string] ?? "done";
+    stage.counts = { [outcome]: stage.done };
+    if (tick === 3) {
+      stage.status = "COMPLETED";
+      stage.finishedAt = now;
+    }
+    this.publish(job);
+    setTimeout(
+      () => this.advance(job, tick === 3 ? stageIndex + 1 : stageIndex, tick === 3 ? 0 : tick + 1, failing),
+      this.step,
+    );
+  }
+
+  private finish(job: ImportJob, status: ImportJob["status"], error: string | null) {
+    const now = new Date().toISOString();
+    for (const stage of job.stages) {
+      if (stage.status === "PENDING") stage.status = "SKIPPED";
+      else if (stage.status === "RUNNING") {
+        stage.status = status;
+        stage.finishedAt = now;
+      }
+    }
+    Object.assign(job, {
+      status,
+      error,
+      finishedAt: now,
+      durationMs: Date.now() - Date.parse(job.startedAt),
+    });
+    if (status === "COMPLETED" && job.kind === "PRICES") this.prices.addSnapshot(now.replace("Z", "000Z"));
+    if (status === "COMPLETED" && job.scope === "CATALOGUE") {
+      this.cards = SAMPLE_CATALOGUE;
+      this.sets = SAMPLE_SETS;
+      this.lastFullImport = now.replace("Z", "000Z");
+    }
+    this.running = { ...this.running, [job.kind]: undefined };
+    this.publish(job);
+  }
+
+  private publish(job: ImportJob) {
+    for (const listener of this.listeners) listener(structuredClone(job));
+  }
+}

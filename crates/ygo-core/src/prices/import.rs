@@ -1,0 +1,272 @@
+//! The price import: three passes over a Cardmarket export (`EXPANSIONS → PRODUCTS → PRICES`),
+//! written as a new **snapshot** of prices (D11) — the previous ones stay, so trends can be drawn
+//! across imports; the last [`SNAPSHOTS_KEPT`] are kept.
+//!
+//! Everything unmatched is counted and dropped, never guessed at. The new snapshot is written in
+//! one transaction: until it commits, the previous prices are the current ones. Stopping it is
+//! refused anyway: there is nothing worth stopping in a few seconds of work.
+
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use rusqlite::params;
+use serde::Deserialize;
+use specta::Type;
+
+use crate::imports::job::{self, ImportJob, Job, Stop};
+use crate::prices::files::{self, PriceFileKind, PriceRow, Product, SINGLE};
+use crate::prices::names;
+use crate::prices::resolvers::{CardNameResolver, ExpansionResolver};
+use crate::storage::Db;
+use crate::vocabulary::{ImportKind, ImportStage};
+use crate::{AppResult, Core, now, timestamp};
+
+pub const SNAPSHOTS_KEPT: i64 = 12;
+const PRODUCT_NAME_MAX: usize = 200;
+
+#[derive(Debug, Clone, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PriceImportRequest {
+    pub price_guide_path: String,
+    pub singles_path: String,
+    pub non_singles_path: String,
+}
+
+/// Checks each file against its slot (`PRICE_FILE_WRONG_KIND` names both), then imports on a
+/// thread of its own.
+pub fn start(core: &Core, request: PriceImportRequest) -> AppResult<ImportJob> {
+    let guide = PathBuf::from(&request.price_guide_path);
+    let singles = PathBuf::from(&request.singles_path);
+    let sealed = PathBuf::from(&request.non_singles_path);
+    files::expect(&guide, PriceFileKind::PriceGuide)?;
+    files::expect(&singles, PriceFileKind::Singles)?;
+    files::expect(&sealed, PriceFileKind::NonSingles)?;
+
+    let job = Job::new(
+        ImportKind::PRICES,
+        None,
+        None,
+        None,
+        false,
+        &[
+            ImportStage::EXPANSIONS,
+            ImportStage::PRODUCTS,
+            ImportStage::PRICES,
+        ],
+        core.imports.sink(),
+    );
+    let db = core.db_handle();
+    job::spawn(
+        Arc::clone(&job),
+        Arc::clone(&core.imports.prices),
+        move |job| run(&db, job, &guide, &singles, &sealed),
+        || {},
+    )?;
+    core.imports.jobs.add(Arc::clone(&job));
+    Ok(job.snapshot())
+}
+
+struct Matched {
+    passcode: u32,
+    set_code: String,
+    id_expansion: u32,
+    product_name: String,
+    version: Option<u32>,
+    exact: bool,
+}
+
+fn run(db: &Db, job: &Job, guide: &Path, singles: &Path, sealed: &Path) -> Result<(), Stop> {
+    // 1. Expansions → sets, from the names of each expansion's sealed products.
+    job.begin(ImportStage::EXPANSIONS);
+    let set_names: BTreeMap<String, String> = db.read(|conn| {
+        let mut statement = conn.prepare("select code, name from sets")?;
+        Ok(statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<Result<_, _>>()?)
+    })?;
+    let resolver = ExpansionResolver::new(&set_names);
+    let mut sealed_names: HashMap<u32, Vec<String>> = HashMap::new();
+    files::each(sealed, "products", |product: Product| {
+        if let (Some(expansion), Some(name)) = (product.id_expansion, product.name) {
+            sealed_names.entry(expansion).or_default().push(name);
+        }
+    })
+    .map_err(|e| Stop::Failed(format!("Sealed products file: {e}")))?;
+    job.total(ImportStage::EXPANSIONS, sealed_names.len() as u32);
+    let mut set_of_expansion: HashMap<u32, String> = HashMap::new();
+    for (expansion, product_names) in &sealed_names {
+        match resolver.resolve(product_names) {
+            Some(code) => {
+                set_of_expansion.insert(*expansion, code);
+                job.tally(ImportStage::EXPANSIONS, "resolved", 1);
+            }
+            None => job.tally(ImportStage::EXPANSIONS, "unresolved", 1),
+        }
+    }
+
+    // 2. Singles → cards, each against the cards printed in its set only.
+    job.begin(ImportStage::PRODUCTS);
+    let mut singles_by_expansion: HashMap<u32, Vec<(u64, String)>> = HashMap::new();
+    let mut total = 0u32;
+    files::each(singles, "products", |product: Product| {
+        let (Some(id), true) = (product.id_product, product.id_category == Some(SINGLE)) else {
+            return;
+        };
+        total += 1;
+        match product.id_expansion {
+            Some(expansion) => singles_by_expansion
+                .entry(expansion)
+                .or_default()
+                .push((id, product.name.unwrap_or_default())),
+            None => job.tally(ImportStage::PRODUCTS, "unmatched", 1),
+        }
+    })
+    .map_err(|e| Stop::Failed(format!("Singles file: {e}")))?;
+    job.total(ImportStage::PRODUCTS, total);
+
+    let printed: HashMap<String, BTreeMap<u32, String>> = db.read(|conn| {
+        let mut statement = conn.prepare(
+            "select distinct sc.set_code, c.passcode, c.name from set_cards sc join cards c on c.passcode = sc.passcode",
+        )?;
+        let mut by_set: HashMap<String, BTreeMap<u32, String>> = HashMap::new();
+        for row in statement.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, u32>(1)?, row.get::<_, String>(2)?)))? {
+            let (set, passcode, name) = row?;
+            by_set.entry(set).or_default().insert(passcode, name);
+        }
+        Ok(by_set)
+    })?;
+
+    let mut matched: HashMap<u64, Matched> = HashMap::new();
+    for (expansion, products) in singles_by_expansion {
+        let Some((set_code, names_by_passcode)) = set_of_expansion
+            .get(&expansion)
+            .and_then(|code| printed.get(code).map(|names| (code, names)))
+        else {
+            job.tally(ImportStage::PRODUCTS, "unmatched", products.len() as u32);
+            continue;
+        };
+        let resolver = CardNameResolver::new(names_by_passcode);
+        for (id, name) in products {
+            match resolver.resolve(&name) {
+                Some(card) => {
+                    matched.insert(
+                        id,
+                        Matched {
+                            passcode: card.passcode,
+                            set_code: set_code.clone(),
+                            id_expansion: expansion,
+                            version: names::version(&name),
+                            product_name: name.chars().take(PRODUCT_NAME_MAX).collect(),
+                            exact: card.exact,
+                        },
+                    );
+                    job.tally(ImportStage::PRODUCTS, "matched", 1);
+                }
+                None => job.tally(ImportStage::PRODUCTS, "unmatched", 1),
+            }
+        }
+    }
+
+    // 3. The price guide, joined on the product id, written as one new snapshot.
+    job.begin(ImportStage::PRICES);
+    job.total(ImportStage::PRICES, matched.len() as u32);
+    let mut rows: Vec<(PriceRow, &Matched)> = Vec::with_capacity(matched.len());
+    let created_at = files::each(guide, "priceGuides", |price: PriceRow| {
+        if price.id_category != Some(SINGLE) {
+            return;
+        }
+        if let Some(product) = price.id_product.and_then(|id| matched.get(&id)) {
+            rows.push((price, product));
+        }
+    })
+    .map_err(|e| Stop::Failed(format!("Price guide file: {e}")))?;
+    let export_created_at = created_at.as_deref().and_then(parse_created_at);
+    let written = rows.len() as u32;
+    let unmatched = job
+        .snapshot()
+        .stages
+        .iter()
+        .find(|s| s.stage == ImportStage::PRODUCTS)
+        .and_then(|s| s.counts.get("unmatched").copied())
+        .unwrap_or(0);
+
+    db.write(|tx| {
+        tx.execute(
+            "insert into price_snapshots (imported_at, export_created_at, matched, unmatched, sets_resolved)
+             values (?1, ?2, ?3, ?4, ?5)",
+            params![now(), export_created_at, written, unmatched, set_of_expansion.len() as u32],
+        )?;
+        let snapshot = tx.last_insert_rowid();
+        let mut insert = tx.prepare_cached(
+            "insert or replace into card_prices
+               (snapshot_id, id_product, passcode, set_code, id_expansion, product_name, version, exact_match,
+                avg_cents, low_cents, trend_cents, avg1_cents, avg7_cents, avg30_cents)
+             values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+        )?;
+        for (price, product) in &rows {
+            insert.execute(params![
+                snapshot,
+                price.id_product.unwrap_or_default() as i64,
+                product.passcode,
+                product.set_code,
+                product.id_expansion,
+                product.product_name,
+                product.version,
+                product.exact,
+                cents(price.avg),
+                cents(price.low),
+                cents(price.trend),
+                cents(price.avg1),
+                cents(price.avg7),
+                cents(price.avg30)
+            ])?;
+        }
+        tx.execute("delete from price_snapshots where id <= ?1", [snapshot - SNAPSHOTS_KEPT])?;
+        Ok(())
+    })?;
+    job.tally(ImportStage::PRICES, "written", written);
+    job.tally(
+        ImportStage::PRICES,
+        "unpriced",
+        matched.len() as u32 - written,
+    );
+    Ok(())
+}
+
+fn cents(value: Option<f64>) -> Option<i64> {
+    value
+        .filter(|v| v.is_finite() && *v >= 0.0)
+        .map(|v| (v * 100.0).round() as i64)
+}
+
+/// `2026-10-14T02:53:33+0200` (Cardmarket writes the offset without a colon) or RFC 3339.
+fn parse_created_at(text: &str) -> Option<String> {
+    let compact = time::macros::format_description!(
+        "[year]-[month]-[day]T[hour]:[minute]:[second][offset_hour sign:mandatory][offset_minute]"
+    );
+    time::OffsetDateTime::parse(text, &compact)
+        .or_else(|_| {
+            time::OffsetDateTime::parse(text, &time::format_description::well_known::Rfc3339)
+        })
+        .ok()
+        .map(timestamp)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn reads_cardmarket_dates() {
+        assert_eq!(
+            super::parse_created_at("2026-10-14T02:53:33+0200").as_deref(),
+            Some("2026-10-14T00:53:33.000000Z")
+        );
+        assert_eq!(
+            super::parse_created_at("2026-10-14T02:53:33+02:00").as_deref(),
+            Some("2026-10-14T00:53:33.000000Z")
+        );
+        assert_eq!(super::parse_created_at("yesterday"), None);
+        assert_eq!(super::cents(Some(0.125)), Some(13));
+        assert_eq!(super::cents(Some(-1.0)), None);
+    }
+}

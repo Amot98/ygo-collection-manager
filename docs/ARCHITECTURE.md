@@ -1,0 +1,279 @@
+# ygo — Architecture
+
+Ce document décrit comment l'application est construite et pourquoi. Il complète
+`COMMANDS.md` (le contrat entre l'interface et le cœur) et `DESIGN.md` (l'interface).
+
+## 1. Décisions
+
+| # | Sujet | Décision |
+|---|---|---|
+| D1 | Shell | **Tauri 2** : une fenêtre native, pas de navigateur, pas de serveur HTTP local |
+| D2 | Cœur | **Rust**, crate `ygo-core` sans dépendance à Tauri |
+| D3 | Stockage | **SQLite** (WAL, FTS5). Montants en **centimes entiers** (`i64`), jamais en flottant ; le CSV garde des décimales |
+| D4 | Interface | **React 19 + TypeScript strict + Tailwind CSS v4 sur primitives Radix** (composants façon shadcn gardés dans le dépôt) — voir `DESIGN.md` |
+| D5 | Données | Un seul dossier, **`~/.ygo`** (`YGO_HOME` pour un autre) : `ygo.sqlite`, `images/`, `logs/` |
+| D6 | Échange | La collection entre et sort en **CSV** (un seul dialecte, `collection/csv.rs`) : un export se réimporte toujours tel quel, dates de création et de modification comprises (au jour près) |
+| D7 | Installation | Installeur NSIS **par utilisateur** (sans administrateur), identifiant `app.ygo.desktop` |
+| D8 | Mises à jour | **`tauri-plugin-updater`** : manifeste et installeurs signés sur GitHub Releases, installation seulement quand l'utilisateur clique ; désactivable |
+| D9 | Tests | Cœur testé par `cargo test` ; interface testée sur un cœur simulé (composants, écrans, accessibilité, captures) ; smoke tests sur le binaire réel |
+| D10 | Valeur estimée | **Σ quantité × tendance Cardmarket** de l'impression `(set, passcode)` dans le dernier instantané — impression de base (plus petite `version`, puis plus petit `idProduct`) ; sans prix, le prix saisi. La rareté n'intervient pas : l'export Cardmarket ne la porte pas. La valeur déclarée (Σ prix saisi) reste affichée |
+| D11 | Historique des prix | Chaque import Cardmarket est un **instantané daté** ; les 12 derniers sont gardés. La sparkline relie les tendances d'une impression d'un instantané à l'autre, plus `avg30 → avg7 → avg1 → trend` du dernier |
+| D12 | Plateformes | **Windows d'abord** ; macOS et Linux compilent, sans installeur pour l'instant |
+| D13 | Distribution | Pas de CI : `scripts/release.ps1` vérifie tout, construit, signe et publie sur **GitHub Releases** (`Amot98/ygo-collection-manager`, public) |
+
+Choix de comportement à connaître :
+
+- **Recherche** : les mots d'un caractère sont ignorés s'il reste un autre mot (saisie au fil de la
+  frappe) ; une requête d'un seul caractère ne trouve rien.
+- **Tri** : sur un champ facultatif (archétype), les valeurs absentes viennent **en dernier** dans
+  les deux sens. Rareté, langue et état se trient dans l'ordre de leur vocabulaire (de Commune à
+  la plus rare, FR d'abord, MT → PO), pas alphabétiquement. Le tri par nom dans une langue suit le
+  nom affiché (anglais quand la carte n'est pas traduite).
+- **Journal** : une modification qui ne change rien n'est pas journalisée.
+- **Codes de set** : jusqu'à 8 caractères, mis en majuscules à l'écriture.
+- **Raretés amont** : une étiquette inconnue de la table d'alias est reconnue si elle épelle une
+  constante (`Gold Secret Rare` → `GOLD_SECRET_RARE`), sinon `UNKNOWN`. Les impressions Overframe
+  comptent comme Ultra Rare et Starlight Rare.
+- **Catalogue** : la carte « ??? » de YGOPRODeck (cartes non révélées des decklists) n'est pas
+  importée.
+- **Rapprochement des prix** : à égalité, l'ordre des candidats est alphabétique, pour un résultat
+  reproductible d'un import à l'autre.
+- **Database** : les filtres de monstre (attribut, type, capacité, niveau, ATK, DEF) n'existent
+  que quand un cadre de monstre est coché ; possession et rareté, qu'avec un set.
+- **Fichiers** : choisis dans la boîte de dialogue native, lus en place par le cœur.
+- **Formulaire** : Entrée ajoute et ferme, Ctrl+Entrée ajoute et continue (saisie en série),
+  Échap ferme.
+
+## 2. Vue d'ensemble
+
+```
+app/ (React)  ──invoke / events──▶  src-tauri/ (commandes, état, plugins)  ──▶  crates/ygo-core
+     ▲                                     │                                         │
+     └──── ygo://localhost/{passcode} ◀────────┘                              SQLite + ~/.ygo/images
+```
+
+- **Un processus.** Pas de serveur HTTP, pas de sidecar. Le WebView ne charge que les ressources
+  embarquées et le protocole `ygo`.
+- **`ygo-core` ne dépend pas de Tauri.** Il expose des services synchrones sur une `Db` et des
+  imports sur leur propre thread qui publient leur progression via un `JobSink` ; `src-tauri`
+  l'implémente en émettant des événements. Le cœur est testable seul et pilotable par `ygo-cli`.
+
+## 3. Crates
+
+| Usage | Crate | Note |
+|---|---|---|
+| Shell | `tauri` 2, `tauri-plugin-{dialog,opener,single-instance,window-state,log,updater}` | |
+| Contrat TS | `specta`, `tauri-specta` | génère `app/src/bindings.ts` (commité) au lancement en debug et par `cargo test -p ygo` |
+| SQLite | `rusqlite` (`bundled`, FTS5 inclus), `rusqlite_migration` | une connexion d'écriture + un pool de lecture (`r2d2_sqlite`) |
+| HTTP | `reqwest` bloquant (`rustls`, `gzip`) | délai et taille maximale explicites sur chaque appel |
+| Données | `serde`, `serde_json` (lecture en flux), `csv`, `uuid` (v7), `time`, `unicode-normalization` | |
+| Logs | `tracing` dans le cœur, `tauri-plugin-log` comme unique sortie | `~/.ygo/logs/ygo-desktop.log`, 10 Mo × 7 fichiers ; les logs du front passent par le même plugin |
+| Erreurs | `thiserror` | |
+
+## 4. Organisation du code
+
+```
+Cargo.toml                    workspace, version unique
+crates/ygo-core/src/
+  lib.rs                      Core { db, home, … } : point d'entrée
+  error.rs                    AppError + ErrorCode
+  home.rs                     ~/.ygo (YGO_HOME), dossiers
+  storage/                    Db, pragmas, migrations/ (V1__schema.sql…), fonction SQL fold
+  text.rs                     normalisation (minuscules + suppression des diacritiques), découpage de requête
+  collection/                 lignes, fusion, recherche, totaux, possession, CSV, filtres enregistrés
+  history/                    journal par états : record, undo, redo, rewind, revert, prune
+  catalogue/                  import (sets, cartes, traductions, illustrations, banlist), recherche
+  prices/                     fichiers Cardmarket, rapprochement, instantanés, requêtes
+  imports/                    registre des tâches, étapes, verrou, annulation
+  images.rs                   cache, téléchargement à la demande
+  settings.rs
+crates/ygo-cli/               outil de développement : une opération du cœur, en JSON
+src-tauri/src/
+  lib.rs, commands/*.rs       une fonction par commande, validation d'entrée → ygo-core
+app/                          l'interface (voir app/CLAUDE.md et DESIGN.md)
+```
+
+Dépendances internes à sens unique : `history → collection`, `prices → catalogue`,
+`collection → catalogue` (lecture seule, pour prix et impressions), tout le monde → `storage`.
+
+## 5. Schéma SQLite
+
+Migrations dans `crates/ygo-core/src/storage/migrations/`, en ajout seulement : `V1__schema.sql`
+(base), `V2__change_fields.sql` (champs modifiés par un changement), `V3__…` (nettoyage du
+catalogue et des raretés).
+
+Connexion : `journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`, `synchronous=NORMAL`.
+Fonction SQL `fold(text)` enregistrée sur chaque connexion (minuscules + suppression des
+diacritiques), utilisée pour les colonnes `*_sort` et les égalités insensibles à la casse.
+
+```sql
+create table meta (key text primary key, value text not null);      -- schema_app_version, created_by
+
+create table collections (
+  id text primary key, created_at text not null, updated_at text not null
+);
+
+create table collection_cards (
+  id            text    primary key,                 -- UUID, conservé à la restauration
+  collection_id text    not null references collections(id),
+  passcode      integer not null check (passcode > 0),
+  name          text    not null check (length(name) between 1 and 100),
+  name_sort     text    not null,                     -- fold(name)
+  language      text    not null,
+  quantity      integer not null check (quantity >= 1),
+  set_code      text    not null check (length(set_code) between 1 and 8),
+  rarity        text    not null,
+  first_edition integer not null check (first_edition in (0,1)),
+  condition     text    not null,
+  archetype     text    check (archetype is null or length(archetype) <= 100),
+  price_cents   integer not null check (price_cents >= 0),
+  comment       text    check (comment is null or length(comment) <= 100),
+  version       integer not null default 1,
+  created_at    text    not null,
+  updated_at    text    not null,
+  constraint uk_collection_cards_printing
+    unique (collection_id, passcode, language, set_code, rarity, first_edition, condition)
+);
+create index idx_collection_cards_passcode on collection_cards (collection_id, passcode);
+
+create virtual table collection_cards_fts using fts5(
+  name, comment, content='collection_cards', content_rowid='rowid',
+  tokenize="unicode61 remove_diacritics 2", prefix='2 3 4'
+);
+-- triggers ai/ad/au maintenant collection_cards_fts
+
+create table collection_changes (
+  id text primary key, collection_id text not null references collections(id),
+  sequence integer not null, kind text not null, card_count integer not null,
+  summary text, source text,                          -- source : nom du fichier pour IMPORT
+  undone integer not null, created_at text not null,
+  fields text,                                        -- champs modifiés (UPDATE, BULK_UPDATE)
+  constraint uk_collection_changes_sequence unique (collection_id, sequence)
+);
+create table collection_change_entries (
+  id integer primary key, change_id text not null references collection_changes(id) on delete cascade,
+  card_id text not null, before_json text, after_json text   -- ligne complète, null = absente
+);
+create index idx_change_entries_change on collection_change_entries (change_id);
+
+create table saved_filters (
+  id text primary key, collection_id text not null references collections(id),
+  scope text not null, name text not null check (length(name) between 1 and 60),
+  state_json text not null, created_at text not null,
+  constraint uk_saved_filters_scope_name unique (collection_id, scope, name)
+);
+
+create table cards (
+  passcode integer primary key, name text not null, name_sort text not null,
+  description text, pendulum_text text, frame text not null, attribute text, type text,
+  level integer, atk integer, def integer, ban_tcg integer not null default 3,
+  extra integer not null, archetype text, updated_at text not null
+);
+create table card_subtypes (
+  passcode integer not null references cards(passcode) on delete cascade, subtype text not null,
+  primary key (passcode, subtype)
+);
+create table card_translations (
+  passcode integer not null references cards(passcode) on delete cascade, lang text not null,
+  name text not null, name_sort text not null, description text, pendulum_text text,
+  primary key (passcode, lang)
+);
+create virtual table cards_fts using fts5(               -- une ligne par (carte, langue), 'en' compris
+  name, passcode unindexed, lang unindexed,
+  tokenize="unicode61 remove_diacritics 2", prefix='2 3 4'
+);
+create index idx_cards_archetype on cards (archetype);
+
+create table sets (
+  code text primary key, name text not null, total_cards integer not null, release_date text
+);
+create table set_cards (
+  id integer primary key, set_code text not null references sets(code), passcode integer not null,
+  number text not null, rarity text not null,
+  constraint uk_set_cards_printing unique (set_code, passcode, number, rarity)
+);
+create index idx_set_cards_passcode on set_cards (passcode);
+
+create table catalogue_imports (source text primary key, completed_at text not null, duration_ms integer);
+
+create table price_snapshots (
+  id integer primary key, imported_at text not null, export_created_at text,
+  matched integer not null, unmatched integer not null, sets_resolved integer not null
+);
+create table card_prices (
+  snapshot_id integer not null references price_snapshots(id) on delete cascade,
+  id_product integer not null, passcode integer not null, set_code text not null,
+  id_expansion integer not null, product_name text not null, version integer,
+  exact_match integer not null, avg_cents integer, low_cents integer, trend_cents integer,
+  avg1_cents integer, avg7_cents integer, avg30_cents integer,
+  primary key (snapshot_id, id_product)
+);
+create index idx_card_prices_set_passcode on card_prices (snapshot_id, set_code, passcode);
+create index idx_card_prices_passcode on card_prices (snapshot_id, passcode);
+
+create table settings (key text primary key, value_json text not null);
+```
+
+Enums en `text` sans `check` (une nouvelle rareté = une constante Rust). Une base écrite par une
+version plus récente de l'application refuse de s'ouvrir avec `DATABASE_TOO_NEW`.
+
+## 6. Règles métier
+
+- **Fusion** : `INSERT … ON CONFLICT (uk_collection_cards_printing) DO UPDATE SET quantity =
+  quantity + excluded.quantity, version = version + 1, updated_at = …` — la contrainte elle-même
+  est le critère de fusion, elle ne peut pas diverger de la clé.
+- **Conflit en modification** : un `UPDATE` qui viole la contrainte → `CONFLICT_PRINTING` avec
+  l'id de la ligne existante.
+- **Version** : `update_card` exige `expectedVersion` ; écart → `STALE_VERSION`.
+- **Journal** : chaque commande qui modifie ouvre une transaction, appelle le service et enregistre
+  le changement avant `COMMIT`. Restaurer = `INSERT` avec l'id et `created_at` d'origine. Les
+  suppressions d'un changement passent avant ses restaurations. 100 changements gardés.
+- **Recherche collection** : `q` numérique → passcode exact d'abord ; sinon chaque mot ≥ 2
+  caractères devient `"mot"*` sur la colonne `name`, combinés en ET. Filtre commentaire : même
+  découpage sur `comment`. Totaux (`Σ quantité`, valeur déclarée, valeur estimée) calculés par la
+  même requête filtrée, sans pagination.
+- **Recherche catalogue** : idem sur `cards_fts`, langue demandée **ou** anglais, le nom traduit
+  pesant double (`bm25` pondéré) ; `"nom exact"` → égalité sur `fold(name)`. Tri `NAME` sur le nom
+  de la langue demandée, repli anglais.
+- **Tris** : liste de `(champ, sens)` ; absents en dernier dans les deux sens ; départage final
+  par id/passcode.
+- **Imports** : un verrou par type d'import, pris par la commande, libéré par un garde `Drop` dans
+  la tâche, quoi qui la termine. Tâches en mémoire (20 dernières). Un import de catalogue arrêté
+  garde ce qu'il a écrit.
+- **Prix** : rien dans un export Cardmarket ne porte un passcode ni un code de set ; la seule
+  jointure est le nom anglais. Deux passes : les extensions Cardmarket sont rapprochées des sets
+  (par les noms de leurs produits), puis chaque produit d'une carte de ce set. Les trois fichiers
+  sont lus **en place** et en flux ; chaque emplacement est vérifié avant de démarrer ; le nouvel
+  instantané est écrit en **une transaction** : tant qu'il n'est pas validé, les prix précédents
+  restent les prix courants. Ce qui n'est pas rapproché est compté, jamais deviné.
+
+## 7. Événements et protocole
+
+- `import-job-updated` : `ImportJob` complet, émis à chaque changement d'étape et au plus toutes
+  les 250 ms pendant une étape. `list_import_jobs` donne l'état initial au montage.
+- `update-progress` : progression du téléchargement d'une mise à jour.
+- Pas d'événement de collection : le front invalide stats, liste, historique et possession après
+  ses propres modifications (une seule fenêtre).
+- `ygo://localhost/{passcode}` (`http://ygo.localhost/{passcode}` sous Windows) : fichier du cache ;
+  absent → téléchargement (délai 15 s, 5 Mo max, écriture atomique) puis réponse ; échec → 404
+  vide, le front affiche le repli de `CardThumb`. Au plus 4 téléchargements à la fois.
+
+## 8. Interface
+
+- **Accès au cœur** : `CoreApi` (typé par `bindings.ts`) fourni par contexte ; deux
+  implémentations, `createTauriCore` (la vraie) et `createFakeCore` (en mémoire, avec scénarios).
+- **Filtres** : appliqués dès qu'ils changent, sans bouton « Appliquer » ; tout l'état d'un écran
+  est dans les paramètres de la route.
+- **Tri multiple** : rang 1, 2… depuis le menu de tri ou Maj+clic sur un en-tête.
+- **Formulaire** : « Ajouter » ferme, « Ajouter et continuer » garde le preset pour la carte
+  suivante ; prix rapides fixes (0,10 → 10 €) et « Utiliser ce prix » quand un prix du marché
+  existe. Le set accepte un code libre : le catalogue peut être incomplet.
+
+Le détail visuel et les règles de style sont dans `DESIGN.md`.
+
+## 9. Distribution
+
+NSIS `currentUser`, WebView2 en bootstrapper. `scripts/release.ps1` : `npm run check` →
+`cargo test` → `tauri build` → `latest.json` + `.sig` → `gh release create` sur
+`Amot98/ygo-collection-manager`. La clé privée de signature des mises à jour vit hors du dépôt
+(`~/.tauri/ygo-updater.key`) ; sa clé publique est dans `tauri.conf.json`.

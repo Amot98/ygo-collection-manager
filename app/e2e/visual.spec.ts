@@ -1,0 +1,61 @@
+import { expect, test, type Page } from "@playwright/test";
+import { expectAccessible, openApp } from "./helpers";
+
+// Relative dates (« il y a 2 semaines ») are computed from now: freeze it.
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-01T10:00:00Z"));
+});
+
+async function choose(page: Page, mode: string, theme: string) {
+  await openApp(page, { path: "/settings/preferences" });
+  await page.getByRole("group", { name: "Mode" }).getByRole("button", { name: mode }).click();
+  await page.getByRole("group", { name: "Thème" }).getByRole("button", { name: theme }).click();
+}
+
+test.describe("screens look like they did", () => {
+  for (const [mode, theme, slug] of [
+    ["Sombre", "Magicien Sombre", "dark-magician-dark"],
+    ["Clair", "Magicien Sombre", "dark-magician-light"],
+    ["Sombre", "Dragon Blanc aux Yeux Bleus", "blue-eyes-dark"],
+    ["Clair", "Dragon Blanc aux Yeux Bleus", "blue-eyes-light"],
+  ] as const) {
+    test(`collection and Database, ${slug}`, async ({ page }) => {
+      await choose(page, mode, theme);
+      await page.getByRole("link", { name: /Ma collection/ }).click();
+      await expect(page.getByText("20 résultats")).toBeVisible();
+      await expect(page).toHaveScreenshot(`collection-${slug}.png`);
+      await expectAccessible(page, `collection ${slug}`);
+      await page.getByRole("link", { name: /Database/ }).click();
+      await expect(page.getByRole("main").getByText("24 cartes")).toBeVisible();
+      await expect(page).toHaveScreenshot(`database-${slug}.png`);
+      await expectAccessible(page, `database ${slug}`);
+    });
+  }
+
+  test("card form", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Ajouter une carte" }).click();
+    await expect(page.getByRole("dialog", { name: "Ajouter un exemplaire" })).toBeVisible();
+    await expect(page).toHaveScreenshot("card-form.png");
+  });
+
+  test("settings, data tab", async ({ page }) => {
+    await openApp(page, { path: "/settings/data" });
+    await expect(page.getByRole("heading", { name: "Import du catalogue" })).toBeVisible();
+    await expect(page).toHaveScreenshot("settings-data.png");
+  });
+
+  test("component gallery", async ({ page }) => {
+    await openApp(page, { path: "/__gallery" });
+    await expect(page.getByRole("heading", { name: "Composants" })).toBeVisible();
+    await expect(page.getByRole("main")).toHaveScreenshot("gallery.png");
+    await expectAccessible(page, "gallery");
+  });
+
+  test("a narrower window, in French", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openApp(page);
+    await expect(page.getByText("20 résultats")).toBeVisible();
+    await expect(page).toHaveScreenshot("collection-1280.png");
+  });
+});

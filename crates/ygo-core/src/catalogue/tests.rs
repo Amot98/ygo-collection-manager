@@ -1,0 +1,739 @@
+//! The catalogue import and search, end to end, against a local stand-in for upstream.
+
+use std::collections::HashMap;
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpListener;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use crate::catalogue::import::{self, CatalogueImportRequest};
+use crate::catalogue::search::{
+    self, CatalogueFilters, CatalogueQuery, CatalogueSortField, Ownership,
+};
+use crate::catalogue::upstream::Upstream;
+use crate::collection::cards;
+use crate::collection::model::UpsertCard;
+use crate::collection::search::{Sort, SortDirection};
+use crate::error::ErrorCode;
+use crate::imports::job::ImportJob;
+use crate::settings::CardLanguage;
+use crate::vocabulary::{
+    Attribute, CardType, CatalogueRarity, CollectionRarity, Condition, Frame, ImportScope,
+    ImportStage, ImportStatus, Language,
+};
+use crate::{Core, Home};
+
+type Route = Box<dyn Fn() -> (u16, Vec<u8>) + Send + Sync>;
+
+/// A minimal HTTP/1.1 server: one canned answer per path and query.
+struct Server {
+    base: String,
+    routes: Arc<Mutex<HashMap<String, Route>>>,
+}
+
+impl Server {
+    fn start() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let routes: Arc<Mutex<HashMap<String, Route>>> = Arc::default();
+        let served = Arc::clone(&routes);
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let routes = Arc::clone(&served);
+                std::thread::spawn(move || {
+                    let mut reader = BufReader::new(stream.try_clone().unwrap());
+                    let mut request_line = String::new();
+                    reader.read_line(&mut request_line).ok();
+                    loop {
+                        let mut header = String::new();
+                        if reader.read_line(&mut header).unwrap_or(0) <= 2 {
+                            break;
+                        }
+                    }
+                    let target = request_line
+                        .split_whitespace()
+                        .nth(1)
+                        .unwrap_or("/")
+                        .to_owned();
+                    let target = target
+                        .replace("%20", " ")
+                        .replace("+", " ")
+                        .replace("%3A", ":");
+                    let (status, body) = match routes.lock().unwrap().get(&target) {
+                        Some(route) => route(),
+                        None => (404, b"not found".to_vec()),
+                    };
+                    let mut stream = stream;
+                    let _ = write!(
+                        stream,
+                        "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        body.len()
+                    );
+                    let _ = stream.write_all(&body);
+                });
+            }
+        });
+        Self { base, routes }
+    }
+
+    fn route(&self, target: &str, status: u16, body: &str) {
+        let body = body.as_bytes().to_vec();
+        self.routes
+            .lock()
+            .unwrap()
+            .insert(target.to_owned(), Box::new(move || (status, body.clone())));
+    }
+
+    fn slow(&self, target: &str, delay: Duration, body: &str) {
+        let body = body.as_bytes().to_vec();
+        self.routes.lock().unwrap().insert(
+            target.to_owned(),
+            Box::new(move || {
+                std::thread::sleep(delay);
+                (200, body.clone())
+            }),
+        );
+    }
+
+    fn upstream(&self) -> Upstream {
+        Upstream {
+            cards_url: format!("{}/cardinfo", self.base),
+            sets_url: format!("{}/cardsets", self.base),
+            translation_url: format!("{}/translations/{{file}}.json", self.base),
+            translations_catalogue_url: format!("{}/translations/all.json", self.base),
+            images_url: format!("{}/img/", self.base),
+        }
+    }
+}
+
+const SETS: &str = r#"[
+  {"set_code":"LOB","set_name":"Legend of Blue Eyes White Dragon","tcg_date":"2002-03-08","num_of_cards":126},
+  {"set_code":"SDY","set_name":"Starter Deck: Yugi","tcg_date":"2002-03-29","num_of_cards":50},
+  {"set_code":"WAYTOOLONGCODE","set_name":"Ignored"}
+]"#;
+
+const DARK_MAGICIAN: &str = r#"{"id":46986414,"name":"Dark Magician","desc":"The ultimate wizard.","frameType":"normal",
+  "typeline":["Spellcaster","Normal"],"attribute":"DARK","atk":2500,"def":2100,"level":7,"archetype":"Dark Magician",
+  "card_sets":[{"set_code":"LOB-EN005","set_rarity":"Ultra Rare"},{"set_code":"SDY-006","set_rarity":"Ultra Rare"},
+               {"set_code":"SDY-006","set_rarity":"Common"},{"set_code":"MFC-000","set_rarity":"Secret Rare"}]}"#;
+const BLUE_EYES: &str = r#"{"id":89631139,"name":"Blue-Eyes White Dragon","desc":"Legendary.","frameType":"normal",
+  "typeline":["Dragon","Normal"],"attribute":"LIGHT","atk":3000,"def":2500,"level":8,"archetype":"Blue-Eyes",
+  "card_sets":[{"set_code":"LOB-001","set_rarity":"Ultra Rare"}]}"#;
+const POT_OF_GREED: &str = r#"{"id":55144522,"name":"Pot of Greed","desc":"Draw 2 cards.","frameType":"spell","race":"Normal",
+  "banlist_info":{"ban_tcg":"Forbidden"},"card_sets":[{"set_code":"LOB-119","set_rarity":"Rare"}]}"#;
+const GIRL: &str = r#"{"id":38033121,"name":"Dark Magician Girl","desc":"x","frameType":"effect",
+  "typeline":["Spellcaster","Effect"],"attribute":"DARK","atk":2000,"def":1700,"level":6,"archetype":"Dark Magician",
+  "card_sets":[{"set_code":"SDY-001","set_rarity":"Super Rare"}]}"#;
+const RUSH: &str = r#"{"id":160001000,"name":"Rush card","frameType":"rush"}"#;
+const UNREVEALED: &str = r#"{"id":149694341,"name":"???","desc":"Placeholder.","frameType":"spell","race":"Normal",
+  "card_sets":[{"set_code":"LOB-000","set_rarity":"Common"}]}"#;
+
+fn all_cards() -> String {
+    format!(r#"{{"data":[{DARK_MAGICIAN},{BLUE_EYES},{POT_OF_GREED},{GIRL},{RUSH},{UNREVEALED}]}}"#)
+}
+
+fn upstream_server() -> Server {
+    let server = Server::start();
+    server.route("/cardsets", 200, SETS);
+    server.route("/cardinfo", 200, &all_cards());
+    server.route(
+        "/cardinfo?cardset=Legend of Blue Eyes White Dragon",
+        200,
+        &format!(r#"{{"data":[{DARK_MAGICIAN},{BLUE_EYES},{POT_OF_GREED}]}}"#),
+    );
+    server.route(
+        "/cardinfo?id=46986414",
+        200,
+        &format!(r#"{{"data":[{DARK_MAGICIAN}]}}"#),
+    );
+    server.route(
+        "/cardinfo?id=1",
+        400,
+        r#"{"error":"No card matching your query was found"}"#,
+    );
+    server.route("/cardinfo?banlist=tcg", 200, r#"{"data":[{"id":46986414,"banlist_info":{"ban_tcg":"Limited"}},{"id":12345,"banlist_info":{"ban_tcg":"Forbidden"}}]}"#);
+    server.route(
+        "/translations/all.json",
+        200,
+        r#"[{"password":46986414,"name":{"en":"Dark Magician","fr":"Magicien Sombre","de":"Schwarzer Magier"},"text":{"fr":"Le magicien ultime."}},
+            {"password":89631139,"name":{"fr":"Dragon Blanc aux Yeux Bleus"}},
+            {"password":99999999,"name":{"fr":"Inconnue"}}]"#,
+    );
+    server.route(
+        "/translations/46986414.json",
+        200,
+        r#"{"password":46986414,"name":{"fr":"Magicien Sombre (à jour)"}}"#,
+    );
+    for passcode in ["46986414", "89631139", "55144522"] {
+        server.route(&format!("/img/{passcode}.jpg"), 200, "JPEG");
+    }
+    server
+}
+
+fn core(server: &Server) -> (tempfile::TempDir, Core) {
+    let dir = tempfile::tempdir().unwrap();
+    let core = Core::open_with(
+        Home::at(dir.path().to_path_buf()).unwrap(),
+        server.upstream(),
+    )
+    .unwrap();
+    (dir, core)
+}
+
+fn request(scope: ImportScope) -> CatalogueImportRequest {
+    CatalogueImportRequest {
+        scope,
+        set_code: None,
+        passcode: None,
+        force: false,
+    }
+}
+
+fn run(core: &Core, request: CatalogueImportRequest) -> ImportJob {
+    let id = import::start(core, request).unwrap().id;
+    for _ in 0..500 {
+        let job = import::jobs(core, None)
+            .into_iter()
+            .find(|j| j.id == id)
+            .unwrap();
+        if matches!(
+            job.status,
+            ImportStatus::COMPLETED | ImportStatus::FAILED | ImportStatus::CANCELLED
+        ) {
+            // The lock is released just after the final status is published.
+            std::thread::sleep(Duration::from_millis(20));
+            return job;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panic!("import did not finish");
+}
+
+fn counts(job: &ImportJob, stage: ImportStage) -> Vec<(String, u32)> {
+    let progress = job.stages.iter().find(|s| s.stage == stage).unwrap();
+    progress
+        .counts
+        .iter()
+        .map(|(k, v)| (k.clone(), *v))
+        .collect()
+}
+
+fn query(lang: CardLanguage) -> CatalogueQuery {
+    CatalogueQuery {
+        q: None,
+        lang,
+        page: 0,
+        page_size: 50,
+        sort: vec![],
+        filters: CatalogueFilters::default(),
+    }
+}
+
+fn names(core: &Core, query: CatalogueQuery) -> Vec<String> {
+    search::search(core.db(), query)
+        .unwrap()
+        .items
+        .into_iter()
+        .map(|i| i.card.name)
+        .collect()
+}
+
+#[test]
+fn a_whole_catalogue_import_fills_every_stage() {
+    let server = upstream_server();
+    let (dir, core) = core(&server);
+    let job = run(&core, request(ImportScope::CATALOGUE));
+    assert_eq!(job.status, ImportStatus::COMPLETED, "{:?}", job.error);
+    assert!(
+        job.stages
+            .iter()
+            .all(|s| s.status == ImportStatus::COMPLETED)
+    );
+    assert_eq!(
+        counts(&job, ImportStage::SETS),
+        [("unchanged".into(), 1), ("written".into(), 2)]
+    );
+    assert_eq!(
+        counts(&job, ImportStage::CARDS),
+        [
+            ("indexed".into(), 4),
+            ("knownPrintings".into(), 0),
+            ("printings".into(), 6)
+        ]
+    );
+    assert_eq!(
+        counts(&job, ImportStage::TRANSLATIONS),
+        [("translated".into(), 2), ("untranslated".into(), 2)]
+    );
+    assert_eq!(
+        counts(&job, ImportStage::IMAGES),
+        [("downloaded".into(), 3), ("missing".into(), 1)]
+    );
+    assert!(dir.path().join("images/46986414.jpg").is_file());
+
+    let status = import::status(core.db()).unwrap();
+    assert_eq!((status.sets, status.cards), (2, 4));
+    assert!(status.last_full_import_at.is_some());
+
+    // Running it again changes nothing and loses nothing.
+    let again = run(&core, request(ImportScope::CATALOGUE));
+    assert_eq!(counts(&again, ImportStage::SETS), [("unchanged".into(), 3)]);
+    assert_eq!(
+        counts(&again, ImportStage::CARDS),
+        [
+            ("indexed".into(), 4),
+            ("knownPrintings".into(), 6),
+            ("printings".into(), 0)
+        ]
+    );
+    assert_eq!(
+        counts(&again, ImportStage::IMAGES),
+        [("cached".into(), 3), ("missing".into(), 1)]
+    );
+    assert_eq!(
+        search::card(core.db(), 46986414, CardLanguage::Fr)
+            .unwrap()
+            .card
+            .name,
+        "Magicien Sombre"
+    );
+}
+
+#[test]
+fn the_unrevealed_placeholder_card_is_never_imported() {
+    let server = upstream_server();
+    let (_dir, core) = core(&server);
+    run(&core, request(ImportScope::CATALOGUE));
+    let all = names(&core, query(CardLanguage::En));
+    assert!(!all.is_empty());
+    assert!(!all.iter().any(|name| name == "???"), "{all:?}");
+    assert_eq!(
+        import::status(core.db()).unwrap().cards,
+        all.len() as u32,
+        "and not counted"
+    );
+}
+
+#[test]
+fn search_in_every_language_with_filters_sets_and_ownership() {
+    let server = upstream_server();
+    let (_dir, core) = core(&server);
+    run(&core, request(ImportScope::CATALOGUE));
+
+    let fr = |q: &str| {
+        names(
+            &core,
+            CatalogueQuery {
+                q: Some(q.into()),
+                ..query(CardLanguage::Fr)
+            },
+        )
+    };
+    assert_eq!(
+        fr("magicien"),
+        ["Magicien Sombre"],
+        "the translated name is searched"
+    );
+    assert_eq!(
+        fr("dark mag"),
+        ["Magicien Sombre", "Dark Magician Girl"],
+        "and the English one, translated first"
+    );
+    assert_eq!(
+        fr("pot"),
+        ["Pot of Greed"],
+        "an untranslated card shows in English"
+    );
+    assert_eq!(
+        fr("\"dark magician\""),
+        ["Magicien Sombre"],
+        "quotes: the exact name"
+    );
+    assert_eq!(
+        fr("89631139"),
+        ["Dragon Blanc aux Yeux Bleus"],
+        "a passcode"
+    );
+    assert!(fr("m").is_empty());
+
+    let filtered = |filters: CatalogueFilters| {
+        names(
+            &core,
+            CatalogueQuery {
+                filters,
+                ..query(CardLanguage::En)
+            },
+        )
+    };
+    assert_eq!(
+        filtered(CatalogueFilters {
+            frame: vec![Frame::SPELL],
+            ..Default::default()
+        }),
+        ["Pot of Greed"]
+    );
+    assert_eq!(
+        filtered(CatalogueFilters {
+            attribute: vec![Attribute::DARK],
+            min_atk: Some(2200),
+            ..Default::default()
+        }),
+        ["Dark Magician"]
+    );
+    assert_eq!(
+        filtered(CatalogueFilters {
+            card_type: vec![CardType::DRAGON],
+            ..Default::default()
+        }),
+        ["Blue-Eyes White Dragon"]
+    );
+    assert_eq!(
+        filtered(CatalogueFilters {
+            limit: vec![0],
+            ..Default::default()
+        }),
+        ["Pot of Greed"]
+    );
+    assert_eq!(
+        filtered(CatalogueFilters {
+            archetype: vec!["Dark Magician".into()],
+            ..Default::default()
+        })
+        .len(),
+        2
+    );
+
+    let sorted = names(
+        &core,
+        CatalogueQuery {
+            sort: vec![Sort {
+                field: CatalogueSortField::Atk,
+                direction: SortDirection::Desc,
+            }],
+            ..query(CardLanguage::En)
+        },
+    );
+    assert_eq!(
+        sorted,
+        [
+            "Blue-Eyes White Dragon",
+            "Dark Magician",
+            "Dark Magician Girl",
+            "Pot of Greed"
+        ],
+        "no ATK sorts last"
+    );
+
+    // A set: its printings, by number, with their rarities; ownership counts that set only.
+    cards::add_card(
+        core.db(),
+        UpsertCard {
+            passcode: 46986414,
+            name: "Dark Magician".into(),
+            language: Language::EN,
+            quantity: 2,
+            set: "SDY".into(),
+            rarity: CollectionRarity::COMMON,
+            first_edition: false,
+            condition: Condition::NM,
+            archetype: None,
+            price_cents: 10,
+            comment: None,
+        },
+    )
+    .unwrap();
+    let sdy = search::search(
+        core.db(),
+        CatalogueQuery {
+            filters: CatalogueFilters {
+                set: Some("sdy".into()),
+                ..Default::default()
+            },
+            ..query(CardLanguage::En)
+        },
+    )
+    .unwrap();
+    let printings: Vec<_> = sdy
+        .items
+        .iter()
+        .map(|i| {
+            (
+                i.card.name.as_str(),
+                i.printing.as_ref().unwrap().number.as_str(),
+                i.owned,
+            )
+        })
+        .collect();
+    assert_eq!(
+        printings,
+        [
+            ("Dark Magician Girl", "001", 0),
+            ("Dark Magician", "006", 2)
+        ]
+    );
+    assert_eq!(
+        sdy.items[1].printing.as_ref().unwrap().rarities,
+        [CatalogueRarity::COMMON, CatalogueRarity::ULTRA_RARE]
+    );
+
+    let in_lob = |filters: CatalogueFilters| {
+        names(
+            &core,
+            CatalogueQuery {
+                filters: CatalogueFilters {
+                    set: Some("LOB".into()),
+                    ..filters
+                },
+                ..query(CardLanguage::En)
+            },
+        )
+    };
+    assert_eq!(
+        in_lob(CatalogueFilters {
+            ownership: Some(Ownership::Owned),
+            ..Default::default()
+        }),
+        Vec::<String>::new(),
+        "owned in SDY, not in LOB"
+    );
+    assert_eq!(
+        in_lob(CatalogueFilters {
+            rarity: vec![CatalogueRarity::RARE],
+            ..Default::default()
+        }),
+        ["Pot of Greed"]
+    );
+
+    let refused = search::search(
+        core.db(),
+        CatalogueQuery {
+            filters: CatalogueFilters {
+                rarity: vec![CatalogueRarity::RARE],
+                ..Default::default()
+            },
+            ..query(CardLanguage::En)
+        },
+    );
+    assert_eq!(
+        refused.unwrap_err().code,
+        ErrorCode::Validation,
+        "rarity needs a set"
+    );
+
+    let detail = search::card(core.db(), 46986414, CardLanguage::De).unwrap();
+    assert_eq!(detail.card.name, "Schwarzer Magier");
+    assert_eq!(
+        detail.card.description.as_deref(),
+        Some("The ultimate wizard."),
+        "no German text: English"
+    );
+    assert_eq!(
+        detail
+            .printings
+            .iter()
+            .map(|p| p.set.as_str())
+            .collect::<Vec<_>>(),
+        ["SDY", "SDY", "LOB"],
+        "newest set first"
+    );
+    assert_eq!(detail.ownership.total_quantity, 2);
+
+    let suggestions = search::autocomplete(core.db(), "dark", CardLanguage::En, 20).unwrap();
+    assert_eq!(suggestions[0].printings_count, 3);
+    assert_eq!(
+        search::sets(core.db())
+            .unwrap()
+            .iter()
+            .map(|s| s.code.as_str())
+            .collect::<Vec<_>>(),
+        ["SDY", "LOB"]
+    );
+    assert_eq!(
+        search::archetypes(core.db()).unwrap(),
+        ["Blue-Eyes", "Dark Magician"]
+    );
+}
+
+#[test]
+fn set_and_card_scopes_and_forced_runs() {
+    let server = upstream_server();
+    let (_dir, core) = core(&server);
+
+    let set = run(
+        &core,
+        CatalogueImportRequest {
+            set_code: Some(" lob ".into()),
+            ..request(ImportScope::SET)
+        },
+    );
+    assert_eq!(set.status, ImportStatus::COMPLETED, "{:?}", set.error);
+    assert_eq!(set.set_code.as_deref(), Some("LOB"));
+    assert_eq!(import::status(core.db()).unwrap().cards, 3);
+    assert_eq!(
+        counts(&set, ImportStage::CARDS)[2],
+        ("printings".into(), 3),
+        "only LOB's printings"
+    );
+
+    // A forced card run replaces that card's printings and translations.
+    let card = run(
+        &core,
+        CatalogueImportRequest {
+            passcode: Some(46986414),
+            force: true,
+            ..request(ImportScope::CARD)
+        },
+    );
+    assert_eq!(card.status, ImportStatus::COMPLETED, "{:?}", card.error);
+    assert_eq!(
+        search::card(core.db(), 46986414, CardLanguage::Fr)
+            .unwrap()
+            .card
+            .name,
+        "Magicien Sombre (à jour)"
+    );
+    assert!(counts(&card, ImportStage::CARDS).contains(&("removedPrintings".into(), 1)));
+
+    let unknown = run(
+        &core,
+        CatalogueImportRequest {
+            set_code: Some("XYZ".into()),
+            ..request(ImportScope::SET)
+        },
+    );
+    assert_eq!(
+        (unknown.status, unknown.error.as_deref()),
+        (
+            ImportStatus::FAILED,
+            Some("No set upstream has the code 'XYZ'")
+        )
+    );
+    assert_eq!(unknown.stages[1].status, ImportStatus::SKIPPED);
+
+    let missing_card = run(
+        &core,
+        CatalogueImportRequest {
+            passcode: Some(1),
+            ..request(ImportScope::CARD)
+        },
+    );
+    assert_eq!(
+        missing_card.error.as_deref(),
+        Some("No card upstream has the passcode 1")
+    );
+
+    for invalid in [
+        request(ImportScope::SET),
+        CatalogueImportRequest {
+            set_code: Some("L!".into()),
+            ..request(ImportScope::SET)
+        },
+        request(ImportScope::CARD),
+        CatalogueImportRequest {
+            force: true,
+            ..request(ImportScope::CATALOGUE)
+        },
+    ] {
+        assert_eq!(
+            import::start(&core, invalid).unwrap_err().code,
+            ErrorCode::Validation
+        );
+    }
+}
+
+#[test]
+fn the_banlist_refresh_updates_listed_cards_and_releases_the_others() {
+    let server = upstream_server();
+    let (_dir, core) = core(&server);
+    run(&core, request(ImportScope::CATALOGUE));
+    let job = run(&core, request(ImportScope::BANLIST));
+    assert_eq!(job.status, ImportStatus::COMPLETED, "{:?}", job.error);
+    assert_eq!(job.stages.len(), 1);
+    assert_eq!(
+        counts(&job, ImportStage::BANLIST),
+        [("changed".into(), 2), ("unknown".into(), 1)]
+    );
+    assert_eq!(
+        search::card(core.db(), 46986414, CardLanguage::En)
+            .unwrap()
+            .card
+            .limit,
+        1
+    );
+    assert_eq!(
+        search::card(core.db(), 55144522, CardLanguage::En)
+            .unwrap()
+            .card
+            .limit,
+        3,
+        "no longer listed: unlimited"
+    );
+}
+
+#[test]
+fn one_import_at_a_time_and_a_stop_ends_it_cancelled() {
+    let server = upstream_server();
+    server.slow("/cardsets", Duration::from_millis(300), SETS);
+    let (_dir, core) = core(&server);
+
+    let first = import::start(&core, request(ImportScope::CATALOGUE)).unwrap();
+    let second = import::start(&core, request(ImportScope::CATALOGUE)).unwrap_err();
+    assert_eq!(second.code, ErrorCode::ImportRunning);
+
+    let stopped = import::cancel(&core, &first.id).unwrap();
+    assert!(stopped.cancel_requested);
+    let done = loop {
+        let job = import::jobs(&core, None)
+            .into_iter()
+            .find(|j| j.id == first.id)
+            .unwrap();
+        if job.status != ImportStatus::RUNNING && job.status != ImportStatus::PENDING {
+            break job;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    assert_eq!(done.status, ImportStatus::CANCELLED);
+    assert!(
+        import::status(core.db())
+            .unwrap()
+            .last_full_import_at
+            .is_none(),
+        "a stopped run is not a completed one"
+    );
+    std::thread::sleep(Duration::from_millis(50));
+    assert!(
+        import::start(&core, request(ImportScope::BANLIST)).is_ok(),
+        "the lock was released"
+    );
+}
+
+#[test]
+fn an_unreachable_upstream_fails_the_job_with_a_sentence() {
+    let server = upstream_server();
+    server.route("/cardsets", 500, "oops");
+    let (_dir, core) = core(&server);
+    let job = run(&core, request(ImportScope::CATALOGUE));
+    assert_eq!(job.status, ImportStatus::FAILED);
+    assert!(
+        job.error
+            .as_deref()
+            .unwrap()
+            .starts_with("Upstream returned 500"),
+        "{:?}",
+        job.error
+    );
+}
+
+#[test]
+fn artwork_is_fetched_on_demand_then_served_from_the_cache() {
+    let server = upstream_server();
+    let (dir, core) = core(&server);
+    // Called from a plain thread, as the desktop shell does.
+    let core = Arc::new(core);
+    let worker = Arc::clone(&core);
+    let bytes = std::thread::spawn(move || (worker.artwork(46986414), worker.artwork(38033121)))
+        .join()
+        .unwrap();
+    assert_eq!(bytes, (Some(b"JPEG".to_vec()), None));
+    assert!(dir.path().join("images/46986414.jpg").is_file());
+}

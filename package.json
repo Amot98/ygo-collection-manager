@@ -1,0 +1,13 @@
+{
+  "name": "ygo-desktop",
+  "private": true,
+  "description": "Repository-level tooling: the Tauri CLI. The front lives in app/.",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

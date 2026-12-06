@@ -1,0 +1,18 @@
+# Build output.
+**/target/
+
+.idea
+.vscode
+.env
+
+/target/
+/node_modules/
+src-tauri/gen/
+app/node_modules/
+app/dist/
+app/dist-web/
+app/src/theme/tokens.css
+app/playwright-report/
+app/test-results/
+app/e2e-app/.wdio/
+*.tsbuildinfo

@@ -1,0 +1,238 @@
+//! User preferences, stored in the database so they survive the WebView's storage being cleared
+//! and travel with the data folder.
+
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::{Deserialize, Serialize};
+use specta::Type;
+
+use crate::error::AppResult;
+use crate::storage::Db;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "lowercase")]
+pub enum UiLanguage {
+    Fr,
+    En,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "lowercase")]
+pub enum CardLanguage {
+    En,
+    Fr,
+    De,
+    It,
+    Es,
+    Pt,
+}
+
+impl CardLanguage {
+    /// The language tag translations are stored under (`en` is the cards' own text).
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::En => "en",
+            Self::Fr => "fr",
+            Self::De => "de",
+            Self::It => "it",
+            Self::Es => "es",
+            Self::Pt => "pt",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ThemeId {
+    DarkMagician,
+    BlueEyes,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeMode {
+    Dark,
+    Light,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Settings {
+    pub ui_language: UiLanguage,
+    pub card_language: CardLanguage,
+    pub theme: ThemeId,
+    pub mode: ThemeMode,
+    /// The card form's remembered values ("Enregistrer les paramètres").
+    pub form_preset: Option<FormPreset>,
+    pub welcome_seen: bool,
+    /// Look for a new version at start-up (D8). On unless turned off; preferences stored before
+    /// the field existed read as on.
+    #[serde(default = "enabled")]
+    pub check_updates: bool,
+}
+
+fn enabled() -> bool {
+    true
+}
+
+impl Default for Settings {
+    /// The defaults: French interface, cards in the interface language, dark Dark Magician.
+    fn default() -> Self {
+        Self {
+            ui_language: UiLanguage::Fr,
+            card_language: CardLanguage::Fr,
+            theme: ThemeId::DarkMagician,
+            mode: ThemeMode::Dark,
+            form_preset: None,
+            welcome_seen: false,
+            check_updates: true,
+        }
+    }
+}
+
+/// What the card form remembers between cards: everything but the card itself (`name`
+/// and `passcode`). Values are the wire vocabulary (`"EN"`, `"ULTRA_RARE"`, `"NM"`); the
+/// form validates them when it applies the preset, so an outdated preset degrades to defaults.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FormPreset {
+    pub language: Option<String>,
+    pub quantity: Option<u32>,
+    pub set: Option<String>,
+    pub rarity: Option<String>,
+    pub condition: Option<String>,
+    pub archetype: Option<String>,
+    pub first_edition: Option<bool>,
+    pub price_cents: Option<u32>,
+    pub comment: Option<String>,
+}
+
+/// A partial update: absent fields are left alone. `formPreset: null` clears the preset.
+#[derive(Debug, Clone, Default, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingsPatch {
+    pub ui_language: Option<UiLanguage>,
+    pub card_language: Option<CardLanguage>,
+    pub theme: Option<ThemeId>,
+    pub mode: Option<ThemeMode>,
+    #[serde(default, with = "double_option")]
+    #[specta(optional, type = Option<FormPreset>)]
+    pub form_preset: Option<Option<FormPreset>>,
+    pub welcome_seen: Option<bool>,
+    pub check_updates: Option<bool>,
+}
+
+const KEY: &str = "preferences";
+
+pub fn get(db: &Db) -> AppResult<Settings> {
+    db.read(read)
+}
+
+pub fn update(db: &Db, patch: SettingsPatch) -> AppResult<Settings> {
+    db.write(|tx| {
+        let mut settings = read(tx)?;
+        if let Some(value) = patch.ui_language {
+            settings.ui_language = value;
+        }
+        if let Some(value) = patch.card_language {
+            settings.card_language = value;
+        }
+        if let Some(value) = patch.theme {
+            settings.theme = value;
+        }
+        if let Some(value) = patch.mode {
+            settings.mode = value;
+        }
+        if let Some(value) = patch.form_preset {
+            settings.form_preset = value;
+        }
+        if let Some(value) = patch.welcome_seen {
+            settings.welcome_seen = value;
+        }
+        if let Some(value) = patch.check_updates {
+            settings.check_updates = value;
+        }
+        tx.execute(
+            "insert into settings (key, value_json) values (?1, ?2)
+             on conflict (key) do update set value_json = excluded.value_json",
+            params![KEY, serde_json::to_string(&settings)?],
+        )?;
+        Ok(settings)
+    })
+}
+
+fn read(connection: &Connection) -> AppResult<Settings> {
+    let stored: Option<String> = connection
+        .query_row(
+            "select value_json from settings where key = ?1",
+            [KEY],
+            |row| row.get(0),
+        )
+        .optional()?;
+    // A value an older or newer build wrote that no longer parses falls back to defaults rather
+    // than locking the user out of the application over a preference.
+    Ok(stored
+        .and_then(|json| match serde_json::from_str(&json) {
+            Ok(settings) => Some(settings),
+            Err(error) => {
+                tracing::warn!(%error, "stored preferences unreadable, using defaults");
+                None
+            }
+        })
+        .unwrap_or_default())
+}
+
+/// Distinguishes `"formPreset": null` (clear) from an absent key (keep).
+mod double_option {
+    use serde::{Deserialize, Deserializer};
+
+    pub fn deserialize<'de, T, D>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+    where
+        T: Deserialize<'de>,
+        D: Deserializer<'de>,
+    {
+        Option::<T>::deserialize(deserializer).map(Some)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn db() -> (tempfile::TempDir, Db) {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(&dir.path().join("t.sqlite")).unwrap();
+        (dir, db)
+    }
+
+    #[test]
+    fn preferences_stored_before_check_updates_existed_read_it_as_on() {
+        let stored = r#"{"uiLanguage":"en","cardLanguage":"fr","theme":"blueEyes","mode":"light","welcomeSeen":true}"#;
+        let settings: Settings = serde_json::from_str(stored).unwrap();
+        assert!(settings.check_updates);
+        assert_eq!(settings.ui_language, UiLanguage::En);
+    }
+
+    #[test]
+    fn defaults_then_partial_updates() {
+        let (_dir, db) = db();
+        assert_eq!(get(&db).unwrap(), Settings::default());
+
+        let patch: SettingsPatch =
+            serde_json::from_str(r#"{"mode":"light","formPreset":{"language":"EN"}}"#).unwrap();
+        let updated = update(&db, patch).unwrap();
+        assert_eq!(updated.mode, ThemeMode::Light);
+        assert_eq!(updated.theme, ThemeId::DarkMagician);
+        assert!(updated.form_preset.is_some());
+
+        let keep: SettingsPatch = serde_json::from_str(r#"{"theme":"blueEyes"}"#).unwrap();
+        assert!(
+            update(&db, keep).unwrap().form_preset.is_some(),
+            "an absent key keeps the preset"
+        );
+
+        let clear: SettingsPatch = serde_json::from_str(r#"{"formPreset":null}"#).unwrap();
+        let cleared = update(&db, clear).unwrap();
+        assert!(cleared.form_preset.is_none());
+        assert_eq!(get(&db).unwrap(), cleared);
+    }
+}

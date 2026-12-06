@@ -1,0 +1,357 @@
+//! The price import end to end: a small catalogue, a small Cardmarket export, and what comes out.
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use crate::catalogue::model::{CardRow, PrintingKey};
+use crate::catalogue::store;
+use crate::collection::cards;
+use crate::collection::model::UpsertCard;
+use crate::collection::search::{self, CollectionFilters, CollectionQuery};
+use crate::error::ErrorCode;
+use crate::imports::job::ImportJob;
+use crate::prices::import::{self, PriceImportRequest, SNAPSHOTS_KEPT};
+use crate::prices::query;
+use crate::vocabulary::{
+    CatalogueRarity, CollectionRarity, Condition, Frame, ImportStage, ImportStatus, Language,
+};
+use crate::{Core, Home};
+
+fn card(passcode: u32, name: &str) -> CardRow {
+    CardRow {
+        passcode,
+        name: name.into(),
+        description: None,
+        pendulum_text: None,
+        frame: Frame::EFFECT,
+        attribute: None,
+        card_type: None,
+        subtypes: vec![],
+        level: None,
+        atk: None,
+        def: None,
+        ban_tcg: 3,
+        extra: false,
+        archetype: None,
+    }
+}
+
+/// LOB holds Dark Magician and Cyber Dragon (and Cyber Dragon Core, for near misses); SDY holds
+/// Dark Magician too.
+fn catalogue(core: &Core) {
+    core.db()
+        .write(|tx| {
+            store::upsert_set(
+                tx,
+                "LOB",
+                "Legend of Blue Eyes White Dragon",
+                126,
+                Some("2002-03-08T00:00:00.000000Z"),
+            )?;
+            store::upsert_set(
+                tx,
+                "SDY",
+                "Starter Deck: Yugi",
+                50,
+                Some("2002-03-29T00:00:00.000000Z"),
+            )?;
+            store::upsert_cards(
+                tx,
+                &[
+                    card(46986414, "Dark Magician"),
+                    card(70095154, "Cyber Dragon"),
+                    card(23893227, "Cyber Dragon Core"),
+                ],
+            )?;
+            let printing = |passcode, number: &str| PrintingKey {
+                passcode,
+                number: number.into(),
+                rarity: CatalogueRarity::ULTRA_RARE,
+            };
+            store::insert_printings(
+                tx,
+                "LOB",
+                &[
+                    printing(46986414, "005"),
+                    printing(70095154, "010"),
+                    printing(23893227, "011"),
+                ],
+            )?;
+            store::insert_printings(tx, "SDY", &[printing(46986414, "006")])?;
+            Ok(())
+        })
+        .unwrap();
+}
+
+struct Export {
+    guide: PathBuf,
+    singles: PathBuf,
+    sealed: PathBuf,
+}
+
+fn export(dir: &Path, tag: &str, dark_magician_trend: f64) -> Export {
+    let write = |name: &str, body: String| {
+        let path = dir.join(format!("{name}-{tag}.json"));
+        std::fs::write(&path, body).unwrap();
+        path
+    };
+    let sealed = write(
+        "products_nonsingles",
+        r#"{"version":1,"createdAt":"2026-10-13T12:30:29+0200","products":[
+            {"idProduct":900,"name":"Legend of Blue Eyes White Dragon Booster","idCategory":6,"idExpansion":1},
+            {"idProduct":901,"name":"Legend of Blue Eyes White Dragon Booster Display","idCategory":6,"idExpansion":1},
+            {"idProduct":902,"name":"Legend of Blue Eyes White Dragon Booster (Japanese)","idCategory":6,"idExpansion":2},
+            {"idProduct":903,"name":"Starter Deck: Yugi","idCategory":6,"idExpansion":3},
+            {"idProduct":904,"name":"Some Unknown Collection Booster","idCategory":6,"idExpansion":4}]}"#
+            .into(),
+    );
+    let singles = write(
+        "products_singles",
+        r#"{"version":1,"createdAt":"2026-10-13T12:30:26+0200","products":[
+            {"idProduct":100,"name":"Dark Magician","idCategory":5,"idExpansion":1},
+            {"idProduct":101,"name":"Dark Magician (V.2)","idCategory":5,"idExpansion":1},
+            {"idProduct":102,"name":"Cyber Dragon Cor","idCategory":5,"idExpansion":1},
+            {"idProduct":103,"name":"Blue-Eyes White Dragon","idCategory":5,"idExpansion":1},
+            {"idProduct":104,"name":"Dark Magician","idCategory":5,"idExpansion":2},
+            {"idProduct":105,"name":"Dark Magician","idCategory":5,"idExpansion":3},
+            {"idProduct":106,"name":"Dark Magician","idCategory":5,"idExpansion":4},
+            {"idProduct":107,"name":"Dark Magician","idCategory":5},
+            {"idProduct":108,"name":"Booster Pack","idCategory":6,"idExpansion":1}]}"#
+            .into(),
+    );
+    let guide = write(
+        "price_guide",
+        format!(
+            r#"{{"version":1,"createdAt":"2026-10-14T02:53:33+0200","priceGuides":[
+            {{"idProduct":100,"idCategory":5,"avg":2.0,"low":0.5,"trend":{dark_magician_trend},"avg1":2.1,"avg7":2.2,"avg30":2.3}},
+            {{"idProduct":101,"idCategory":5,"trend":9.99}},
+            {{"idProduct":102,"idCategory":5,"trend":0.10}},
+            {{"idProduct":105,"idCategory":5,"trend":0.50}},
+            {{"idProduct":104,"idCategory":5,"trend":42.0}},
+            {{"idProduct":900,"idCategory":6,"trend":3.0}}]}}"#
+        ),
+    );
+    Export {
+        guide,
+        singles,
+        sealed,
+    }
+}
+
+fn request(export: &Export) -> PriceImportRequest {
+    PriceImportRequest {
+        price_guide_path: export.guide.display().to_string(),
+        singles_path: export.singles.display().to_string(),
+        non_singles_path: export.sealed.display().to_string(),
+    }
+}
+
+fn run(core: &Core, export: &Export) -> ImportJob {
+    let id = import::start(core, request(export)).unwrap().id;
+    for _ in 0..500 {
+        let job = core
+            .imports
+            .jobs
+            .list(None)
+            .into_iter()
+            .find(|j| j.id == id)
+            .unwrap();
+        if !matches!(job.status, ImportStatus::PENDING | ImportStatus::RUNNING) {
+            std::thread::sleep(Duration::from_millis(20));
+            return job;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panic!("price import did not finish");
+}
+
+fn counts(job: &ImportJob, stage: ImportStage) -> Vec<(String, u32)> {
+    job.stages
+        .iter()
+        .find(|s| s.stage == stage)
+        .unwrap()
+        .counts
+        .iter()
+        .map(|(k, v)| (k.clone(), *v))
+        .collect()
+}
+
+fn setup() -> (tempfile::TempDir, Core) {
+    let dir = tempfile::tempdir().unwrap();
+    let core = Core::open(Home::at(dir.path().join("home")).unwrap()).unwrap();
+    catalogue(&core);
+    (dir, core)
+}
+
+#[test]
+fn matches_expansions_then_singles_then_prices_and_drops_the_rest() {
+    let (dir, core) = setup();
+    let job = run(&core, &export(dir.path(), "a", 2.5));
+    assert_eq!(job.status, ImportStatus::COMPLETED, "{:?}", job.error);
+    assert_eq!(job.scope, None);
+    // LOB and SDY resolve; the Japanese run and the unknown collection do not.
+    assert_eq!(
+        counts(&job, ImportStage::EXPANSIONS),
+        [("resolved".into(), 2), ("unresolved".into(), 2)]
+    );
+    // 100, 101 (V.2), 102 (near miss), 105 match; 103 is not printed in LOB, 104/106 are in
+    // unresolved expansions, 107 has none.
+    assert_eq!(
+        counts(&job, ImportStage::PRODUCTS),
+        [("matched".into(), 4), ("unmatched".into(), 4)]
+    );
+    assert_eq!(
+        counts(&job, ImportStage::PRICES),
+        [("unpriced".into(), 0), ("written".into(), 4)]
+    );
+
+    let prices = query::card_prices(core.db(), 46986414).unwrap();
+    let rows: Vec<_> = prices
+        .iter()
+        .map(|p| (p.set_code.as_str(), p.version, p.trend_cents))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            ("SDY", None, Some(50)),
+            ("LOB", None, Some(250)),
+            ("LOB", Some(2), Some(999))
+        ],
+        "newest set first, base printing first"
+    );
+    assert_eq!(prices[1].avg30_cents, Some(230));
+    assert_eq!(
+        prices[1].updated_at, "2026-10-14T00:53:33.000000Z",
+        "the export's own date"
+    );
+    let near = query::card_prices(core.db(), 23893227).unwrap();
+    assert!(!near[0].exact_match, "a near miss is flagged");
+
+    // Base printing in a set; cheapest otherwise.
+    let in_lob = query::best_prices(core.db(), &[46986414, 89631139], Some("lob")).unwrap();
+    assert_eq!(
+        in_lob.iter().map(|p| p.trend_cents).collect::<Vec<_>>(),
+        [Some(250)]
+    );
+    let cheapest = query::best_prices(core.db(), &[46986414], None).unwrap();
+    assert_eq!(cheapest[0].trend_cents, Some(50));
+}
+
+#[test]
+fn each_import_is_a_snapshot_and_history_follows_a_product() {
+    let (dir, core) = setup();
+    run(&core, &export(dir.path(), "a", 2.5));
+    run(&core, &export(dir.path(), "b", 3.0));
+    let lob = query::card_prices(core.db(), 46986414)
+        .unwrap()
+        .into_iter()
+        .find(|p| p.id_product == 100)
+        .unwrap();
+    assert_eq!(lob.trend_cents, Some(300), "the latest snapshot is current");
+    assert_eq!(
+        lob.history
+            .iter()
+            .map(|p| p.trend_cents)
+            .collect::<Vec<_>>(),
+        [Some(250), Some(300)]
+    );
+
+    for i in 0..SNAPSHOTS_KEPT {
+        run(&core, &export(dir.path(), &format!("x{i}"), 1.0));
+    }
+    let kept: i64 = core
+        .db()
+        .read(|c| Ok(c.query_row("select count(*) from price_snapshots", [], |r| r.get(0))?))
+        .unwrap();
+    assert_eq!(kept, SNAPSHOTS_KEPT);
+}
+
+#[test]
+fn the_collection_is_valued_at_market_where_priced() {
+    let (dir, core) = setup();
+    let owned = |set: &str, passcode: u32, quantity: u32, price_cents: u32| UpsertCard {
+        passcode,
+        name: "x".into(),
+        language: Language::EN,
+        quantity,
+        set: set.into(),
+        rarity: CollectionRarity::ULTRA_RARE,
+        first_edition: false,
+        condition: Condition::NM,
+        archetype: None,
+        price_cents,
+        comment: None,
+    };
+    cards::add_cards(
+        core.db(),
+        vec![
+            owned("LOB", 46986414, 2, 100),
+            owned("XYZ", 46986414, 1, 700),
+        ],
+    )
+    .unwrap();
+    assert_eq!(
+        cards::summary(core.db()).unwrap().estimated_value_cents,
+        900,
+        "no prices yet: the user's own"
+    );
+
+    run(&core, &export(dir.path(), "a", 2.5));
+    let summary = cards::summary(core.db()).unwrap();
+    assert_eq!(
+        (
+            summary.declared_value_cents,
+            summary.estimated_value_cents,
+            summary.priced_rows
+        ),
+        (900, 2 * 250 + 700, 1)
+    );
+    assert_eq!(
+        summary.prices_updated_at.as_deref(),
+        Some("2026-10-14T00:53:33.000000Z")
+    );
+
+    let page = search::search(
+        core.db(),
+        CollectionQuery {
+            q: None,
+            page: 0,
+            page_size: 10,
+            sort: vec![],
+            filters: CollectionFilters::default(),
+        },
+    )
+    .unwrap();
+    assert_eq!(page.estimated_value_cents, 1200);
+    let lob = page.items.iter().find(|r| r.set == "LOB").unwrap();
+    assert_eq!(lob.market.as_ref().and_then(|m| m.trend_cents), Some(250));
+    assert!(
+        page.items
+            .iter()
+            .find(|r| r.set == "XYZ")
+            .unwrap()
+            .market
+            .is_none()
+    );
+}
+
+#[test]
+fn a_file_in_the_wrong_slot_is_refused_before_anything_runs() {
+    let (dir, core) = setup();
+    let files = export(dir.path(), "a", 2.5);
+    let swapped = PriceImportRequest {
+        singles_path: files.sealed.display().to_string(),
+        non_singles_path: files.singles.display().to_string(),
+        ..request(&files)
+    };
+    let error = import::start(&core, swapped).unwrap_err();
+    assert_eq!(error.code, ErrorCode::PriceFileWrongKind);
+    assert_eq!(
+        (
+            error.fields[0].path.as_str(),
+            error.fields[0].value.as_deref()
+        ),
+        ("singles", Some("nonSingles"))
+    );
+    assert!(core.imports.jobs.list(None).is_empty());
+}

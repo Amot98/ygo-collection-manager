@@ -1,0 +1,16 @@
+[package]
+name = "ygo-cli"
+description = "Developer tool: drives ygo-core from the command line (verification scripts, debugging)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "ygo-cli"
+path = "src/main.rs"
+
+[dependencies]
+ygo-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true

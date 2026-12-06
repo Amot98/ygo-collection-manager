@@ -1,0 +1,202 @@
+/*
+ * The theme: the only file where design values are written. Colours come from the generated
+ * tokens.css (tokens.json); everything else is declared below (docs/DESIGN.md). Tailwind's default palette,
+ * fonts, sizes, radii and shadows are switched off, so a component can only use what is declared
+ * here — `bg-red-500` does not exist.
+ */
+@import "tailwindcss";
+@import "./tokens.css";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/space-grotesk/600.css";
+@import "@fontsource/space-grotesk/700.css";
+@import "@fontsource/jetbrains-mono/600.css";
+
+@theme inline {
+  --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+
+  /* Surfaces and text. A background colour is never a text colour: coloured
+     text uses the *-text tokens only. */
+  --color-background: var(--ygo-background);
+  --color-paper: var(--ygo-paper);
+  --color-surface: var(--ygo-surface);
+  --color-surface-elevated: var(--ygo-surface-elevated);
+  --color-surface-hover: var(--ygo-surface-hover);
+  --color-surface-sunken: var(--ygo-surface-sunken);
+  --color-field: var(--ygo-field);
+  --color-border: var(--ygo-border);
+  --color-border-active: var(--ygo-border-active);
+  --color-fg: var(--ygo-fg);
+  --color-fg-secondary: var(--ygo-fg-secondary);
+  --color-fg-disabled: var(--ygo-fg-disabled);
+  --color-primary: var(--ygo-primary);
+  --color-primary-text: var(--ygo-primary-text);
+  --color-primary-fg: var(--ygo-primary-fg);
+  --color-secondary: var(--ygo-secondary);
+  --color-secondary-text: var(--ygo-secondary-text);
+  --color-secondary-fg: var(--ygo-secondary-fg);
+  --color-accent: var(--ygo-accent);
+  --color-accent-text: var(--ygo-accent-text);
+  --color-success: var(--ygo-success);
+  --color-warning: var(--ygo-warning);
+  --color-error: var(--ygo-error);
+  --color-error-fg: var(--ygo-error-fg);
+  --color-info: var(--ygo-info);
+  --color-backdrop: var(--ygo-backdrop);
+  --color-focus: var(--ygo-focus);
+
+  /* Domain colours: identical in every theme. */
+  --color-condition-mt: var(--ygo-condition-mt);
+  --color-condition-nm: var(--ygo-condition-nm);
+  --color-condition-ex: var(--ygo-condition-ex);
+  --color-condition-gd: var(--ygo-condition-gd);
+  --color-condition-lp: var(--ygo-condition-lp);
+  --color-condition-pl: var(--ygo-condition-pl);
+  --color-condition-po: var(--ygo-condition-po);
+  --color-frame-normal: var(--ygo-frame-normal);
+  --color-frame-effect: var(--ygo-frame-effect);
+  --color-frame-ritual: var(--ygo-frame-ritual);
+  --color-frame-fusion: var(--ygo-frame-fusion);
+  --color-frame-synchro: var(--ygo-frame-synchro);
+  --color-frame-xyz: var(--ygo-frame-xyz);
+  --color-frame-link: var(--ygo-frame-link);
+  --color-frame-pendulum: var(--ygo-frame-pendulum);
+  --color-frame-spell: var(--ygo-frame-spell);
+  --color-frame-trap: var(--ygo-frame-trap);
+  --color-frame-token: var(--ygo-frame-token);
+  --color-frame-skill: var(--ygo-frame-skill);
+  --color-attribute-dark: var(--ygo-attribute-dark);
+  --color-attribute-light: var(--ygo-attribute-light);
+  --color-attribute-earth: var(--ygo-attribute-earth);
+  --color-attribute-water: var(--ygo-attribute-water);
+  --color-attribute-fire: var(--ygo-attribute-fire);
+  --color-attribute-wind: var(--ygo-attribute-wind);
+  --color-attribute-divine: var(--ygo-attribute-divine);
+  --color-rarity-silver: var(--ygo-rarity-silver);
+  --color-rarity-blue: var(--ygo-rarity-blue);
+
+  /* Typography. Family is a separate utility: `font-display text-h1`. */
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --text-h1: 28px;
+  --text-h1--line-height: 36px;
+  --text-h1--font-weight: 600;
+  --text-h2: 20px;
+  --text-h2--line-height: 28px;
+  --text-h2--font-weight: 600;
+  --text-h3: 18px;
+  --text-h3--line-height: 24px;
+  --text-h3--font-weight: 600;
+  --text-stat: 34px;
+  --text-stat--line-height: 40px;
+  --text-stat--font-weight: 700;
+  --text-stat-sm: 24px;
+  --text-stat-sm--line-height: 30px;
+  --text-stat-sm--font-weight: 700;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-body--font-weight: 400;
+  --text-body-strong: 13.5px;
+  --text-body-strong--line-height: 20px;
+  --text-body-strong--font-weight: 600;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-caption--font-weight: 400;
+  --text-overline: 11px;
+  --text-overline--line-height: 16px;
+  --text-overline--font-weight: 600;
+  --text-overline--letter-spacing: 0.08em;
+  --text-code: 12.5px;
+  --text-code--line-height: 16px;
+  --text-code--font-weight: 600;
+
+  /* Shape and elevation. */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --shadow-e2: 0 4px 12px var(--ygo-shadow-color);
+  --shadow-e3: 0 24px 64px var(--ygo-shadow-color);
+
+  /* Named layout dimensions from the mock-ups, so no component needs an arbitrary value. */
+  --spacing-sidebar: 304px;
+  --spacing-topbar: 68px;
+  --spacing-sheet: 520px;
+  --spacing-search: 680px;
+  --spacing-control-sm: 30px;
+  --spacing-control-md: 36px;
+  --spacing-control-lg: 44px;
+  /* The collection table's fixed columns; the others are dragged (CollectionTable). */
+  --spacing-col-check: 44px;
+  --spacing-col-action: 40px;
+  --spacing-row: 56px;
+  --spacing-catalogue-aside: 248px;
+  --spacing-card-zoom: 300px;
+  --spacing-dialog-history: 760px;
+  --spacing-dialog-bulk: 640px;
+  --spacing-dialog-welcome: 600px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  /* Respect the system setting; it also keeps axe and screenshots off half-finished transitions. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition-duration: 0s !important;
+      animation-duration: 0s !important;
+    }
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  /* Everything that acts on a click shows the hand (Tailwind v4 leaves buttons on the arrow). */
+  button,
+  a[href],
+  summary,
+  label:has(input, button),
+  [role="button"],
+  [role="checkbox"],
+  [role="combobox"],
+  [role="menuitem"],
+  [role="menuitemradio"],
+  [role="menuitemcheckbox"],
+  [role="option"],
+  [role="radio"],
+  [role="switch"],
+  [role="tab"] {
+    cursor: pointer;
+  }
+
+  :disabled,
+  [aria-disabled="true"],
+  [data-disabled] {
+    cursor: not-allowed;
+  }
+}
+
+/* Gallery: as many 196 px columns as fit. */
+@utility grid-cols-gallery {
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+}
+
+@utility bg-rarity-foil {
+  background-image: var(--ygo-rarity-foil);
+}

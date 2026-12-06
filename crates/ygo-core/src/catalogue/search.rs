@@ -1,0 +1,588 @@
+//! Reading the catalogue: search, autocompletion, one card in detail, sets, archetypes.
+//!
+//! Text rules are the collection's (passcode first, every word a prefix, accents ignored), over
+//! the English name **and** the requested language's, the latter weighing double; `"Dark
+//! Magician"` in quotes is an exact name. Names, descriptions and pendulum texts come in the
+//! requested language and fall back to English field by field.
+//!
+//! With a set filter, results are that set's *printings* (one per collector number, with the
+//! rarities it was printed in), and rarity and ownership filters
+//! apply to that set.
+
+use rusqlite::types::Value;
+use rusqlite::{Connection, OptionalExtension, Row, params_from_iter};
+use serde::{Deserialize, Serialize};
+use specta::Type;
+
+use crate::catalogue::model::Card;
+use crate::collection::cards::CardOwnership;
+use crate::collection::search::{Sort, SortDirection, prefix_terms};
+use crate::collection::{cards, store as collection_store};
+use crate::error::{AppError, AppResult, FieldError};
+use crate::prices::query::{PrintingPrice, best_prices_in};
+use crate::settings::CardLanguage;
+use crate::storage::Db;
+use crate::vocabulary::{Attribute, CardType, CatalogueRarity, Frame, Subtype};
+
+pub const PAGE_SIZE_MAX: u32 = 100;
+pub const SUGGESTIONS_MAX: u32 = 20;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum CatalogueSortField {
+    Name,
+    Archetype,
+    Level,
+    Atk,
+    Def,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "lowercase")]
+pub enum Ownership {
+    Any,
+    Owned,
+    Missing,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CatalogueFilters {
+    /// A set code: results become that set's printings.
+    pub set: Option<String>,
+    /// Requires `set`.
+    pub rarity: Vec<CatalogueRarity>,
+    /// Requires `set`; counts the copies of that set only.
+    pub ownership: Option<Ownership>,
+    /// 0 forbidden, 1 limited, 2 semi-limited, 3 unlimited.
+    pub limit: Vec<u8>,
+    pub frame: Vec<Frame>,
+    pub attribute: Vec<Attribute>,
+    pub card_type: Vec<CardType>,
+    /// Any of these.
+    pub subtype: Vec<Subtype>,
+    pub archetype: Vec<String>,
+    pub extra: Option<bool>,
+    pub min_level: Option<i32>,
+    pub max_level: Option<i32>,
+    pub min_atk: Option<i32>,
+    pub max_atk: Option<i32>,
+    pub min_def: Option<i32>,
+    pub max_def: Option<i32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogueQuery {
+    pub q: Option<String>,
+    pub lang: CardLanguage,
+    pub page: u32,
+    pub page_size: u32,
+    #[serde(default)]
+    pub sort: Vec<Sort<CatalogueSortField>>,
+    #[serde(default)]
+    pub filters: CatalogueFilters,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SetPrinting {
+    pub set: String,
+    pub number: String,
+    pub rarities: Vec<CatalogueRarity>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogueItem {
+    pub card: Card,
+    /// Printings across every set.
+    pub printings_count: u32,
+    /// With a set filter: the printing this result stands for.
+    pub printing: Option<SetPrinting>,
+    /// Copies owned (of this set only, with a set filter).
+    pub owned: u32,
+    /// The market price shown with the card: the set's base printing with a set filter, the
+    /// cheapest printing otherwise (« dès X € »). `None` when unpriced.
+    pub price: Option<PrintingPrice>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CataloguePage {
+    pub items: Vec<CatalogueItem>,
+    pub total_count: u32,
+    pub page: u32,
+    pub page_size: u32,
+    pub total_pages: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CardSuggestion {
+    pub passcode: u32,
+    pub name: String,
+    pub frame: Frame,
+    pub attribute: Option<Attribute>,
+    pub card_type: Option<CardType>,
+    pub printings_count: u32,
+    pub owned: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CardPrinting {
+    pub set: String,
+    pub set_name: String,
+    pub release_date: Option<String>,
+    pub number: String,
+    pub rarity: CatalogueRarity,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CardDetail {
+    pub card: Card,
+    /// Newest set first.
+    pub printings: Vec<CardPrinting>,
+    pub ownership: CardOwnership,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SetSummary {
+    pub code: String,
+    pub name: String,
+    pub total_cards: u32,
+    pub release_date: Option<String>,
+}
+
+const CARD_COLUMNS: &str =
+    "c.passcode, coalesce(t.name, c.name), coalesce(t.description, c.description),
+    coalesce(t.pendulum_text, c.pendulum_text), c.frame, c.attribute, c.type, c.level, c.atk, c.def,
+    c.ban_tcg, c.extra, c.archetype,
+    (select group_concat(subtype) from card_subtypes s where s.passcode = c.passcode),
+    (select count(*) from set_cards sc where sc.passcode = c.passcode)";
+
+fn read_card(row: &Row<'_>) -> rusqlite::Result<(Card, u32)> {
+    let subtypes: Option<String> = row.get(13)?;
+    Ok((
+        Card {
+            passcode: row.get(0)?,
+            name: row.get(1)?,
+            description: row.get(2)?,
+            pendulum_text: row.get(3)?,
+            frame: row.get(4)?,
+            attribute: row.get(5)?,
+            card_type: row.get(6)?,
+            subtypes: subtypes
+                .iter()
+                .flat_map(|s| s.split(','))
+                .filter_map(Subtype::parse)
+                .collect(),
+            level: row.get(7)?,
+            atk: row.get(8)?,
+            def: row.get(9)?,
+            limit: row.get(10)?,
+            extra: row.get(11)?,
+            archetype: row.get(12)?,
+        },
+        row.get(14)?,
+    ))
+}
+
+pub fn search(db: &Db, query: CatalogueQuery) -> AppResult<CataloguePage> {
+    if query.page_size == 0 || query.page_size > PAGE_SIZE_MAX {
+        return Err(AppError::validation(format!(
+            "pageSize must be between 1 and {PAGE_SIZE_MAX}"
+        ))
+        .with_fields(vec![FieldError::new("pageSize", "range")]));
+    }
+    let f = &query.filters;
+    let set = f
+        .set
+        .as_deref()
+        .map(|s| s.trim().to_uppercase())
+        .filter(|s| !s.is_empty());
+    if set.is_none() && (!f.rarity.is_empty() || f.ownership.is_some_and(|o| o != Ownership::Any)) {
+        return Err(
+            AppError::validation("rarity and ownership filters need a set")
+                .with_fields(vec![FieldError::new("set", "required")]),
+        );
+    }
+    db.read(|conn| {
+        let lang = query.lang.code();
+        let collection_id = collection_store::collection_id(conn)?;
+        let q = query.q.as_deref().map(str::trim).filter(|q| !q.is_empty());
+
+        if let Some(passcode) = q.and_then(|q| q.parse::<u32>().ok())
+            && let Some(item) = by_passcode(conn, &collection_id, passcode, lang)?
+        {
+            let items = with_prices(conn, vec![item], None)?;
+            return Ok(CataloguePage { items, total_count: 1, page: 0, page_size: 1, total_pages: 1 });
+        }
+
+        let mut args: Vec<Value> = vec![Value::Text(lang.into()), Value::Text(collection_id.clone())];
+        let mut from = String::new();
+        let mut with = String::new();
+        let mut conditions: Vec<String> = Vec::new();
+        let mut ranked = false;
+
+        if let Some(q) = q {
+            if let Some(exact) = exact_name(q) {
+                args.push(Value::Text(exact.into()));
+                let n = args.len();
+                conditions.push(format!("(c.name_sort = fold(?{n}) or t.name_sort = fold(?{n}))"));
+            } else {
+                let Some(terms) = prefix_terms(q) else { return Ok(empty(&query)) };
+                args.push(Value::Text(format!("name : ({terms})")));
+                let n = args.len();
+                // bm25() cannot run inside an aggregate, and SQLite would flatten a plain subquery
+                // into one: rank every row in a materialised CTE, then keep each card's best.
+                with = format!(
+                    "with ranked as materialized (
+                       select passcode, bm25(cards_fts) * case when lang = ?1 then 2.0 else 1.0 end as rank
+                       from cards_fts where cards_fts match ?{n} and lang in ('en', ?1)),
+                     hits as (select passcode, min(rank) as rank from ranked group by passcode) "
+                );
+                from.push_str(" join hits on hits.passcode = c.passcode");
+                ranked = true;
+            }
+        }
+
+        let owned_expr = match &set {
+            Some(code) => {
+                args.push(Value::Text(code.clone()));
+                let n = args.len();
+                let mut having = String::new();
+                if !f.rarity.is_empty() {
+                    let list = placeholders(&mut args, f.rarity.iter().map(|r| Value::Text(r.as_str().into())));
+                    having = format!(" having sum(rarity in ({list})) > 0");
+                }
+                from.push_str(&format!(
+                    " join (select passcode, number, group_concat(distinct rarity) as rarities
+                            from set_cards where set_code = ?{n} group by passcode, number{having}) sp
+                       on sp.passcode = c.passcode"
+                ));
+                format!(
+                    "(select coalesce(sum(quantity), 0) from collection_cards o
+                      where o.collection_id = ?2 and o.passcode = c.passcode and o.set_code = ?{n})"
+                )
+            }
+            None => "(select coalesce(sum(quantity), 0) from collection_cards o
+                      where o.collection_id = ?2 and o.passcode = c.passcode)"
+                .to_owned(),
+        };
+        match f.ownership {
+            Some(Ownership::Owned) => conditions.push(format!("{owned_expr} > 0")),
+            Some(Ownership::Missing) => conditions.push(format!("{owned_expr} = 0")),
+            _ => {}
+        }
+
+        let mut any = |column: &str, values: Vec<Value>, args: &mut Vec<Value>| {
+            if !values.is_empty() {
+                let list = placeholders(args, values.into_iter());
+                conditions.push(format!("{column} in ({list})"));
+            }
+        };
+        any("c.ban_tcg", f.limit.iter().map(|l| Value::Integer((*l).into())).collect(), &mut args);
+        any("c.frame", f.frame.iter().map(|v| Value::Text(v.as_str().into())).collect(), &mut args);
+        any("c.attribute", f.attribute.iter().map(|v| Value::Text(v.as_str().into())).collect(), &mut args);
+        any("c.type", f.card_type.iter().map(|v| Value::Text(v.as_str().into())).collect(), &mut args);
+        any("c.archetype", f.archetype.iter().cloned().map(Value::Text).collect(), &mut args);
+        if !f.subtype.is_empty() {
+            let list = placeholders(&mut args, f.subtype.iter().map(|v| Value::Text(v.as_str().into())));
+            conditions.push(format!(
+                "exists (select 1 from card_subtypes s where s.passcode = c.passcode and s.subtype in ({list}))"
+            ));
+        }
+        if let Some(extra) = f.extra {
+            args.push(Value::Integer(extra.into()));
+            conditions.push(format!("c.extra = ?{}", args.len()));
+        }
+        for (column, op, bound) in [
+            ("c.level", ">=", f.min_level),
+            ("c.level", "<=", f.max_level),
+            ("c.atk", ">=", f.min_atk),
+            ("c.atk", "<=", f.max_atk),
+            ("c.def", ">=", f.min_def),
+            ("c.def", "<=", f.max_def),
+        ] {
+            if let Some(bound) = bound {
+                args.push(Value::Integer(bound.into()));
+                conditions.push(format!("{column} {op} ?{}", args.len()));
+            }
+        }
+
+        let body = format!(
+            " from cards c left join card_translations t on t.passcode = c.passcode and t.lang = ?1{from}{}",
+            if conditions.is_empty() { String::new() } else { format!(" where {}", conditions.join(" and ")) }
+        );
+        // Counted over the same projection as the page, so both statements bind the same parameters.
+        let total_count: u32 = conn.query_row(&format!("{with}select count(*) from (select {owned_expr}{body})"), params_from_iter(args.iter()), |r| r.get(0))?;
+
+        let order = order_by(&query.sort, ranked, set.is_some());
+        args.push(Value::Integer(query.page_size.into()));
+        let limit = args.len();
+        args.push(Value::Integer(i64::from(query.page) * i64::from(query.page_size)));
+        let offset = args.len();
+        let printing_columns = if set.is_some() { ", sp.number, sp.rarities" } else { ", null, null" };
+        let sql = format!(
+            "{with}select {CARD_COLUMNS}, {owned_expr}{printing_columns}{body} order by {order} limit ?{limit} offset ?{offset}"
+        );
+        let mut statement = conn.prepare(&sql)?;
+        let items = statement
+            .query_map(params_from_iter(args.iter()), |row| {
+                let (card, printings_count) = read_card(row)?;
+                let number: Option<String> = row.get(16)?;
+                let rarities: Option<String> = row.get(17)?;
+                Ok(CatalogueItem {
+                    card,
+                    printings_count,
+                    owned: row.get(15)?,
+                    price: None,
+                    printing: number.map(|number| SetPrinting {
+                        set: set.clone().unwrap_or_default(),
+                        number,
+                        rarities: rarity_list(rarities.as_deref()),
+                    }),
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        let items = with_prices(conn, items, set.as_deref())?;
+
+        Ok(CataloguePage {
+            items,
+            total_count,
+            page: query.page,
+            page_size: query.page_size,
+            total_pages: total_count.div_ceil(query.page_size),
+        })
+    })
+}
+
+fn by_passcode(
+    conn: &Connection,
+    collection_id: &str,
+    passcode: u32,
+    lang: &str,
+) -> AppResult<Option<CatalogueItem>> {
+    Ok(conn
+        .query_row(
+            &format!(
+                "select {CARD_COLUMNS},
+                   (select coalesce(sum(quantity), 0) from collection_cards o where o.collection_id = ?2 and o.passcode = c.passcode)
+                 from cards c left join card_translations t on t.passcode = c.passcode and t.lang = ?1
+                 where c.passcode = ?3"
+            ),
+            rusqlite::params![lang, collection_id, passcode],
+            |row| {
+                let (card, printings_count) = read_card(row)?;
+                Ok(CatalogueItem { card, printings_count, owned: row.get(15)?, printing: None, price: None })
+            },
+        )
+        .optional()?)
+}
+
+fn with_prices(
+    conn: &Connection,
+    mut items: Vec<CatalogueItem>,
+    set: Option<&str>,
+) -> AppResult<Vec<CatalogueItem>> {
+    if items.is_empty() {
+        return Ok(items);
+    }
+    let passcodes: Vec<u32> = items.iter().map(|i| i.card.passcode).collect();
+    let prices = best_prices_in(conn, &passcodes, set)?;
+    for item in &mut items {
+        item.price = prices
+            .iter()
+            .find(|p| p.passcode == item.card.passcode)
+            .cloned();
+    }
+    Ok(items)
+}
+
+/// `"Dark Magician"` (outer quotes, something inside) → `Dark Magician`.
+fn exact_name(q: &str) -> Option<&str> {
+    (q.len() > 2 && q.starts_with('"') && q.ends_with('"')).then(|| &q[1..q.len() - 1])
+}
+
+fn order_by(sort: &[Sort<CatalogueSortField>], ranked: bool, in_set: bool) -> String {
+    let mut keys = Vec::new();
+    if sort.is_empty() {
+        keys.push(if ranked {
+            "hits.rank".to_owned()
+        } else if in_set {
+            "sp.number asc".to_owned()
+        } else {
+            "coalesce(t.name_sort, c.name_sort) asc".to_owned()
+        });
+    }
+    for Sort { field, direction } in sort {
+        let column = match field {
+            CatalogueSortField::Name => "coalesce(t.name_sort, c.name_sort)",
+            CatalogueSortField::Archetype => "c.archetype",
+            CatalogueSortField::Level => "c.level",
+            CatalogueSortField::Atk => "c.atk",
+            CatalogueSortField::Def => "c.def",
+        };
+        keys.push(format!("({column} is null) asc"));
+        keys.push(format!(
+            "{column} {}",
+            if *direction == SortDirection::Desc {
+                "desc"
+            } else {
+                "asc"
+            }
+        ));
+    }
+    keys.push("c.passcode asc".into());
+    if in_set {
+        keys.push("sp.number asc".into());
+    }
+    keys.join(", ")
+}
+
+fn placeholders(args: &mut Vec<Value>, values: impl Iterator<Item = Value>) -> String {
+    let mut list = Vec::new();
+    for value in values {
+        args.push(value);
+        list.push(format!("?{}", args.len()));
+    }
+    list.join(", ")
+}
+
+fn rarity_list(text: Option<&str>) -> Vec<CatalogueRarity> {
+    let mut list: Vec<CatalogueRarity> = text
+        .iter()
+        .flat_map(|t| t.split(','))
+        .filter_map(CatalogueRarity::parse)
+        .collect();
+    list.sort();
+    list.dedup();
+    list
+}
+
+fn empty(query: &CatalogueQuery) -> CataloguePage {
+    CataloguePage {
+        items: Vec::new(),
+        total_count: 0,
+        page: query.page,
+        page_size: query.page_size,
+        total_pages: 0,
+    }
+}
+
+/// Name suggestions for the card form (1–20), best matches first.
+pub fn autocomplete(
+    db: &Db,
+    q: &str,
+    lang: CardLanguage,
+    limit: u32,
+) -> AppResult<Vec<CardSuggestion>> {
+    if !(1..=SUGGESTIONS_MAX).contains(&limit) {
+        return Err(AppError::validation(format!(
+            "limit must be between 1 and {SUGGESTIONS_MAX}"
+        )));
+    }
+    let page = search(
+        db,
+        CatalogueQuery {
+            q: Some(q.to_owned()),
+            lang,
+            page: 0,
+            page_size: limit,
+            sort: Vec::new(),
+            filters: CatalogueFilters::default(),
+        },
+    )?;
+    Ok(page
+        .items
+        .into_iter()
+        .map(|item| CardSuggestion {
+            passcode: item.card.passcode,
+            name: item.card.name,
+            frame: item.card.frame,
+            attribute: item.card.attribute,
+            card_type: item.card.card_type,
+            printings_count: item.printings_count,
+            owned: item.owned,
+        })
+        .collect())
+}
+
+/// One card with every printing and every copy owned.
+pub fn card(db: &Db, passcode: u32, lang: CardLanguage) -> AppResult<CardDetail> {
+    let (card, printings) = db.read(|conn| {
+        let card = conn
+            .query_row(
+                &format!(
+                    "select {CARD_COLUMNS} from cards c
+                     left join card_translations t on t.passcode = c.passcode and t.lang = ?1 where c.passcode = ?2"
+                ),
+                rusqlite::params![lang.code(), passcode],
+                read_card,
+            )
+            .optional()?
+            .ok_or_else(|| AppError::not_found("This card is not in the catalogue"))?
+            .0;
+        let mut statement = conn.prepare(
+            "select sc.set_code, s.name, s.release_date, sc.number, sc.rarity from set_cards sc
+             join sets s on s.code = sc.set_code where sc.passcode = ?1
+             order by (s.release_date is null), s.release_date desc, sc.set_code, sc.number, sc.rarity",
+        )?;
+        let printings = statement
+            .query_map([passcode], |row| {
+                Ok(CardPrinting {
+                    set: row.get(0)?,
+                    set_name: row.get(1)?,
+                    release_date: row.get(2)?,
+                    number: row.get(3)?,
+                    rarity: row.get(4)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok((card, printings))
+    })?;
+    let ownership = cards::ownership(db, vec![passcode])?
+        .into_iter()
+        .next()
+        .expect("one passcode, one answer");
+    Ok(CardDetail {
+        card,
+        printings,
+        ownership,
+    })
+}
+
+/// Every set, newest first.
+pub fn sets(db: &Db) -> AppResult<Vec<SetSummary>> {
+    db.read(|conn| {
+        let mut statement = conn.prepare(
+            "select code, name, total_cards, release_date from sets
+             order by (release_date is null), release_date desc, code",
+        )?;
+        Ok(statement
+            .query_map([], |row| {
+                Ok(SetSummary {
+                    code: row.get(0)?,
+                    name: row.get(1)?,
+                    total_cards: row.get(2)?,
+                    release_date: row.get(3)?,
+                })
+            })?
+            .collect::<Result<_, _>>()?)
+    })
+}
+
+pub fn archetypes(db: &Db) -> AppResult<Vec<String>> {
+    db.read(|conn| {
+        let mut statement = conn.prepare(
+            "select distinct archetype from cards where archetype is not null order by archetype",
+        )?;
+        Ok(statement
+            .query_map([], |row| row.get(0))?
+            .collect::<Result<_, _>>()?)
+    })
+}

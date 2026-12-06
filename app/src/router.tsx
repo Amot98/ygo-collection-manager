@@ -1,0 +1,82 @@
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  notFound,
+  redirect,
+} from "@tanstack/react-router";
+import { AppShell } from "@/components/layout/AppShell";
+import { ComponentGallery } from "@/features/gallery/ComponentGallery";
+import { CollectionPage } from "@/features/collection/CollectionPage";
+import { parseCollectionSearch } from "@/features/collection/search";
+import { DatabasePage } from "@/features/database/DatabasePage";
+import { parseDatabaseSearch } from "@/features/database/search";
+import { SettingsPage } from "@/features/settings/SettingsPage";
+import { SETTINGS_TABS, type SettingsTab } from "@/features/settings/tabs";
+
+/**
+ * Routes. The window has no address bar, so history lives in memory; filters,
+ * sort, page and view live in each space's validated search params.
+ */
+const rootRoute = createRootRoute({ component: AppShell });
+
+const indexRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/",
+  beforeLoad: () => {
+    throw redirect({ to: "/collection" });
+  },
+});
+
+export const collectionRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/collection",
+  validateSearch: (search: Record<string, unknown>) => parseCollectionSearch(search),
+  component: CollectionPage,
+});
+
+export const databaseRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/database",
+  validateSearch: (search: Record<string, unknown>) => parseDatabaseSearch(search),
+  component: DatabasePage,
+});
+
+const settingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/$tab",
+  params: {
+    parse: ({ tab }) => {
+      if (!(SETTINGS_TABS as readonly string[]).includes(tab)) throw notFound();
+      return { tab: tab as SettingsTab };
+    },
+    stringify: ({ tab }) => ({ tab }),
+  },
+  component: SettingsPage,
+});
+
+/** Every domain component in every variant: what the screenshot tests compare. */
+const galleryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/__gallery",
+  component: ComponentGallery,
+});
+
+const routeTree = rootRoute.addChildren([
+  indexRoute,
+  collectionRoute,
+  databaseRoute,
+  settingsRoute,
+  galleryRoute,
+]);
+
+export function createAppRouter(initialPath = "/collection") {
+  return createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [initialPath] }) });
+}
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: ReturnType<typeof createAppRouter>;
+  }
+}
