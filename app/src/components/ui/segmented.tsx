@@ -1,8 +1,9 @@
 import type { LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-/** `icon` goes before the label, which stays the accessible name. */
-type Option<T extends string> = { value: T; label: string; icon?: LucideIcon };
+/** `icon` (or `leading`, any decorative node) goes before the label, which stays the accessible name. */
+type Option<T extends string> = { value: T; label: string; icon?: LucideIcon; leading?: ReactNode };
 
 /**
  * A choice among a few exclusive options, applied at once. Native buttons with
@@ -35,6 +36,7 @@ export function Segmented<T extends string>({
             )}
           >
             {option.icon && <option.icon aria-hidden className="size-4" />}
+            {option.leading}
             {option.label}
           </button>
         );

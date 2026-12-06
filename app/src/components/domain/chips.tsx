@@ -55,12 +55,17 @@ export function RarityBadge({ rarity }: { rarity: CollectionRarity | CatalogueRa
   );
 }
 
+/** A language's flag, decorative: the code or name beside it is what is read. */
+export function Flag({ language }: { language: Language }) {
+  return <img src={FLAG[language]} alt="" className="h-2.75 w-4 shrink-0 rounded-xs" />;
+}
+
 export function LanguageTag({ language }: { language: Language }) {
   const { t } = useTranslation();
   return (
     <Tooltip label={t(`languages.${language}`)}>
       <span className={cn(chip, "border-border text-fg")} aria-label={t(`languages.${language}`)}>
-        <img src={FLAG[language]} alt="" className="h-2.75 w-4 rounded-xs" />
+        <Flag language={language} />
         <span className="font-mono">{language}</span>
       </span>
     </Tooltip>

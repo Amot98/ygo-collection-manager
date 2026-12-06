@@ -2,8 +2,9 @@ import { Link, useParams } from "@tanstack/react-router";
 import { ArrowLeft, Download, FolderOpen, Layers, Moon, Palette, ScrollText, Sun } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { CardLanguage, ThemeMode, UiLanguage } from "@/bindings";
+import type { CardLanguage, Language, ThemeMode, UiLanguage } from "@/bindings";
 import { useAppInfo, useCheckUpdate, useOpenDataDir, useSettings, useUpdateSettings } from "@/api/queries";
+import { Flag } from "@/components/domain/chips";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
@@ -77,8 +78,8 @@ function Preferences() {
           label={t("settings.uiLanguage")}
           value={settings.uiLanguage}
           options={[
-            { value: "fr", label: t("uiLanguages.fr") },
-            { value: "en", label: t("uiLanguages.en") },
+            { value: "fr", label: t("uiLanguages.fr"), leading: <Flag language="FR" /> },
+            { value: "en", label: t("uiLanguages.en"), leading: <Flag language="EN" /> },
           ]}
           onChange={(uiLanguage) => update.mutate({ uiLanguage })}
         />
@@ -91,7 +92,13 @@ function Preferences() {
           onValueChange={(cardLanguage) => update.mutate({ cardLanguage })}
           options={(["fr", "en", "de", "it", "es", "pt"] as const).map((value) => ({
             value,
-            label: t(`cardLanguages.${value}`),
+            textValue: t(`cardLanguages.${value}`),
+            label: (
+              <span className="inline-flex items-center gap-2">
+                <Flag language={value.toUpperCase() as Language} />
+                {t(`cardLanguages.${value}`)}
+              </span>
+            ),
           }))}
           className="w-48"
         />
