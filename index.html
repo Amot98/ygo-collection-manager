@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ygo — Gestionnaire de collection Yu-Gi-Oh!</title>
+  <meta name="description" content="ygo : une application Windows pour gérer sa collection Yu-Gi-Oh!, parcourir tout le catalogue et suivre sa valeur avec les prix Cardmarket. Gratuite, locale, sans compte.">
+  <link rel="icon" href="assets/logo.png">
+  <meta property="og:title" content="ygo — Gestionnaire de collection Yu-Gi-Oh!">
+  <meta property="og:description" content="Gérez votre collection, parcourez le catalogue, suivez sa valeur. Gratuit, local, sans compte.">
+  <meta property="og:image" content="assets/collection.png">
+  <style>
+    :root {
+      --bg: #0E0B15; --paper: #15111D; --surface: #1A1524; --elevated: #221C2E; --sunken: #0F0C17;
+      --border: #2E2740; --border-active: #8D6BE0;
+      --fg: #EFEBF7; --fg2: #ADA5C0;
+      --primary: #6C3FC7; --primary-text: #B49BF0; --secondary-text: #8EAEEA;
+      --accent: #D9A93A; --accent-text: #E4BC5C; --success: #4FC48C;
+      --shadow: 0 24px 64px rgba(0,0,0,.45);
+      --sans: Inter, "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --display: "Space Grotesk", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+      --mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--sans); }
+    a { color: var(--primary-text); }
+    :focus-visible { outline: 2px solid #8EA2FF; outline-offset: 2px; border-radius: 6px; }
+    .wrap { width: min(1120px, 100% - 48px); margin-inline: auto; }
+
+    header.top { position: sticky; top: 0; z-index: 10; background: rgba(14,11,21,.85); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
+    header.top .wrap { display: flex; align-items: center; gap: 12px; height: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; font: 700 22px/1 var(--display); }
+    .brand img { width: 32px; height: 32px; border-radius: 8px; }
+    nav.links { margin-left: auto; display: flex; gap: 20px; }
+    nav.links a { color: var(--fg2); text-decoration: none; font-size: 15px; }
+    nav.links a:hover { color: var(--fg); }
+    @media (max-width: 640px) { nav.links { display: none; } }
+
+    .hero { position: relative; overflow: hidden; padding: 88px 0 56px; text-align: center; }
+    .hero::before { content: ""; position: absolute; inset: -40% -10% auto; height: 640px; background: radial-gradient(closest-side, rgba(108,63,199,.35), transparent 70%); pointer-events: none; }
+    .hero .wrap { position: relative; }
+    .hero img.logo { width: 96px; height: 96px; border-radius: 22px; box-shadow: var(--shadow); }
+    h1 { font: 700 clamp(34px, 5vw, 56px)/1.08 var(--display); letter-spacing: -.02em; margin: 24px auto 16px; max-width: 18ch; }
+    h1 em { font-style: normal; color: var(--accent-text); }
+    .lead { color: var(--fg2); font-size: 19px; max-width: 60ch; margin: 0 auto 32px; }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+    .btn { display: inline-flex; align-items: center; gap: 10px; height: 52px; padding: 0 24px; border-radius: 10px; font: 600 16px/1 var(--sans); text-decoration: none; border: 1px solid transparent; cursor: pointer; transition: background .15s, border-color .15s, transform .15s; }
+    .btn svg { width: 20px; height: 20px; flex: none; }
+    .btn.primary { background: var(--primary); color: #fff; box-shadow: 0 8px 24px rgba(108,63,199,.4); }
+    .btn.primary:hover { background: #7a4dd6; transform: translateY(-1px); }
+    .btn.ghost { color: var(--fg); border-color: var(--border); background: var(--paper); }
+    .btn.ghost:hover { border-color: var(--border-active); }
+    .meta { margin-top: 14px; color: var(--fg2); font-size: 14px; }
+    .meta span + span::before { content: " · "; }
+
+    .shot { margin: 56px auto 0; border-radius: 14px; border: 1px solid var(--border); box-shadow: var(--shadow); overflow: hidden; background: var(--paper); }
+    .shot img { display: block; width: 100%; height: auto; }
+
+    section { padding: 72px 0; }
+    section.alt { background: var(--paper); border-block: 1px solid var(--border); }
+    h2 { font: 700 clamp(26px, 3.4vw, 36px)/1.15 var(--display); letter-spacing: -.01em; margin: 0 0 12px; }
+    .sub { color: var(--fg2); margin: 0 0 40px; max-width: 62ch; }
+
+    .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .feature { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
+    .feature .icon { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: rgba(108,63,199,.18); color: var(--primary-text); margin-bottom: 14px; }
+    .feature .icon.gold { background: rgba(217,169,58,.16); color: var(--accent-text); }
+    .feature .icon.blue { background: rgba(49,86,163,.25); color: var(--secondary-text); }
+    .feature .icon svg { width: 22px; height: 22px; }
+    .feature h3 { font: 600 18px/1.3 var(--display); margin: 0 0 6px; }
+    .feature p { margin: 0; color: var(--fg2); font-size: 15px; }
+
+    .gallery { display: grid; gap: 24px; }
+    .gallery figure { margin: 0; display: grid; grid-template-columns: 1fr 1.7fr; gap: 32px; align-items: center; }
+    .gallery figure:nth-child(even) { grid-template-columns: 1.7fr 1fr; }
+    .gallery figure:nth-child(even) figcaption { order: 2; }
+    .gallery figcaption h3 { font: 600 22px/1.25 var(--display); margin: 0 0 8px; }
+    .gallery figcaption p { color: var(--fg2); margin: 0; }
+    .gallery .frame { border-radius: 12px; border: 1px solid var(--border); overflow: hidden; box-shadow: var(--shadow); }
+    .gallery .frame img { display: block; width: 100%; height: auto; }
+    @media (max-width: 820px) { .gallery figure, .gallery figure:nth-child(even) { grid-template-columns: 1fr; } .gallery figure:nth-child(even) figcaption { order: 0; } }
+
+    .steps { counter-reset: step; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; padding: 0; margin: 0 0 24px; list-style: none; }
+    .steps li { counter-increment: step; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 22px 22px 22px 64px; position: relative; color: var(--fg2); font-size: 15px; }
+    .steps li::before { content: counter(step); position: absolute; left: 20px; top: 20px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--primary); color: #fff; font: 700 15px/1 var(--display); }
+    .steps li strong { display: block; color: var(--fg); font-size: 16px; margin-bottom: 4px; }
+    .note { background: rgba(217,169,58,.08); border: 1px solid rgba(217,169,58,.4); border-radius: 12px; padding: 16px 20px; color: var(--fg); font-size: 15px; }
+    .note strong { color: var(--accent-text); }
+    kbd { font: 600 13px var(--mono); background: var(--sunken); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; }
+
+    .final { text-align: center; }
+    .final .sub { margin-inline: auto; }
+
+    footer { border-top: 1px solid var(--border); padding: 32px 0 48px; color: var(--fg2); font-size: 14px; }
+    footer .wrap { display: grid; gap: 10px; }
+    footer a { color: var(--fg2); }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="#"><img src="assets/logo.png" alt="">ygo</a>
+      <nav class="links" aria-label="Sections">
+        <a href="#fonctions">Fonctions</a>
+        <a href="#apercu">Aperçu</a>
+        <a href="#installer">Installer</a>
+        <a href="https://github.com/Amot98/ygo-collection-manager">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="wrap">
+        <img class="logo" src="assets/logo.png" alt="Logo de ygo">
+        <h1>Votre collection Yu&#8209;Gi&#8209;Oh!, <em>et ce qu'elle vaut</em></h1>
+        <p class="lead">ygo est une application Windows pour recenser vos cartes, parcourir tout le catalogue et suivre la valeur de votre collection avec les prix Cardmarket. Gratuite, sans compte, tout reste sur votre ordinateur.</p>
+        <div class="cta">
+          <a class="btn primary" id="download" href="https://github.com/Amot98/ygo-collection-manager/releases/latest">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
+            <span id="download-label">Télécharger pour Windows</span>
+          </a>
+          <a class="btn ghost" href="https://github.com/Amot98/ygo-collection-manager">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.11.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+            Code source
+          </a>
+        </div>
+        <p class="meta"><span id="version">Windows 10 et 11</span><span>environ 4 Mo</span><span>sans administrateur</span></p>
+        <div class="shot"><img src="assets/collection.png" width="1440" height="900" alt="La collection dans ygo : valeur estimée, filtres à gauche, tableau des exemplaires avec rareté, langue, état, quantité et prix"></div>
+      </div>
+    </div>
+
+    <section id="fonctions">
+      <div class="wrap">
+        <h2>Tout ce qu'il faut pour tenir sa collection</h2>
+        <p class="sub">Pensé pour la saisie en série et pour retrouver une carte en un instant, même dans plusieurs milliers d'exemplaires.</p>
+        <div class="features">
+          <article class="feature">
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg></div>
+            <h3>Chaque exemplaire</h3>
+            <p>Impression, rareté, langue, état, édition, prix, commentaire. Recherche instantanée, filtres, tri sur plusieurs critères, modification et suppression en masse.</p>
+          </article>
+          <article class="feature">
+            <div class="icon gold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></div>
+            <h3>Sa valeur, au prix du marché</h3>
+            <p>Les prix publiés par Cardmarket, rapprochés de chaque impression : tendance, moyennes 1, 7 et 30 jours, historique d'un import à l'autre, valeur estimée.</p>
+          </article>
+          <article class="feature">
+            <div class="icon blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></div>
+            <h3>Tout le catalogue</h3>
+            <p>Plus de 14 000 cartes, leurs sets, illustrations et la banlist, en six langues. Voyez d'un coup d'œil ce qui vous manque dans un set.</p>
+          </article>
+          <article class="feature">
+            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg></div>
+            <h3>Rien ne se perd</h3>
+            <p>Chaque changement s'annule (<kbd>Ctrl</kbd> + <kbd>Z</kbd>), un historique complet permet de revenir en arrière, et la collection s'exporte en CSV.</p>
+          </article>
+          <article class="feature">
+            <div class="icon gold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+            <h3>Chez vous, sans compte</h3>
+            <p>Aucun serveur, aucune inscription : vos données restent dans un dossier de votre ordinateur, conservé même si vous désinstallez.</p>
+          </article>
+          <article class="feature">
+            <div class="icon blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div>
+            <h3>Rapide au clavier</h3>
+            <p>Ajout en série avec preset, <kbd>Ctrl</kbd> + <kbd>K</kbd> pour chercher, deux thèmes en sombre et clair, interface en français et en anglais, mises à jour en un clic.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="apercu" class="alt">
+      <div class="wrap">
+        <h2>Aperçu</h2>
+        <p class="sub">Une fenêtre, deux espaces : votre collection et la Database.</p>
+        <div class="gallery">
+          <figure>
+            <figcaption>
+              <h3>La Database</h3>
+              <p>Chaque carte avec son texte, ses raretés, la possession et le prix du marché. Ajoutez-la à votre collection en un clic.</p>
+            </figcaption>
+            <div class="frame"><img src="assets/database.png" width="1440" height="900" loading="lazy" alt="La Database : liste des cartes du catalogue avec type, attribut, texte, possession et prix tendance"></div>
+          </figure>
+          <figure>
+            <figcaption>
+              <h3>Ajouter en série</h3>
+              <p>Le formulaire retient langue, set, rareté et état d'une carte à l'autre, propose le prix du marché, et tout se fait au clavier.</p>
+            </figcaption>
+            <div class="frame"><img src="assets/form.png" width="1440" height="900" loading="lazy" alt="Le formulaire d'ajout d'un exemplaire ouvert à droite de la collection"></div>
+          </figure>
+          <figure>
+            <figcaption>
+              <h3>Deux thèmes, deux modes</h3>
+              <p>« Magicien Sombre » et « Dragon Blanc aux Yeux Bleus », en sombre ou en clair.</p>
+            </figcaption>
+            <div class="frame"><img src="assets/collection-light.png" width="1440" height="900" loading="lazy" alt="La collection en thème Dragon Blanc aux Yeux Bleus, mode clair"></div>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="installer">
+      <div class="wrap">
+        <h2>Installer</h2>
+        <p class="sub">Quelques minutes, une seule fois.</p>
+        <ol class="steps">
+          <li><strong>Téléchargez l'installeur</strong>Un fichier <code>ygo_…_x64-setup.exe</code> d'environ 4 Mo.</li>
+          <li><strong>Lancez-le</strong>ygo s'installe pour vous seul, sans droits d'administrateur, avec un raccourci sur le bureau.</li>
+          <li><strong>Importez le catalogue</strong>L'accueil le propose : quelques minutes avec une connexion internet, puis ajoutez vos cartes.</li>
+        </ol>
+        <p class="note"><strong>Windows peut afficher « Windows a protégé votre ordinateur ».</strong> L'installeur n'est pas signé par un certificat payant : cliquez sur <em>Informations complémentaires</em>, puis <em>Exécuter quand même</em>. Détails dans le <a href="https://github.com/Amot98/ygo-collection-manager/blob/main/docs/INSTALL.md">guide d'installation</a>.</p>
+      </div>
+    </section>
+
+    <section class="alt final">
+      <div class="wrap">
+        <h2>Prêt à ranger votre classeur ?</h2>
+        <p class="sub">Gratuit, sans publicité, sans compte.</p>
+        <div class="cta">
+          <a class="btn primary" data-download href="https://github.com/Amot98/ygo-collection-manager/releases/latest">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
+            Télécharger pour Windows
+          </a>
+          <a class="btn ghost" id="portable" href="https://github.com/Amot98/ygo-collection-manager/releases/latest">Version portable (.zip)</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>Données des cartes, sets et illustrations : <a href="https://ygoprodeck.com/">YGOPRODeck</a> · traductions : <a href="https://github.com/DawnbrandBots/yaml-yugi">YAML Yugi</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>) · prix : <a href="https://www.cardmarket.com/">Cardmarket</a>.</p>
+      <p>Yu-Gi-Oh! et ses cartes © KONAMI. ygo n'est ni affilié à KONAMI ni approuvé par KONAMI. Aucune donnée de carte n'est livrée avec l'application : elle la télécharge depuis ces sources.</p>
+    </div>
+  </footer>
+
+  <script>
+    // Points the buttons at the latest release's own files; the release page stays the fallback.
+    fetch("https://api.github.com/repos/Amot98/ygo-collection-manager/releases/latest")
+      .then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
+      .then((release) => {
+        const asset = (suffix) => release.assets.find((a) => a.name.endsWith(suffix));
+        const installer = asset("-setup.exe");
+        const portable = asset("-portable.zip");
+        if (installer) {
+          for (const link of document.querySelectorAll("#download, [data-download]")) link.href = installer.browser_download_url;
+        }
+        if (portable) document.getElementById("portable").href = portable.browser_download_url;
+        const version = release.tag_name.replace(/^v/, "");
+        document.getElementById("download-label").textContent = "Télécharger ygo " + version;
+        document.getElementById("version").textContent = "Version " + version + " · Windows 10 et 11";
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>
