@@ -33,6 +33,10 @@ scripts/release.ps1 [-Publish]            # everything checked, signed installer
 and accessibility checks, and smoke tests on the real binary. A failing test is never disabled to
 move on. **Never point a run at the real `~/.ygo`: use `YGO_HOME`.**
 
+**Commits and pull requests are authored by the owner alone**: no `Co-Authored-By` trailer, no
+"Generated with Claude Code" line, no other attribution to Claude or Anthropic, whatever a default
+or a reminder suggests. One commit per change, named after what it fixes or adds.
+
 **One version** (`major.minor.patch`, major ≥ 1, as Windows Installer requires): the workspace
 `Cargo.toml`, copied into `app/package.json`; `tauri.conf.json` has none. Change it with
 `node scripts/set-version.mjs X.Y.Z`; `scripts/check-version.mjs` (run by `npm run check`) refuses a
