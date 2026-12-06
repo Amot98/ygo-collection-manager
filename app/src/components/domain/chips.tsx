@@ -131,7 +131,9 @@ export function AttributeIcon({
 export function LevelIndicator({ frame, level }: { frame: Frame; level: number | null }) {
   const { t } = useTranslation();
   if (level == null) return null;
-  if (frame === "LINK") return <span className="font-mono text-code">{t("card.link", { n: level })}</span>;
+  // There is no LINK-0: a catalogue imported before 1.0.1 stored 0 for some Link monsters.
+  if (frame === "LINK")
+    return level < 1 ? null : <span className="font-mono text-code">{t("card.link", { n: level })}</span>;
   return (
     <span className="inline-flex items-center gap-1 text-caption font-semibold">
       <Star aria-hidden className={cn("size-3.5", frame === "XYZ" ? "text-fg" : "fill-accent text-accent")} />

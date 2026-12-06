@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import "@/i18n";
-import { BanlistIndicator, OwnershipBadge, PrintingDetails } from "@/components/domain/chips";
+import { BanlistIndicator, LevelIndicator, OwnershipBadge, PrintingDetails } from "@/components/domain/chips";
 import { PriceTrend } from "@/components/domain/price";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
@@ -24,6 +24,19 @@ describe("domain chips", () => {
     expect(screen.getByLabelText("English")).toHaveTextContent("EN");
     expect(screen.getByLabelText(/^NM · /)).toBeInTheDocument();
     expect(screen.getByText("1re")).toBeInTheDocument();
+  });
+
+  it("never shows a LINK-0, but shows a rank 0", () => {
+    const { container } = wrap(<LevelIndicator frame="LINK" level={0} />);
+    expect(container).toBeEmptyDOMElement();
+    wrap(
+      <>
+        <LevelIndicator frame="LINK" level={3} />
+        <LevelIndicator frame="XYZ" level={0} />
+      </>,
+    );
+    expect(screen.getByText("LINK-3")).toBeInTheDocument();
+    expect(screen.getByText("Rang 0")).toBeInTheDocument();
   });
 
   it("shows the banlist only for a limited card", () => {

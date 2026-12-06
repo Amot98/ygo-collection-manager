@@ -90,7 +90,12 @@ impl CardRow {
                 .and_then(|a| constant(a, Attribute::parse)),
             card_type,
             subtypes,
-            level: card.level.or(card.linkval),
+            // A Link monster's rating is `linkval`: upstream also sends `"level": 0` for some.
+            level: if frame == Frame::LINK {
+                card.linkval.or(card.level.filter(|&level| level > 0))
+            } else {
+                card.level.or(card.linkval)
+            },
             atk: card.atk,
             def: card.def,
             ban_tcg: limit(card),
@@ -272,6 +277,11 @@ mod tests {
             (link.level, link.extra, link.card_type),
             (Some(3), true, Some(CardType::CYBERSE))
         );
+        // Upstream sends `"level": 0` with the Link rating for some Link monsters.
+        let decode = CardRow::from_upstream(&upstream(r#"{"id":3,"name":"D","frameType":"link","typeline":["Cyberse","Link","Effect"],"level":0,"linkval":3}"#)).unwrap();
+        assert_eq!(decode.level, Some(3));
+        let unknown = CardRow::from_upstream(&upstream(r#"{"id":4,"name":"U","frameType":"link","typeline":["Cyberse","Link","Effect"],"level":0}"#)).unwrap();
+        assert_eq!(unknown.level, None);
 
         let tuner = CardRow::from_upstream(&upstream(r#"{"id":2,"name":"T","frameType":"effect","typeline":["Beast-Warrior","Tuner","Effect"]}"#)).unwrap();
         assert_eq!(
