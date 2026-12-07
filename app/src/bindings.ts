@@ -260,6 +260,23 @@ export type CardDetail_Serialize = {
 	ownership: CardOwnership_Serialize,
 };
 
+/**  A card's frame, type and abilities: the gallery's coloured edge and type line. */
+export type CardKind = CardKind_Serialize | CardKind_Deserialize;
+
+/**  A card's frame, type and abilities: the gallery's coloured edge and type line. */
+export type CardKind_Deserialize = {
+	frame: Frame,
+	cardType?: CardType | null,
+	subtypes: Subtype[],
+};
+
+/**  A card's frame, type and abilities: the gallery's coloured edge and type line. */
+export type CardKind_Serialize = {
+	frame: Frame,
+	cardType: CardType | null,
+	subtypes: Subtype[],
+};
+
 export type CardLanguage = "en" | "fr" | "de" | "it" | "es" | "pt";
 
 /**  Every copy the collection holds of each passcode, in request order (1–500 passcodes). */
@@ -582,12 +599,16 @@ export type CollectionRow = CollectionRow_Serialize | CollectionRow_Deserialize;
 export type CollectionRow_Deserialize = {
 	/**  Trend of this set's base printing in the latest price import (D10), if priced. */
 	market?: MarketPrice_Deserialize | null,
+	/**  What the Database says the card is; `None` when it does not know the passcode. */
+	kind?: CardKind_Deserialize | null,
 } & CollectionCard_Deserialize;
 
 /**  A row of the collection as the table shows it: the card and the market price of its printing. */
 export type CollectionRow_Serialize = {
 	/**  Trend of this set's base printing in the latest price import (D10), if priced. */
 	market: MarketPrice_Serialize | null,
+	/**  What the Database says the card is; `None` when it does not know the passcode. */
+	kind: CardKind_Serialize | null,
 } & CollectionCard_Serialize;
 
 export type CollectionSortField = "NAME" | "SET" | "ARCHETYPE" | "RARITY" | "LANGUAGE" | "CONDITION" | "FIRST_EDITION" | "PRICE" | "QUANTITY" | "UPDATED";

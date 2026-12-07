@@ -10,6 +10,7 @@
 //! * sort: any number of keys, values that can be absent sort last in both directions, a final
 //!   tie-break on the id keeps pages stable; no sort → relevance with `q`, name otherwise.
 
+use rusqlite::OptionalExtension;
 use rusqlite::types::Value;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -20,7 +21,7 @@ use crate::error::{AppError, AppResult, FieldError};
 use crate::prices::query::{LATEST_SNAPSHOT, MarketPrice, row_market, row_trend};
 use crate::search_syntax::fts_expression;
 use crate::storage::Db;
-use crate::vocabulary::{CollectionRarity, Condition, Language};
+use crate::vocabulary::{CardType, CollectionRarity, Condition, Frame, Language, Subtype};
 
 pub const PAGE_SIZE_MAX: u32 = 100;
 
@@ -172,6 +173,17 @@ pub struct CollectionRow {
     pub card: CollectionCard,
     /// Trend of this set's base printing in the latest price import (D10), if priced.
     pub market: Option<MarketPrice>,
+    /// What the Database says the card is; `None` when it does not know the passcode.
+    pub kind: Option<CardKind>,
+}
+
+/// A card's frame, type and abilities: the gallery's coloured edge and type line.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CardKind {
+    pub frame: Frame,
+    pub card_type: Option<CardType>,
+    pub subtypes: Vec<Subtype>,
 }
 
 /// The row reads as its card (`row.quantity`, `row.name`…).
@@ -344,10 +356,33 @@ fn with_market(
         .map(|card| {
             Ok(CollectionRow {
                 market: row_market(conn, &card.set, card.passcode)?,
+                kind: card_kind(conn, card.passcode)?,
                 card,
             })
         })
         .collect()
+}
+
+fn card_kind(conn: &rusqlite::Connection, passcode: u32) -> AppResult<Option<CardKind>> {
+    Ok(conn
+        .query_row(
+            "select frame, type, (select group_concat(subtype) from card_subtypes s where s.passcode = c.passcode)
+             from cards c where c.passcode = ?1",
+            [passcode],
+            |row| {
+                let subtypes: Option<String> = row.get(2)?;
+                Ok(CardKind {
+                    frame: row.get(0)?,
+                    card_type: row.get(1)?,
+                    subtypes: subtypes
+                        .iter()
+                        .flat_map(|s| s.split(','))
+                        .filter_map(Subtype::parse)
+                        .collect(),
+                })
+            },
+        )
+        .optional()?)
 }
 
 fn any_of(

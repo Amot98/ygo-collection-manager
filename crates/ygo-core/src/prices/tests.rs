@@ -339,6 +339,7 @@ fn the_collection_is_valued_at_market_where_priced() {
     assert_eq!(page.estimated_value_cents, 1200);
     let lob = page.items.iter().find(|r| r.set == "LOB").unwrap();
     assert_eq!(lob.market.as_ref().and_then(|m| m.trend_cents), Some(250));
+    assert_eq!(lob.kind.as_ref().map(|k| k.frame), Some(Frame::EFFECT));
     assert!(
         page.items
             .iter()

@@ -11,6 +11,7 @@ import type {
   AddedCards,
   BulkOutcome,
   BulkUpdate,
+  CardKind_Serialize as CardKind,
   CardOwnership_Serialize as CardOwnership,
   Change_Serialize as Change,
   ChangeKind,
@@ -79,6 +80,8 @@ export class FakeCollection {
   /** Set by the simulated core once prices exist: the market price of a row's printing. */
   priceOf: (setCode: string, passcode: number) => MarketPrice | null = () => null;
   pricesUpdatedAt: () => string | null = () => null;
+  /** Set by the simulated Database: a card's frame, type and abilities, `null` when unknown. */
+  kindOf: (passcode: number) => CardKind | null = () => null;
   /** The kept snapshots' dates, oldest first, and a row's trend in each (`null` when unpriced). */
   snapshotDates: () => string[] = () => [];
   trendsOf: (setCode: string, passcode: number) => (number | null)[] = () => [];
@@ -410,9 +413,11 @@ export class FakeCollection {
   private page(hits: CollectionCard[], page: number, pageSize: number): CollectionPage {
     const declared = hits.reduce((s, c) => s + c.quantity * c.priceCents, 0);
     return {
-      items: hits
-        .slice(page * pageSize, (page + 1) * pageSize)
-        .map((card) => ({ ...card, market: this.priceOf(card.set, card.passcode) })),
+      items: hits.slice(page * pageSize, (page + 1) * pageSize).map((card) => ({
+        ...card,
+        market: this.priceOf(card.set, card.passcode),
+        kind: this.kindOf(card.passcode),
+      })),
       totalCount: hits.length,
       page,
       pageSize,

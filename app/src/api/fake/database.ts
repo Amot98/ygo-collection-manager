@@ -55,6 +55,10 @@ export class FakeDatabase {
     );
     collection.priceOf = (set, passcode) => this.prices.market(set, passcode);
     collection.pricesUpdatedAt = () => this.prices.updatedAt;
+    collection.kindOf = (passcode) => {
+      const card = this.cards.find((c) => c.passcode === passcode);
+      return card ? { frame: card.frame, cardType: card.cardType, subtypes: card.subtypes } : null;
+    };
     collection.snapshotDates = () => this.prices.dates;
     collection.trendsOf = (set, passcode) => this.prices.trends(set, passcode);
     // The sample Database prints only a few cards per set: the rest of each set is made up, so
