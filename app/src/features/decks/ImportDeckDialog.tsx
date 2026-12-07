@@ -40,12 +40,10 @@ const baseName = (path: string) =>
  * monsters found in the Main Deck move to the Extra. The import creates a new deck and opens it.
  */
 export function ImportDeckDialog() {
-  const { t } = useTranslation();
   const { importOpen, setImportOpen } = useDeckSession();
   return (
     <Dialog open={importOpen} onOpenChange={setImportOpen}>
       {importOpen && <ImportDeckForm onDone={() => setImportOpen(false)} />}
-      <span className="sr-only">{t("decks.importDialog.title")}</span>
     </Dialog>
   );
 }

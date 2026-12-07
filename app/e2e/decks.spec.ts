@@ -186,6 +186,22 @@ test.describe("Decks", () => {
     ).toHaveCount(1);
   });
 
+  test("duplicating a deck with changes asks to save them first", async ({ page }) => {
+    await openApp(page, { path: "/decks/0193a3c4-0000-7000-8000-00000000d002" });
+    await page.getByRole("button", { name: "Renommer le deck" }).click();
+    await page.getByRole("textbox", { name: "Nom du deck" }).fill("Yeux Bleus 2027");
+    await page.getByRole("textbox", { name: "Nom du deck" }).press("Enter");
+    await page.getByRole("button", { name: "Dupliquer" }).click();
+    await page
+      .getByRole("dialog", { name: "Enregistrer les modifications ?" })
+      .getByRole("button", { name: "Enregistrer", exact: true })
+      .click();
+    await expect(page.getByText("Deck dupliqué")).toBeVisible();
+    const decks = page.getByRole("navigation", { name: "Mes decks" });
+    await expect(decks.getByRole("link", { name: /^Yeux Bleus 2027/ })).toBeVisible();
+    await expect(decks.getByRole("link", { name: /^Copie de Yeux Bleus 2027/ })).toBeVisible();
+  });
+
   test("a refused addition says why", async ({ page }) => {
     await openApp(page, { path: `/decks/${DARK_MAGICIAN}` });
     const search = page.getByRole("searchbox", { name: "Rechercher une carte à ajouter au deck…" });

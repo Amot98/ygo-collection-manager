@@ -171,6 +171,8 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
   const dirty = !sameSnapshot(present, editor.base);
   const [renaming, setRenaming] = useState(id === null);
   const [deleting, setDeleting] = useState(false);
+  // « Dupliquer » with unsaved changes asks first whether to save them.
+  const [duplicating, setDuplicating] = useState(false);
   const [draft, setDraft] = useState<Snapshot | null>(() => {
     const stored = readDraft(id);
     return stored && !sameSnapshot(stored, initial) ? stored : null;
@@ -440,7 +442,11 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
             isNew={id === null}
             onImport={() => session.setImportOpen(true)}
             onExport={() => session.setExportTarget({ name: present.name, lists })}
-            onDuplicate={() => id && void actions.duplicate(id, present.name).catch(() => undefined)}
+            onDuplicate={() => {
+              if (!id) return;
+              if (dirty) setDuplicating(true);
+              else void actions.duplicate(id, present.name).catch(() => undefined);
+            }}
             onDelete={() => setDeleting(true)}
             check={check}
             onCheck={(next) => setSearch({ check: next === "normal" ? undefined : next, owned: undefined })}
@@ -554,6 +560,25 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
               leaving.current = true;
               blocker.proceed?.();
             } else blocker.reset?.();
+          })
+        }
+      />
+      <LeaveDeckDialog
+        name={present.name}
+        open={duplicating}
+        saving={saving}
+        onCancel={() => setDuplicating(false)}
+        onDiscard={() => {
+          setDuplicating(false);
+          if (id) void actions.duplicate(id, saved?.name ?? present.name).catch(() => undefined);
+        }}
+        onSave={() =>
+          void save().then((ok) => {
+            setDuplicating(false);
+            if (ok && id)
+              void actions
+                .duplicate(id, present.name.trim() || t("decks.defaultName"))
+                .catch(() => undefined);
           })
         }
       />
