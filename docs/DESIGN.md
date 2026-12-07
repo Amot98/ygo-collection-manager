@@ -152,7 +152,8 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   (dépliable : une ligne par impression avec moyennes, sparkline, « ≈ rapproché par nom »). Les
   filtres de monstre n'apparaissent qu'avec un cadre de monstre coché ; possession et rareté
   qu'avec un set.
-- **Formulaire** (panneau à droite) : nom (choix obligatoire dans la liste) ; langue | set ;
+- **Formulaire** (panneau à droite) : nom (choix obligatoire dans la liste) ; langue | set (saisie
+  libre, avec la liste déroulante des sets de la carte) ;
   rareté (limitée au set) ; état (7 boutons) ; archétype ; quantité | prix | 1re édition ; prix du
   marché + « Utiliser ce prix » ; prix rapides ; commentaire. Pied : « Enregistrer les paramètres
   pour les cartes suivantes » (preset), Annuler, Ajouter, **Ajouter et continuer**, aide clavier.

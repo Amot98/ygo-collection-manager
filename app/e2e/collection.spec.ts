@@ -15,6 +15,33 @@ test.describe("Ma collection", () => {
     await expect(cards).toContainText("32");
   });
 
+  test("the set is picked from a drop-down list of the card's sets", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Ajouter une carte" }).click();
+    const sheet = page.getByRole("dialog", { name: "Ajouter un exemplaire" });
+    await sheet.getByLabel("Nom de la carte").fill("Magicien");
+    await page.getByRole("option", { name: /^Magicien Sombre/ }).click();
+    await sheet.getByRole("button", { name: "Afficher les sets de la carte" }).click();
+    const sets = page.getByRole("listbox", { name: "Set / code d'impression" });
+    await expect(sets.getByRole("option")).toHaveCount(2);
+    await expectAccessible(page, "card form, set list");
+    const field = sheet.getByRole("combobox", { name: "Set / code d'impression" });
+    await field.press("ArrowDown");
+    await field.press("ArrowDown");
+    await field.press("Enter");
+    await expect(field).toHaveValue("LOB");
+    await expect(sets).toBeHidden();
+    await expect(sheet).toBeVisible();
+
+    await field.fill("");
+    await expect(sets.getByRole("option")).toHaveCount(2);
+    await field.press("Escape");
+    await expect(sets).toBeHidden();
+    await expect(sheet).toBeVisible();
+    await field.fill("Z");
+    await expect(sets).toBeHidden();
+  });
+
   test("a search narrows the estimated value and the cards to what it matches", async ({ page }) => {
     await openApp(page);
     const value = page.getByText("Valeur estimée", { exact: true }).locator("..");

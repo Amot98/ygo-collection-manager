@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, SheetContent } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/field";
+import { SuggestInput } from "@/components/ui/suggest-input";
 import { Alert, Kbd } from "@/components/ui/misc";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -179,6 +180,15 @@ function CardForm({ target, onClose }: { target: CardFormTarget; onClose: () => 
   const setCode = form.set.trim().toUpperCase();
   const knownRarities = printingSets.get(setCode)?.rarities;
   const rarityOptions = (knownRarities?.length ? knownRarities : RARITIES) as readonly CollectionRarity[];
+  const setSuggestions = [...printingSets]
+    .filter(
+      ([code, entry]) =>
+        !setCode ||
+        printingSets.has(setCode) ||
+        code.startsWith(setCode) ||
+        entry.name.toUpperCase().includes(setCode),
+    )
+    .map(([code, entry]) => ({ value: code, label: entry.name }));
   const market = prices.data?.find((p) => p.setCode === setCode) ?? null;
 
   const priceCents = Math.round(Number(form.price.replace(",", ".")) * 100);
@@ -473,26 +483,18 @@ function CardForm({ target, onClose }: { target: CardFormTarget; onClose: () => 
             }
           >
             {({ id, describedBy, invalid }) => (
-              <div className="flex flex-col gap-1.5">
-                <Input
-                  id={id}
-                  aria-describedby={describedBy}
-                  aria-invalid={invalid}
-                  maxLength={8}
-                  className="font-mono uppercase"
-                  placeholder={t("form.setPlaceholder")}
-                  value={form.set}
-                  onChange={(e) => set({ set: e.target.value.toUpperCase() })}
-                  list={`${id}-sets`}
-                />
-                <datalist id={`${id}-sets`}>
-                  {[...printingSets].map(([code, entry]) => (
-                    <option key={code} value={code}>
-                      {entry.name}
-                    </option>
-                  ))}
-                </datalist>
-              </div>
+              <SuggestInput
+                id={id}
+                value={form.set}
+                onChange={(next) => set({ set: next.toUpperCase() })}
+                suggestions={setSuggestions}
+                label={t("form.set")}
+                toggleLabel={printingSets.size ? t("form.showSets") : undefined}
+                invalid={invalid}
+                describedBy={describedBy}
+                maxLength={8}
+                placeholder={t("form.setPlaceholder")}
+              />
             )}
           </Field>
         </div>

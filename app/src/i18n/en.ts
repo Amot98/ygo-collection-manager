@@ -248,6 +248,7 @@ const en: Messages = {
     owned: "owned ×{{count}}",
     language: "Language",
     set: "Set / printing code",
+    showSets: "Show the card's sets",
     setPlaceholder: "e.g. LOB",
     setFree: "Code typed freely: the Database does not list the card there",
     rarity: "Rarity",

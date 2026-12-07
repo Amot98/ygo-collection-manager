@@ -1,6 +1,4 @@
-import * as PopoverPrimitive from "@radix-ui/react-popover";
 import * as RadioGroup from "@radix-ui/react-radio-group";
-import { Command } from "cmdk";
 import {
   CircleCheck,
   Clock,
@@ -41,6 +39,7 @@ import { CardThumb } from "@/components/domain/CardThumb";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, Input } from "@/components/ui/field";
+import { SuggestInput } from "@/components/ui/suggest-input";
 import { Skeleton } from "@/components/ui/misc";
 import { toDatabaseQuery } from "@/features/database/search";
 import { cn } from "@/lib/cn";
@@ -479,7 +478,7 @@ function SetCodeField({
   sets: SetSummary[];
 }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [focused, setFocused] = useState(false);
   const q = value.trim().toUpperCase();
   const matches = q
     ? sets
@@ -491,81 +490,37 @@ function SetCodeField({
         )
         .slice(0, 6)
     : [];
-  const invalid = q.length > 0 && !SET_CODE.test(q) && !open;
+  const invalid = q.length > 0 && !SET_CODE.test(q) && !focused;
 
   return (
     <Field label={t("data.database.set.label")} required error={invalid ? t("data.database.needSet") : null}>
       {({ id, describedBy }) => (
-        <PopoverPrimitive.Root open={open && q.length > 0} onOpenChange={setOpen}>
-          <Command shouldFilter={false} label={t("data.database.set.label")} className="relative">
-            <PopoverPrimitive.Anchor asChild>
-              <div className="relative">
-                <Search
-                  aria-hidden
-                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-secondary"
-                />
-                <Command.Input
-                  id={id}
-                  value={value}
-                  onValueChange={(next) => {
-                    onChange(next);
-                    setOpen(true);
-                  }}
-                  onFocus={() => setOpen(true)}
-                  onBlur={() => setOpen(false)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") setOpen(false);
-                  }}
-                  aria-invalid={invalid}
-                  aria-describedby={describedBy}
-                  maxLength={8}
-                  placeholder={t("data.database.set.placeholder")}
-                  className="h-control-md w-full rounded-sm border border-border bg-field pr-3 pl-9 font-mono text-body text-fg uppercase placeholder:font-sans placeholder:text-fg-disabled placeholder:normal-case focus-visible:border-border-active aria-[invalid=true]:border-error"
-                />
-              </div>
-            </PopoverPrimitive.Anchor>
-            {/* Kept mounted while closed: the input's aria-controls must name a list that exists. */}
-            <PopoverPrimitive.Portal forceMount>
-              <PopoverPrimitive.Content
-                forceMount
-                align="start"
-                sideOffset={4}
-                onOpenAutoFocus={(e) => e.preventDefault()}
-                onMouseDown={(e) => e.preventDefault()}
-                className="z-50 w-[var(--radix-popover-trigger-width)] rounded-md border border-border bg-surface-elevated shadow-e2 data-[state=closed]:hidden"
-              >
-                <Command.List className="max-h-64 overflow-y-auto p-1">
-                  {matches.map((set) => (
-                    <Command.Item
-                      key={set.code}
-                      value={set.code}
-                      onSelect={() => {
-                        onChange(set.code);
-                        setOpen(false);
-                      }}
-                      className="flex cursor-pointer items-center gap-3 rounded-sm px-2 py-1.5 data-[selected=true]:bg-surface-hover"
-                    >
-                      <span className="w-12 shrink-0 font-mono text-code font-semibold">{set.code}</span>
-                      <span className="min-w-0 flex-1 truncate text-body">{set.name}</span>
-                      <span className="shrink-0 text-caption text-fg-secondary tabular-nums">
-                        {[
-                          t("data.database.set.meta", { count: set.totalCards }),
-                          set.releaseDate?.slice(0, 4),
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
-                    </Command.Item>
-                  ))}
-                </Command.List>
-                <p className="flex items-center gap-2 border-t border-border px-3 py-2 text-caption text-fg-secondary">
-                  <Globe aria-hidden className="size-3.5 shrink-0" />
-                  {t("data.database.set.notListed")}
-                </p>
-              </PopoverPrimitive.Content>
-            </PopoverPrimitive.Portal>
-          </Command>
-        </PopoverPrimitive.Root>
+        <div onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
+          <SuggestInput
+            id={id}
+            value={value}
+            onChange={onChange}
+            suggestions={matches.map((set) => ({
+              value: set.code,
+              label: set.name,
+              meta: [t("data.database.set.meta", { count: set.totalCards }), set.releaseDate?.slice(0, 4)]
+                .filter(Boolean)
+                .join(" · "),
+            }))}
+            label={t("data.database.set.label")}
+            invalid={invalid}
+            describedBy={describedBy}
+            maxLength={8}
+            placeholder={t("data.database.set.placeholder")}
+            icon={<Search aria-hidden className="size-4" />}
+            footer={
+              <span className="flex items-center gap-2">
+                <Globe aria-hidden className="size-3.5 shrink-0" />
+                {t("data.database.set.notListed")}
+              </span>
+            }
+          />
+        </div>
       )}
     </Field>
   );

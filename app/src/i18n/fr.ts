@@ -252,6 +252,7 @@ const fr = {
     owned: "possédée ×{{count}}",
     language: "Langue",
     set: "Set / code d'impression",
+    showSets: "Afficher les sets de la carte",
     setPlaceholder: "ex. LOB",
     setFree: "Code saisi librement : la carte n'y est pas connue de la Database",
     rarity: "Rareté",
