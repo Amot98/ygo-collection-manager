@@ -5709,7 +5709,7 @@ dependencies = [
 
 [[package]]
 name = "ygo"
-version = "1.2.1"
+version = "1.3.0"
 dependencies = [
  "log",
  "serde",
@@ -5732,7 +5732,7 @@ dependencies = [
 
 [[package]]
 name = "ygo-cli"
-version = "1.2.1"
+version = "1.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -5741,7 +5741,7 @@ dependencies = [
 
 [[package]]
 name = "ygo-core"
-version = "1.2.1"
+version = "1.3.0"
 dependencies = [
  "r2d2",
  "r2d2_sqlite",
