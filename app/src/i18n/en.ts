@@ -300,6 +300,8 @@ const en: Messages = {
     cardCount_one: "{{count}} card",
     cardCount_other: "{{count}} cards",
     source: "File: {{name}}",
+    moreNames_one: "{{list}} and {{count}} more",
+    moreNames_other: "{{list}} and {{count}} more",
     fields: "Changed: {{list}}",
     fieldNames: {
       passcode: "card",

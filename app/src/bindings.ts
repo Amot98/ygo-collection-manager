@@ -347,8 +347,13 @@ export type Change_Deserialize = {
 	id: string,
 	kind: ChangeKind,
 	cardCount: number,
-	/**  The card's name when the change touched exactly one row. */
-	summary?: string | null,
+	/**
+	 *  The names of the cards the change touched, distinct, in the order they were journalled,
+	 *  at most [`NAMES_SHOWN`] of them.
+	 */
+	names: string[],
+	/**  How many distinct names the change touched, `names` included. */
+	nameCount: number,
 	/**  The imported file's name, for an `IMPORT`. */
 	source?: string | null,
 	/**  The fields an `UPDATE` / `BULK_UPDATE` changed (`price`, `comment`…). */
@@ -361,8 +366,13 @@ export type Change_Serialize = {
 	id: string,
 	kind: ChangeKind,
 	cardCount: number,
-	/**  The card's name when the change touched exactly one row. */
-	summary: string | null,
+	/**
+	 *  The names of the cards the change touched, distinct, in the order they were journalled,
+	 *  at most [`NAMES_SHOWN`] of them.
+	 */
+	names: string[],
+	/**  How many distinct names the change touched, `names` included. */
+	nameCount: number,
 	/**  The imported file's name, for an `IMPORT`. */
 	source: string | null,
 	/**  The fields an `UPDATE` / `BULK_UPDATE` changed (`price`, `comment`…). */

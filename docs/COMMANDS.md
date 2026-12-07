@@ -109,7 +109,8 @@ les lignes puis importe. Dans les deux cas, **un seul** changement annulable de 
 | `rewind_to` | `{ changeId }` | `{ affected, history }` | NOT_FOUND |
 | `revert_change` | `{ changeId }` | `{ affected, history }` | NOT_FOUND |
 
-`Change = { id, kind: ChangeKind, cardCount, summary? /* nom si 1 carte */, source? /* fichier
+`Change = { id, kind: ChangeKind, cardCount, names: string[] /* noms distincts des
+cartes touchées, 3 au plus */, nameCount /* noms distincts en tout */, source? /* fichier
 CSV */, fields?: string[] /* champs modifiés, UPDATE et BULK_UPDATE */, undone, createdAt }`.
 
 ### Database 🌐

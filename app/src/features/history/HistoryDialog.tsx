@@ -93,6 +93,12 @@ function Entry({
   const { t } = useTranslation();
   const format = useFormat();
   const { icon: Icon, tone } = KINDS[change.kind];
+  const names =
+    change.source == null && change.names.length
+      ? change.nameCount > change.names.length
+        ? t("history.moreNames", { list: change.names.join(", "), count: change.nameCount - change.names.length })
+        : change.names.join(", ")
+      : null;
   const detail =
     change.source != null
       ? t("history.source", { name: change.source })
@@ -100,7 +106,7 @@ function Entry({
         ? t("history.fields", {
             list: change.fields.map((f) => t(`history.fieldNames.${f}`, { defaultValue: f })).join(", "),
           })
-        : change.summary;
+        : null;
   return (
     <li
       className={cn(
@@ -126,7 +132,16 @@ function Entry({
           )}
           {change.undone && <span className="text-caption text-fg-secondary">· {t("history.undone")}</span>}
         </span>
-        {detail && <span className="truncate text-caption text-fg-secondary">{detail}</span>}
+        {(names || detail) && (
+          <span
+            className="truncate text-caption text-fg-secondary"
+            title={[names, detail].filter(Boolean).join(" · ")}
+          >
+            {names && <span className="text-fg">{names}</span>}
+            {names && detail && " · "}
+            {detail}
+          </span>
+        )}
       </div>
       <span className="shrink-0 text-caption text-fg-secondary" title={format.dateTime(change.createdAt)}>
         {format.relative(change.createdAt)}

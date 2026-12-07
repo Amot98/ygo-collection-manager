@@ -304,6 +304,8 @@ const fr = {
     cardCount_one: "{{count}} carte",
     cardCount_other: "{{count}} cartes",
     source: "Fichier : {{name}}",
+    moreNames_one: "{{list}} et {{count}} autre",
+    moreNames_other: "{{list}} et {{count}} autres",
     fields: "Modifié : {{list}}",
     fieldNames: {
       passcode: "carte",

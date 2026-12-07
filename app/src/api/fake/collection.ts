@@ -35,6 +35,8 @@ import { CoreError } from "@/api/core";
 import { matches, parse } from "@/api/fake/searchSyntax";
 
 const MAX_CHANGES = 100;
+/** How many card names a change carries, as the core's `NAMES_SHOWN`. */
+const NAMES_SHOWN = 3;
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 const printingKey = (
@@ -400,12 +402,14 @@ export class FakeCollection {
             .filter((field) => effective.some((e) => e.before?.[field] !== e.after?.[field]))
             .map((field) => (field === "priceCents" ? "price" : field))
         : [];
+    const names = [...new Set(effective.map((e) => (e.after ?? e.before)?.name ?? ""))].filter(Boolean);
     const id = newId();
     this.changes.push({
       id,
       kind,
       cardCount: effective.length,
-      summary: effective.length === 1 ? ((effective[0]?.after ?? effective[0]?.before)?.name ?? null) : null,
+      names: names.slice(0, NAMES_SHOWN),
+      nameCount: names.length,
       source,
       fields,
       undone: false,

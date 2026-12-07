@@ -239,6 +239,46 @@ fn bulk_edits_keep_set_or_clear_each_field() {
 }
 
 #[test]
+fn the_history_names_the_cards_a_change_touched() {
+    let (_dir, core) = core();
+    let mut ids = Vec::new();
+    for (passcode, name) in [(1, "A"), (2, "B"), (3, "A"), (4, "C"), (5, "D")] {
+        let added = cards::add_card(
+            core.db(),
+            UpsertCard {
+                set: format!("S{passcode}"),
+                ..card(passcode, name)
+            },
+        )
+        .unwrap();
+        ids.push(added.id);
+    }
+    cards::bulk_update(
+        core.db(),
+        BulkUpdate {
+            ids: ids.clone(),
+            comment: Patch::Set("x".into()),
+            archetype: Patch::Keep,
+            price_cents: Patch::Keep,
+        },
+    )
+    .unwrap();
+
+    let h = history::history(core.db(), 10).unwrap();
+    let bulk = &h.changes[0];
+    assert_eq!(bulk.card_count, 5);
+    assert_eq!(
+        (bulk.names.as_slice(), bulk.name_count),
+        (["A", "B", "C"].map(String::from).as_slice(), 4)
+    );
+    let single = &h.changes[1];
+    assert_eq!(
+        (single.names.as_slice(), single.name_count),
+        (["D".to_owned()].as_slice(), 1)
+    );
+}
+
+#[test]
 fn a_deleted_row_comes_back_with_its_id_and_creation_date() {
     let (_dir, core) = core();
     let a = cards::add_card(core.db(), card(1, "A")).unwrap();

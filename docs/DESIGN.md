@@ -157,7 +157,8 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   marché + « Utiliser ce prix » ; prix rapides ; commentaire. Pied : « Enregistrer les paramètres
   pour les cartes suivantes » (preset), Annuler, Ajouter, **Ajouter et continuer**, aide clavier.
 - **Historique** : du plus récent au plus ancien, type (icône et couleur), nombre de cartes,
-  détail (nom, fichier, champs modifiés), date relative ; « Annuler ce changement » (lui seul) et
+  détail (noms des cartes — les trois premiers, puis « et N autres » —, ou le fichier d'un import ;
+  puis les champs modifiés), date relative ; « Annuler ce changement » (lui seul) et
   « Revenir ici » (lui et tous les plus récents).
 - **Paramètres** : Préférences (langues, mode, thème — une carte par thème et « Créer un thème »,
   §8 —, mises à jour, fichier de paramètres — « Exporter les paramètres » en JSON, « Importer des

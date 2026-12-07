@@ -25,6 +25,8 @@ use crate::storage::Db;
 use crate::vocabulary::ChangeKind;
 
 pub const MAX_CHANGES: i64 = 100;
+/// How many card names a [`Change`] carries; the rest are only counted.
+pub const NAMES_SHOWN: u32 = 3;
 
 /// One row's state before and after a change; `None` means the row did not exist.
 #[derive(Debug, Clone)]
@@ -42,14 +44,6 @@ impl Entry {
             _ => true,
         }
     }
-
-    fn name(&self) -> &str {
-        self.after
-            .as_ref()
-            .or(self.before.as_ref())
-            .map(|c| c.name.as_str())
-            .unwrap_or_default()
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
@@ -58,8 +52,11 @@ pub struct Change {
     pub id: String,
     pub kind: ChangeKind,
     pub card_count: u32,
-    /// The card's name when the change touched exactly one row.
-    pub summary: Option<String>,
+    /// The names of the cards the change touched, distinct, in the order they were journalled,
+    /// at most [`NAMES_SHOWN`] of them.
+    pub names: Vec<String>,
+    /// How many distinct names the change touched, `names` included.
+    pub name_count: u32,
     /// The imported file's name, for an `IMPORT`.
     pub source: Option<String>,
     /// The fields an `UPDATE` / `BULK_UPDATE` changed (`price`, `comment`…).
@@ -111,15 +108,23 @@ pub fn record(
         |row| row.get(0),
     )?;
     let id = uuid::Uuid::now_v7().to_string();
-    let summary = (effective.len() == 1).then(|| effective[0].name().to_owned());
     let fields = matches!(kind, ChangeKind::UPDATE | ChangeKind::BULK_UPDATE)
         .then(|| changed_fields(&effective).join(","));
 
     tx.execute(
         "insert into collection_changes
-           (id, collection_id, sequence, kind, card_count, summary, source, fields, undone, created_at)
-         values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0, ?9)",
-        params![id, collection_id, sequence, kind, effective.len() as i64, summary, source, fields, now()],
+           (id, collection_id, sequence, kind, card_count, source, fields, undone, created_at)
+         values (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, ?8)",
+        params![
+            id,
+            collection_id,
+            sequence,
+            kind,
+            effective.len() as i64,
+            source,
+            fields,
+            now()
+        ],
     )?;
     let mut insert = tx.prepare_cached(
         "insert into collection_change_entries (change_id, card_id, before_json, after_json)
@@ -204,32 +209,62 @@ pub fn history(db: &Db, limit: u32) -> AppResult<History> {
 
 fn read_history(conn: &Connection, collection_id: &str, limit: u32) -> AppResult<History> {
     let mut statement = conn.prepare_cached(
-        "select id, kind, card_count, summary, source, fields, undone, created_at
+        "select id, kind, card_count, source, fields, undone, created_at
          from collection_changes where collection_id = ?1 order by sequence desc limit ?2",
     )?;
-    let changes = statement
+    let mut changes = statement
         .query_map(params![collection_id, limit], |row| {
-            let fields: Option<String> = row.get(5)?;
+            let fields: Option<String> = row.get(4)?;
             Ok(Change {
                 id: row.get(0)?,
                 kind: row.get(1)?,
                 card_count: row.get(2)?,
-                summary: row.get(3)?,
-                source: row.get(4)?,
+                names: Vec::new(),
+                name_count: 0,
+                source: row.get(3)?,
                 fields: fields
                     .filter(|f| !f.is_empty())
                     .map(|f| f.split(',').map(str::to_owned).collect())
                     .unwrap_or_default(),
-                undone: row.get(6)?,
-                created_at: row.get(7)?,
+                undone: row.get(5)?,
+                created_at: row.get(6)?,
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
+    for change in &mut changes {
+        (change.names, change.name_count) = card_names(conn, &change.id)?;
+    }
     Ok(History {
         changes,
         can_undo: next(conn, collection_id, false)?.is_some(),
         can_redo: next(conn, collection_id, true)?.is_some(),
     })
+}
+
+/// The first [`NAMES_SHOWN`] distinct card names of a change, in journal order, and how many
+/// distinct names it has. Read from the entries, so changes journalled before names were shown
+/// have them too.
+fn card_names(conn: &Connection, change_id: &str) -> AppResult<(Vec<String>, u32)> {
+    let mut statement = conn.prepare_cached(
+        "select name, count(*) over () from (
+           select json_extract(coalesce(after_json, before_json), '$.name') as name, min(id) as first
+           from collection_change_entries where change_id = ?1
+           group by name having name is not null
+         ) order by first limit ?2",
+    )?;
+    let mut count = 0;
+    let names = statement
+        .query_map(params![change_id, NAMES_SHOWN], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, u32>(1)?))
+        })?
+        .map(|row| {
+            row.map(|(name, total)| {
+                count = total;
+                name
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok((names, count))
 }
 
 /// The change undo would revert (`undone = false`, newest) or redo would replay (`undone =

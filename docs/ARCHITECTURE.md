@@ -149,7 +149,7 @@ create virtual table collection_cards_fts using fts5(
 create table collection_changes (
   id text primary key, collection_id text not null references collections(id),
   sequence integer not null, kind text not null, card_count integer not null,
-  summary text, source text,                          -- source : nom du fichier pour IMPORT
+  summary text, source text,                          -- summary : plus écrit depuis 1.2.1 (noms lus dans les entrées) ; source : nom du fichier pour IMPORT
   undone integer not null, created_at text not null,
   fields text,                                        -- champs modifiés (UPDATE, BULK_UPDATE)
   constraint uk_collection_changes_sequence unique (collection_id, sequence)
