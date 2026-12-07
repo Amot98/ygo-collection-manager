@@ -158,7 +158,9 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   détail (nom, fichier, champs modifiés), date relative ; « Annuler ce changement » (lui seul) et
   « Revenir ici » (lui et tous les plus récents).
 - **Paramètres** : Préférences (langues, mode, thème — une carte par thème et « Créer un thème »,
-  §8 —, mises à jour) ; Collection (import CSV
+  §8 —, mises à jour, fichier de paramètres — « Exporter les paramètres » en JSON, « Importer des
+  paramètres… » après une confirmation qui dit ce qui sera remplacé ; fichier refusé en alerte, rien
+  n'est changé ; dossier de sauvegarde introuvable ici signalé, sauvegarde désactivée —) ; Collection (import CSV
   annulable, export, sauvegarde automatique — dossier choisi, dernière sauvegarde, échec
   signalé en alerte, « Sauvegarder maintenant », « Changer de dossier… », « Désactiver » —,
   dossier des données) ; Données (import de la Database : état — à jour du, sets et cartes —, une carte par

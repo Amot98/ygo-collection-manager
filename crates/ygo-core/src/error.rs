@@ -23,6 +23,7 @@ pub enum ErrorCode {
     CsvEncoding,
     PriceFileWrongKind,
     PriceFileUnreadable,
+    SettingsFileInvalid,
     UpstreamUnavailable,
     UpstreamNotFound,
     FileIo,

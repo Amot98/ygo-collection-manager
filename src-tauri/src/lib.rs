@@ -38,6 +38,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             app::open_data_dir,
             app::get_backup_status,
             app::backup_now,
+            app::export_settings,
+            app::import_settings,
             collection::get_collection_summary,
             collection::search_collection,
             collection::add_card,

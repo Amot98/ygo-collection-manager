@@ -143,6 +143,40 @@ test.describe("Paramètres", () => {
     await expectAccessible(page, "release notes");
   });
 
+  test("exports the settings as JSON and imports them back after a confirmation", async ({ page }) => {
+    await openApp(page, { path: "/settings/preferences" });
+    const section = page.getByRole("region", { name: "Fichier de paramètres" });
+    answerFileDialog(page, "C:/tests/ygo-parametres.json");
+    await section.getByRole("button", { name: "Exporter les paramètres" }).click();
+    await expect(page.getByText("Paramètres exportés")).toBeVisible();
+
+    await page.getByRole("group", { name: "Mode" }).getByRole("button", { name: "Clair" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
+
+    answerFileDialog(page, "C:/tests/ygo-parametres.json");
+    await section.getByRole("button", { name: "Importer des paramètres…" }).click();
+    const dialog = page.getByRole("alertdialog", { name: "Remplacer vos paramètres ?" });
+    await expect(dialog).toContainText("ygo-parametres.json");
+    await expectAccessible(page, "settings file import");
+    await dialog.getByRole("button", { name: "Remplacer" }).click();
+    await expect(page.getByText("Paramètres importés")).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
+  });
+
+  test("a file that is not a settings file is refused without changing anything", async ({ page }) => {
+    await openApp(page, { path: "/settings/collection" });
+    answerFileDialog(page, "C:/tests/collection.csv");
+    await page.getByRole("button", { name: "Exporter en CSV" }).click();
+    await expect(page.getByText(/lignes exportées/)).toBeVisible();
+
+    await page.getByRole("link", { name: "Préférences" }).click();
+    const section = page.getByRole("region", { name: "Fichier de paramètres" });
+    answerFileDialog(page, "C:/tests/collection.csv");
+    await section.getByRole("button", { name: "Importer des paramètres…" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Remplacer" }).click();
+    await expect(section.getByRole("alert")).toContainText("n'est pas un fichier de paramètres ygo valide");
+  });
+
   test("the card language is a preference", async ({ page }) => {
     await openApp(page, { path: "/settings/preferences" });
     await page.getByRole("combobox", { name: "Langue des cartes" }).click();

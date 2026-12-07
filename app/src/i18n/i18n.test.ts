@@ -42,6 +42,7 @@ describe("interface strings", () => {
       CSV_ENCODING: true,
       PRICE_FILE_WRONG_KIND: true,
       PRICE_FILE_UNREADABLE: true,
+      SETTINGS_FILE_INVALID: true,
       UPSTREAM_UNAVAILABLE: true,
       UPSTREAM_NOT_FOUND: true,
       FILE_IO: true,

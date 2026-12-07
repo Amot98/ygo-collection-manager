@@ -291,7 +291,74 @@ fn validate(
     except: Option<&str>,
 ) -> AppResult<(String, ThemeSeeds, ThemeOverrides)> {
     let mut errors = Vec::new();
+    let checked = check(input, themes, except, "", &mut errors);
+    if errors.is_empty() {
+        Ok(checked)
+    } else {
+        Err(AppError::validation("Invalid theme").with_fields(errors))
+    }
+}
 
+/// Checks a whole library, as a settings file brings it ([`crate::settings_file`]): each theme as
+/// [`validate`] would, ids built-in or UUIDs and unique, removed built-in themes known. Problems
+/// are reported under `themes.themes[i].…`.
+pub(crate) fn check_library(library: ThemeLibrary, errors: &mut Vec<FieldError>) -> ThemeLibrary {
+    let mut kept: Vec<CustomTheme> = Vec::new();
+    for (index, theme) in library.themes.into_iter().enumerate() {
+        let prefix = format!("themes.themes[{index}].");
+        if !is_builtin(&theme.id) && uuid::Uuid::parse_str(&theme.id).is_err() {
+            errors.push(FieldError::new(format!("{prefix}id"), "invalid").with_value(&theme.id));
+            continue;
+        }
+        if kept.iter().any(|t| t.id == theme.id) {
+            errors.push(FieldError::new(format!("{prefix}id"), "taken").with_value(&theme.id));
+            continue;
+        }
+        let input = ThemeInput {
+            name: theme.name,
+            seeds: theme.seeds,
+            overrides: Some(theme.overrides),
+        };
+        let (name, seeds, overrides) = check(input, &kept, Some(&theme.id), &prefix, errors);
+        kept.push(CustomTheme {
+            name,
+            seeds,
+            overrides,
+            ..theme
+        });
+    }
+    let mut removed_builtins = Vec::new();
+    for (index, id) in library.removed_builtins.into_iter().enumerate() {
+        if !is_builtin(&id) {
+            errors.push(
+                FieldError::new(format!("themes.removedBuiltins[{index}]"), "unknown_value")
+                    .with_value(id),
+            );
+        } else if !removed_builtins.contains(&id) {
+            removed_builtins.push(id);
+        }
+    }
+    // A removed built-in theme has no record (deleting it drops its record).
+    kept.retain(|t| !removed_builtins.contains(&t.id));
+    kept.sort_by(|a, b| a.created_at.cmp(&b.created_at).then(a.id.cmp(&b.id)));
+    let library = ThemeLibrary {
+        themes: kept,
+        removed_builtins,
+    };
+    if library.available().is_empty() {
+        errors.push(FieldError::new("themes", "last_theme"));
+    }
+    library
+}
+
+/// [`validate`]'s checks, reporting under `prefix`.
+fn check(
+    input: ThemeInput,
+    themes: &[CustomTheme],
+    except: Option<&str>,
+    prefix: &str,
+    errors: &mut Vec<FieldError>,
+) -> (String, ThemeSeeds, ThemeOverrides) {
     let name = input.name.trim().to_owned();
     let folded = name.to_lowercase();
     let reserved = BUILTIN_NAMES
@@ -299,20 +366,22 @@ fn validate(
         .filter(|(id, _)| Some(*id) != except)
         .flat_map(|(_, names)| names);
     if name.is_empty() {
-        errors.push(FieldError::new("name", "required"));
+        errors.push(FieldError::new(format!("{prefix}name"), "required"));
     } else if name.chars().count() > NAME_MAX {
-        errors.push(FieldError::new("name", "max_length"));
+        errors.push(FieldError::new(format!("{prefix}name"), "max_length"));
     } else if reserved.into_iter().any(|n| n.to_lowercase() == folded)
         || themes
             .iter()
             .any(|t| Some(t.id.as_str()) != except && t.name.to_lowercase() == folded)
     {
-        errors.push(FieldError::new("name", "taken"));
+        errors.push(FieldError::new(format!("{prefix}name"), "taken"));
     }
 
     let mut seed = |field: &str, value: String| {
         hex(&value).unwrap_or_else(|| {
-            errors.push(FieldError::new(format!("seeds.{field}"), "invalid").with_value(value));
+            errors.push(
+                FieldError::new(format!("{prefix}seeds.{field}"), "invalid").with_value(value),
+            );
             String::new()
         })
     };
@@ -327,7 +396,7 @@ fn validate(
     let mut mode = |mode: &str, tokens: BTreeMap<String, String>| {
         let mut kept = BTreeMap::new();
         for (token, value) in tokens {
-            let path = format!("overrides.{mode}.{token}");
+            let path = format!("{prefix}overrides.{mode}.{token}");
             if !TOKENS.contains(&token.as_str()) {
                 errors.push(FieldError::new(path, "unknown_value").with_value(token));
             } else if let Some(value) = hex(&value) {
@@ -343,11 +412,7 @@ fn validate(
         light: mode("light", overrides.light),
     };
 
-    if errors.is_empty() {
-        Ok((name, seeds, overrides))
-    } else {
-        Err(AppError::validation("Invalid theme").with_fields(errors))
-    }
+    (name, seeds, overrides)
 }
 
 /// `#RRGGBB` in capitals, or `None`.
@@ -357,7 +422,7 @@ fn hex(value: &str) -> Option<String> {
         .then(|| format!("#{}", digits.to_ascii_uppercase()))
 }
 
-fn read(connection: &Connection) -> AppResult<ThemeLibrary> {
+pub(crate) fn read(connection: &Connection) -> AppResult<ThemeLibrary> {
     let stored: Option<String> = connection
         .query_row(
             "select value_json from settings where key = ?1",
@@ -379,7 +444,7 @@ fn read(connection: &Connection) -> AppResult<ThemeLibrary> {
         .unwrap_or_default())
 }
 
-fn write(connection: &Connection, library: &ThemeLibrary) -> AppResult<()> {
+pub(crate) fn write(connection: &Connection, library: &ThemeLibrary) -> AppResult<()> {
     connection.execute(
         "insert into settings (key, value_json) values (?1, ?2)
          on conflict (key) do update set value_json = excluded.value_json",

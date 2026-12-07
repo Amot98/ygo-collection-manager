@@ -14,6 +14,7 @@ pub mod images;
 pub mod imports;
 pub mod prices;
 pub mod settings;
+pub mod settings_file;
 pub mod storage;
 pub mod text;
 pub mod themes;

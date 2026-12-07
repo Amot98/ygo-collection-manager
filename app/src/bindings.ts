@@ -28,6 +28,16 @@ export const commands = {
 	getBackupStatus: (options?: InvokeOptions) => __TAURI_INVOKE<BackupStatus_Serialize>("get_backup_status", undefined, options),
 	/**  « Sauvegarder maintenant »: a backup into the chosen folder, changed or not. */
 	backupNow: (options?: InvokeOptions) => __TAURI_INVOKE<BackupStatus_Serialize>("backup_now", undefined, options),
+	/**
+	 *  The preferences, themes and saved filters as a JSON file; `path` comes from the native save
+	 *  dialog.
+	 */
+	exportSettings: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<SettingsExport>("export_settings", { path }, options),
+	/**
+	 *  Replaces the preferences, themes and saved filters with a file's; `path` comes from the native
+	 *  file dialog.
+	 */
+	importSettings: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<SettingsImport_Serialize>("import_settings", { path }, options),
 	getCollectionSummary: (options?: InvokeOptions) => __TAURI_INVOKE<CollectionSummary_Serialize>("get_collection_summary", undefined, options),
 	searchCollection: (query: CollectionQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CollectionPage_Serialize>("search_collection", { query }, options),
 	addCard: (card: UpsertCard_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AddedCard>("add_card", { card }, options),
@@ -749,7 +759,7 @@ export type DatabaseStatus_Serialize = {
 	lastFullImportDurationMs: number | null,
 };
 
-export type ErrorCode = "VALIDATION" | "NOT_FOUND" | "CONFLICT_PRINTING" | "STALE_VERSION" | "NOTHING_TO_UNDO" | "NOTHING_TO_REDO" | "IMPORT_RUNNING" | "IMPORT_NOT_CANCELLABLE" | "CSV_EMPTY" | "CSV_MISSING_COLUMNS" | "CSV_INVALID_ROWS" | "CSV_ENCODING" | "PRICE_FILE_WRONG_KIND" | "PRICE_FILE_UNREADABLE" | "UPSTREAM_UNAVAILABLE" | "UPSTREAM_NOT_FOUND" | "FILE_IO" | "DATABASE_TOO_NEW" | "UPDATE_FAILED" | "INTERNAL";
+export type ErrorCode = "VALIDATION" | "NOT_FOUND" | "CONFLICT_PRINTING" | "STALE_VERSION" | "NOTHING_TO_UNDO" | "NOTHING_TO_REDO" | "IMPORT_RUNNING" | "IMPORT_NOT_CANCELLABLE" | "CSV_EMPTY" | "CSV_MISSING_COLUMNS" | "CSV_INVALID_ROWS" | "CSV_ENCODING" | "PRICE_FILE_WRONG_KIND" | "PRICE_FILE_UNREADABLE" | "SETTINGS_FILE_INVALID" | "UPSTREAM_UNAVAILABLE" | "UPSTREAM_NOT_FOUND" | "FILE_IO" | "DATABASE_TOO_NEW" | "UPDATE_FAILED" | "INTERNAL";
 
 export type ExportOutcome = {
 	rows: number,
@@ -1116,6 +1126,29 @@ export type SetSummary_Serialize = {
 };
 
 export type Settings = Settings_Serialize | Settings_Deserialize;
+
+export type SettingsExport = {
+	themes: number,
+	savedFilters: number,
+};
+
+export type SettingsImport = SettingsImport_Serialize | SettingsImport_Deserialize;
+
+export type SettingsImport_Deserialize = {
+	settings: Settings_Deserialize,
+	themes: number,
+	savedFilters: number,
+	/**  The file's backup folder, when it does not exist here: the automatic backup is now off. */
+	backupDirMissing?: string | null,
+};
+
+export type SettingsImport_Serialize = {
+	settings: Settings_Serialize,
+	themes: number,
+	savedFilters: number,
+	/**  The file's backup folder, when it does not exist here: the automatic backup is now off. */
+	backupDirMissing: string | null,
+};
 
 /**  A partial update: absent fields are left alone. `formPreset: null` clears the preset. */
 export type SettingsPatch = SettingsPatch_Serialize | SettingsPatch_Deserialize;

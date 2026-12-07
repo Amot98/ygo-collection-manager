@@ -49,18 +49,8 @@ pub fn list(db: &Db, scope: FilterScope) -> AppResult<Vec<SavedFilter>> {
 /// Saves under `name` (trimmed); a filter of the same scope with that name, whatever its case,
 /// is replaced.
 pub fn save(db: &Db, request: SaveFilter) -> AppResult<SavedFilter> {
-    let name = request.name.trim().to_owned();
     let mut errors = Vec::new();
-    if name.is_empty() {
-        errors.push(FieldError::new("name", "required"));
-    } else if name.chars().count() > NAME_MAX {
-        errors.push(FieldError::new("name", "max_length"));
-    }
-    if request.state.len() > STATE_MAX {
-        errors.push(FieldError::new("state", "max_length"));
-    } else if serde_json::from_str::<serde_json::Value>(&request.state).is_err() {
-        errors.push(FieldError::new("state", "invalid"));
-    }
+    let name = check(&request.name, &request.state, "", &mut errors);
     if !errors.is_empty() {
         return Err(AppError::validation("Invalid saved filter").with_fields(errors));
     }
@@ -98,6 +88,23 @@ pub fn save(db: &Db, request: SaveFilter) -> AppResult<SavedFilter> {
             read,
         )?)
     })
+}
+
+/// Checks a filter's name and state, reporting under `prefix` (`savedFilters[2].`); returns the
+/// trimmed name.
+pub(crate) fn check(name: &str, state: &str, prefix: &str, errors: &mut Vec<FieldError>) -> String {
+    let name = name.trim().to_owned();
+    if name.is_empty() {
+        errors.push(FieldError::new(format!("{prefix}name"), "required"));
+    } else if name.chars().count() > NAME_MAX {
+        errors.push(FieldError::new(format!("{prefix}name"), "max_length"));
+    }
+    if state.len() > STATE_MAX {
+        errors.push(FieldError::new(format!("{prefix}state"), "max_length"));
+    } else if serde_json::from_str::<serde_json::Value>(state).is_err() {
+        errors.push(FieldError::new(format!("{prefix}state"), "invalid"));
+    }
+    name
 }
 
 /// Deletes and returns the filter, so the UI can offer to undo with [`save`].

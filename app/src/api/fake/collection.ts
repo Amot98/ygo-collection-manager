@@ -525,6 +525,16 @@ export class FakeCollection {
     return { ...created };
   }
 
+  /** Every saved filter, all scopes (the settings file). */
+  allFilters(): SavedFilter[] {
+    return this.filters.map((f) => ({ ...f }));
+  }
+
+  /** Replaces every saved filter (importing a settings file). */
+  replaceFilters(filters: Omit<SavedFilter, "id">[]): void {
+    this.filters = filters.map((f) => ({ ...f, id: newId() }));
+  }
+
   deleteFilter(id: string): SavedFilter {
     const filter = this.filters.find((f) => f.id === id);
     if (!filter) throw fail("NOT_FOUND", "This saved filter no longer exists");

@@ -270,6 +270,33 @@ export function useBackupNow() {
   });
 }
 
+// ── settings file ───────────────────────────────────────────────────────────────────────────
+
+/** Writes the preferences, themes and saved filters to a JSON file. */
+export function useExportSettings() {
+  const core = useCore();
+  return useMutation({ mutationFn: (path: string) => core.exportSettings(path), onError: notifyError });
+}
+
+/** Replaces the preferences, themes and saved filters with a file's: everything they show is read
+ * again; the language, theme and mode apply at once from the new settings. */
+export function useImportSettings(options?: Silent) {
+  const core = useCore();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (path: string) => core.importSettings(path),
+    onSuccess: (outcome) => {
+      queryClient.setQueryData(queryKeys.settings, outcome.settings);
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.themes }),
+        queryClient.invalidateQueries({ queryKey: ["saved-filters"] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.backup }),
+      ]);
+    },
+    onError: options?.silent ? undefined : notifyError,
+  });
+}
+
 // ── collection ──────────────────────────────────────────────────────────────────────────────
 
 export function useCollectionSummary() {

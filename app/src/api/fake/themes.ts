@@ -52,6 +52,12 @@ export class FakeThemes {
     return { themes: this.themes, removedBuiltins: this.removed };
   }
 
+  /** Replaces the whole library (importing a settings file; the real core checks every theme). */
+  replace(library: ThemeLibrary): void {
+    this.themes = structuredClone(library.themes);
+    this.removed = [...library.removedBuiltins];
+  }
+
   /** The ids that can be shown, in list order. */
   available(): string[] {
     return [

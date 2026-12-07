@@ -163,7 +163,9 @@ pub(crate) fn render(db: &Db) -> AppResult<(String, u32)> {
 /// Written beside the target then renamed: a failed write never leaves half a file behind (nor
 /// hands one to a folder a sync client is watching).
 pub(crate) fn write_whole(path: &Path, bytes: &[u8]) -> AppResult<()> {
-    let partial = path.with_extension("csv.partial");
+    let mut partial = path.as_os_str().to_owned();
+    partial.push(".partial");
+    let partial = std::path::PathBuf::from(partial);
     std::fs::write(&partial, bytes)?;
     if let Err(error) = std::fs::rename(&partial, path) {
         let _ = std::fs::remove_file(&partial);

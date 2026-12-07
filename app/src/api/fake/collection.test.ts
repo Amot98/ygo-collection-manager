@@ -137,6 +137,24 @@ describe("simulated collection", () => {
     expect((await core.getHistory(1)).changes[0]).toMatchObject({ kind: "IMPORT", source: "collection.csv" });
   });
 
+  it("round-trips the settings file, replacing preferences, themes and saved filters", async () => {
+    const files = new Map<string, string>();
+    const core = createFakeCore({ files });
+    await core.saveFilter({ scope: "COLLECTION", name: "Ultras", state: '{"q":"x"}' });
+    await core.updateSettings({ mode: "light", backupDir: "Z:/ailleurs" });
+    expect(await core.exportSettings("C:/out/s.json")).toEqual({ themes: 1, savedFilters: 1 });
+
+    await core.updateSettings({ mode: "dark" });
+    await core.saveFilter({ scope: "COLLECTION", name: "Autre", state: "{}" });
+    const imported = await core.importSettings("C:/out/s.json");
+    expect(imported).toMatchObject({ themes: 1, savedFilters: 1, backupDirMissing: "Z:/ailleurs" });
+    expect(imported.settings).toMatchObject({ mode: "light", backupDir: null });
+    expect((await core.listSavedFilters("COLLECTION")).map((f) => f.name)).toEqual(["Ultras"]);
+
+    files.set("C:/out/other.json", '{"a":1}');
+    expect(await codeOf(core.importSettings("C:/out/other.json"))).toBe("SETTINGS_FILE_INVALID");
+  });
+
   it("fails every write in the save-error scenario, and nothing in the collection changes", async () => {
     const core = createFakeCore({ scenario: "save-error" });
     const before = await core.getCollectionSummary();

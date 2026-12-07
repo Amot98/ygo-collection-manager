@@ -16,7 +16,7 @@ is the boundary that lets every rule here run in `cargo test`, and `ygo-cli` reu
 | `prices/` | Cardmarket exports read in place (`files.rs`), the ported resolvers (`names.rs`, `resolvers.rs`), snapshots (12 kept), per-card and best prices (`query.rs`) |
 | `imports/` | the job registry: one import per kind, stages with progress, cancellation, the sink that pushes each state to the window |
 | `images.rs` | artwork on demand: served from `~/.ygo/images`, downloaded once when missing |
-| `settings.rs`, `home.rs`, `error.rs`, `vocabulary.rs`, `text.rs` | preferences, the data folder (`YGO_HOME`), `AppError` + `ErrorCode`, the wire enums, `fold` |
+| `settings.rs`, `settings_file.rs`, `home.rs`, `error.rs`, `vocabulary.rs`, `text.rs` | preferences and their JSON export/import, the data folder (`YGO_HOME`), `AppError` + `ErrorCode`, the wire enums, `fold` |
 
 ## Rules that hold everywhere
 

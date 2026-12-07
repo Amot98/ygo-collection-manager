@@ -11,14 +11,28 @@ import type {
   BackupStatus_Serialize as BackupStatus,
   CustomTheme_Serialize as CustomTheme,
   CollectionCard_Serialize as CollectionCard,
+  FilterScope,
   Settings_Serialize as Settings,
   SettingsPatch_Deserialize as SettingsPatch,
+  ThemeLibrary_Serialize as ThemeLibrary,
 } from "@/bindings";
 import { CoreError, type CoreApi } from "@/api/core";
 import { FakeDatabase } from "@/api/fake/database";
 import { FakeCollection } from "@/api/fake/collection";
 import { SAMPLE_COLLECTION } from "@/api/fake/fixtures";
 import { FakeThemes, SAMPLE_THEMES } from "@/api/fake/themes";
+
+/** The settings file as `exportSettings` writes it. */
+type SettingsFile = {
+  format?: string;
+  version?: number;
+  preferences?: Pick<
+    Settings,
+    "uiLanguage" | "cardLanguage" | "mode" | "theme" | "checkUpdates" | "backupDir"
+  >;
+  themes?: ThemeLibrary;
+  savedFilters?: { scope: FilterScope; name: string; state: unknown; createdAt?: string }[];
+};
 
 export const SCENARIOS = [
   "default",
@@ -142,6 +156,84 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     backup = { dir, lastBackupAt: now(), rows: collection.summary().rows, failedAt: null };
     return backupStatus();
   };
+  // The settings file (`crates/ygo-core/src/settings_file.rs`), in the simulated files.
+  const exportSettings = (path: string) => {
+    const library = themes.list();
+    const savedFilters = collection.allFilters().map((f) => ({
+      scope: f.scope,
+      name: f.name,
+      state: JSON.parse(f.state) as unknown,
+      createdAt: f.createdAt,
+    }));
+    const file = {
+      format: "ygo-settings",
+      version: 1,
+      appVersion: appInfo.version,
+      exportedAt: now(),
+      preferences: {
+        uiLanguage: settings.uiLanguage,
+        cardLanguage: settings.cardLanguage,
+        mode: settings.mode,
+        theme: settings.theme,
+        checkUpdates: settings.checkUpdates,
+        backupDir: settings.backupDir,
+      },
+      themes: library,
+      savedFilters,
+    };
+    collection.files.set(path, `${JSON.stringify(file, null, 2)}\n`);
+    return { themes: library.themes.length, savedFilters: savedFilters.length };
+  };
+  const importSettings = (path: string) => {
+    const text = collection.files.get(path);
+    if (text === undefined) throw new CoreError({ code: "FILE_IO", message: "File not found", fields: [] });
+    const refuse = (path: string, code: string) =>
+      new CoreError({
+        code: "SETTINGS_FILE_INVALID",
+        message: "Not a settings file",
+        fields: [{ path, code }],
+      });
+    let file: SettingsFile;
+    try {
+      file = JSON.parse(text) as SettingsFile;
+    } catch {
+      throw new CoreError({ code: "SETTINGS_FILE_INVALID", message: "The file is not JSON", fields: [] });
+    }
+    if (file?.format !== "ygo-settings") throw refuse("format", "invalid");
+    if ((file.version ?? 0) > 1) throw refuse("version", "too_new");
+    if (!file.preferences) throw refuse("preferences", "invalid");
+    const library = {
+      themes: file.themes?.themes ?? [],
+      removedBuiltins: file.themes?.removedBuiltins ?? [],
+    };
+    themes.replace(library);
+    collection.replaceFilters(
+      (file.savedFilters ?? []).map((f) => ({
+        scope: f.scope,
+        name: f.name,
+        state: JSON.stringify(f.state),
+        createdAt: f.createdAt ?? now(),
+      })),
+    );
+    const p = file.preferences;
+    // Folders that exist, in the simulated computer: those under C:/ or G:/.
+    const missing = p.backupDir && !/^[CG]:/i.test(p.backupDir) ? p.backupDir : null;
+    settings = {
+      ...settings,
+      uiLanguage: p.uiLanguage,
+      cardLanguage: p.cardLanguage,
+      mode: p.mode,
+      theme: themes.exists(p.theme) ? p.theme : (themes.available()[0] ?? "darkMagician"),
+      checkUpdates: p.checkUpdates,
+      backupDir: missing ? null : p.backupDir,
+    };
+    return {
+      settings,
+      themes: library.themes.length,
+      savedFilters: file.savedFilters?.length ?? 0,
+      backupDirMissing: missing,
+    };
+  };
   const updateListeners = new Set<(progress: { downloaded: number; total: number | null }) => void>();
 
   return {
@@ -170,6 +262,8 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     openDataDir: () => call(() => null),
     getBackupStatus: () => call(() => backupStatus()),
     backupNow: () => call(backupNow),
+    exportSettings: (path) => call(() => exportSettings(path)),
+    importSettings: (path) => call(() => importSettings(path), write),
 
     listThemes: () =>
       call(() => {

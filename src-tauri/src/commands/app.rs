@@ -1,10 +1,13 @@
 //! Application-level commands: information, preferences, custom themes, the data folder, the
-//! automatic backup.
+//! automatic backup, the settings file.
+
+use std::path::PathBuf;
 
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 use ygo_core::backup::{self, BackupStatus};
 use ygo_core::settings::{self, Settings, SettingsPatch};
+use ygo_core::settings_file::{self, SettingsExport, SettingsImport};
 use ygo_core::themes::{self, CustomTheme, ThemeInput, ThemeLibrary};
 use ygo_core::{AppError, AppInfo, Core};
 
@@ -104,4 +107,20 @@ pub async fn get_backup_status(core: State<'_, Core>) -> CommandResult<BackupSta
 #[specta::specta]
 pub async fn backup_now(core: State<'_, Core>) -> CommandResult<BackupStatus> {
     backup::backup_now(core.db())
+}
+
+/// The preferences, themes and saved filters as a JSON file; `path` comes from the native save
+/// dialog.
+#[tauri::command]
+#[specta::specta]
+pub async fn export_settings(core: State<'_, Core>, path: String) -> CommandResult<SettingsExport> {
+    settings_file::export(core.db(), &PathBuf::from(path))
+}
+
+/// Replaces the preferences, themes and saved filters with a file's; `path` comes from the native
+/// file dialog.
+#[tauri::command]
+#[specta::specta]
+pub async fn import_settings(core: State<'_, Core>, path: String) -> CommandResult<SettingsImport> {
+    settings_file::import(core.db(), &PathBuf::from(path))
 }
