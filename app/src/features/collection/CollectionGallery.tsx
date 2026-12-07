@@ -2,9 +2,10 @@ import { ExternalLink, Eye, Minus, Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { CollectionRow_Serialize as CollectionRow } from "@/bindings";
-import { useUpdateCard } from "@/api/queries";
+import { useCard, useSettings, useUpdateCard } from "@/api/queries";
+import { CardFacts, RarityName } from "@/components/domain/CardFacts";
 import { CardPreview } from "@/components/domain/CardPreview";
-import { ConditionChip, FirstEditionBadge, LanguageTag, RarityBadge } from "@/components/domain/chips";
+import { ConditionChip, FirstEditionBadge, LanguageTag } from "@/components/domain/chips";
 import { GalleryGrid, GalleryTile, TileAction } from "@/components/domain/GalleryTile";
 import { useTypeLine, type GallerySize } from "@/components/domain/gallery";
 import { Price, PriceTrend } from "@/components/domain/price";
@@ -181,15 +182,21 @@ export function CollectionGallery({
                 typeLine: typeLine(preview.kind),
                 chips: (
                   <>
-                    <RarityBadge rarity={preview.rarity} />
-                    <LanguageTag language={preview.language} />
-                    <ConditionChip condition={preview.condition} full />
-                    {preview.firstEdition && <FirstEditionBadge />}
-                    <span className="ml-1 text-caption text-fg-secondary tabular-nums">
-                      {t("gallery.quantity", { count: preview.quantity })} · {preview.set}
+                    <span className="flex flex-wrap items-center gap-3">
+                      <RarityName rarity={preview.rarity} />
+                      <span className="font-mono text-code text-fg-secondary">{preview.set}</span>
+                    </span>
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <LanguageTag language={preview.language} />
+                      <ConditionChip condition={preview.condition} full />
+                      {preview.firstEdition && <FirstEditionBadge />}
+                      <span className="ml-1 text-caption text-fg-secondary tabular-nums">
+                        {t("gallery.quantity", { count: preview.quantity })}
+                      </span>
                     </span>
                   </>
                 ),
+                details: <PreviewFacts passcode={preview.passcode} />,
                 price: (
                   <span className="flex items-baseline gap-2">
                     <Price cents={unitPrice(preview)} accent />
@@ -224,4 +231,11 @@ export function CollectionGallery({
       />
     </>
   );
+}
+
+/** The card's attributes and text, read from the Database in the card language. */
+function PreviewFacts({ passcode }: { passcode: number }) {
+  const lang = useSettings().data?.cardLanguage ?? "fr";
+  const card = useCard(passcode, lang).data?.card;
+  return card ? <CardFacts card={card} /> : null;
 }

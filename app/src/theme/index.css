@@ -151,6 +151,9 @@
   --spacing-row: 56px;
   --spacing-database-aside: 248px;
   --spacing-card-zoom: 300px;
+  /* The whole-card preview of the galleries: the card, and the dialog around it. */
+  --spacing-card-preview: 360px;
+  --spacing-dialog-preview: 1040px;
   --spacing-dialog-history: 760px;
   --spacing-dialog-bulk: 640px;
   --spacing-dialog-welcome: 600px;

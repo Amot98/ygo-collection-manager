@@ -157,7 +157,10 @@ export function GalleryTile({
                     +{moreRarities}
                   </span>
                 )}
-                <RarityBadge rarity={rarity} />
+                {/* An opaque backing: the badge stays readable over any artwork. */}
+                <span className="rounded-sm bg-paper shadow-e2">
+                  <RarityBadge rarity={rarity} />
+                </span>
               </span>
             )}
             <span

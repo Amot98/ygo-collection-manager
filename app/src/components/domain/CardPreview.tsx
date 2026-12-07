@@ -57,10 +57,11 @@ export function CardPreview({
           title={card.name}
           description={t("gallery.position", { index: index + 1, total })}
           width="xl"
+          className="max-w-dialog-preview"
           onKeyDown={onKeyDown}
         >
-          <div className="flex flex-col gap-5 sm:flex-row">
-            <div className="w-card-zoom max-w-full shrink-0">
+          <div className="flex flex-col gap-6 sm:flex-row">
+            <div className="w-card-preview max-w-full shrink-0">
               <CardThumb
                 key={card.passcode}
                 passcode={card.passcode}
@@ -70,7 +71,7 @@ export function CardPreview({
               />
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-3">
-              <div className="flex flex-wrap items-center gap-1">{card.chips}</div>
+              <div className="flex flex-col gap-2">{card.chips}</div>
               {card.typeLine && <p className="text-body text-fg-secondary">{card.typeLine}</p>}
               {card.details}
               <div className="font-display text-h2">{card.price}</div>

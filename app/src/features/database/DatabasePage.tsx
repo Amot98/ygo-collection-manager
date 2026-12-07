@@ -23,8 +23,8 @@ import {
   LevelIndicator,
   OwnershipBadge,
   PrintingDetails,
-  RarityBadge,
 } from "@/components/domain/chips";
+import { CardFacts, RarityName } from "@/components/domain/CardFacts";
 import { CardPreview } from "@/components/domain/CardPreview";
 import {
   GalleryGrid,
@@ -588,40 +588,23 @@ function DatabaseGallery({ items, size }: { items: DatabaseItem[]; size: Gallery
                 typeLine: typeLine(preview.card),
                 chips: (
                   <>
-                    {preview.printing &&
-                      byRarity(knownRarities(preview.printing.rarities)).map((r) => (
-                        <RarityBadge key={r} rarity={r} />
-                      ))}
-                    <FrameChip frame={preview.card.frame} />
-                    <OwnershipBadge owned={preview.owned} />
                     {preview.printing && (
-                      <span className="ml-1 font-mono text-code text-fg-secondary">
-                        {preview.printing.set}-{preview.printing.number}
+                      <span className="flex flex-wrap items-center gap-3">
+                        {byRarity(knownRarities(preview.printing.rarities)).map((r) => (
+                          <RarityName key={r} rarity={r} />
+                        ))}
+                        <span className="font-mono text-code text-fg-secondary">
+                          {preview.printing.set}-{preview.printing.number}
+                        </span>
                       </span>
                     )}
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <FrameChip frame={preview.card.frame} />
+                      <OwnershipBadge owned={preview.owned} />
+                    </span>
                   </>
                 ),
-                details: (
-                  <div className="flex flex-col gap-2">
-                    <div className="flex flex-wrap items-center gap-3 text-caption text-fg-secondary">
-                      {preview.card.attribute && <AttributeIcon attribute={preview.card.attribute} />}
-                      <LevelIndicator frame={preview.card.frame} level={preview.card.level} />
-                      {preview.card.atk != null && (
-                        <span className="font-mono text-code font-semibold text-fg tabular-nums">
-                          {t("card.atk")} {statValue(preview.card.atk)}
-                          {preview.card.frame !== "LINK" &&
-                            ` / ${t("card.def")} ${statValue(preview.card.def)}`}
-                        </span>
-                      )}
-                      <BanlistIndicator limit={preview.card.limit} />
-                    </div>
-                    {preview.card.description && (
-                      <p className="max-h-40 overflow-y-auto text-body whitespace-pre-line text-fg-secondary">
-                        {preview.card.description}
-                      </p>
-                    )}
-                  </div>
-                ),
+                details: <CardFacts card={preview.card} />,
                 price: <MarketPrice item={preview} />,
                 actions: (
                   <>

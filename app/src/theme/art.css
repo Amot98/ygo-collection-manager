@@ -53,8 +53,3 @@
   margin-left: -27.39%;
   margin-top: -40.07%;
 }
-
-/* The tile lifts and its artwork comes closer on hover (the motion is off with reduced motion). */
-.gallery-tile:hover .card-art > img {
-  transform: scale(1.06);
-}
