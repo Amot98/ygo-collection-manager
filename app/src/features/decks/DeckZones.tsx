@@ -29,7 +29,7 @@ import {
   type DeckLists,
   type Zone,
 } from "@/features/decks/rules";
-import type { DeckCheck } from "@/features/decks/search";
+import type { DeckCheck, DeckView } from "@/features/decks/search";
 import { cn } from "@/lib/cn";
 
 export type ZoneActions = {
@@ -52,6 +52,7 @@ export function ZoneSection({
   owned,
   preview,
   cover,
+  view,
   dragging,
   actions,
 }: {
@@ -64,6 +65,8 @@ export function ZoneSection({
   preview: DropPreview | null;
   /** The card chosen to illustrate the deck. */
   cover: number | null;
+  /** One tile per copy, or names and quantities. */
+  view: DeckView;
   dragging: boolean;
   actions: ZoneActions;
 }) {
@@ -91,12 +94,12 @@ export function ZoneSection({
           : "border-border",
       )}
     >
-      <div className="flex flex-wrap items-center gap-2.5">
-        <h3 className="font-display text-h3">{title}</h3>
+      <div className="flex items-center gap-2.5">
+        <h3 className="shrink-0 font-display text-h3 whitespace-nowrap">{title}</h3>
         <span
           aria-live="polite"
           aria-label={t("decks.zone.count", { zone: title, count })}
-          className="inline-flex items-baseline gap-1 font-mono"
+          className="inline-flex shrink-0 items-baseline gap-1 font-mono whitespace-nowrap"
         >
           <b
             className={cn("text-body-strong", count > max ? "text-error" : out ? "text-warning" : "text-fg")}
@@ -106,27 +109,32 @@ export function ZoneSection({
           <span className="text-caption text-fg-secondary">{t(`decks.zone.limits.${zone}`)}</span>
         </span>
         {out ? (
-          <TriangleAlert role="img" aria-label={t("decks.zone.problem")} className="size-4 text-warning" />
+          <TriangleAlert
+            role="img"
+            aria-label={t("decks.zone.problem")}
+            className="size-4 shrink-0 text-warning"
+          />
         ) : (
-          <CircleCheck role="img" aria-label={t("decks.zone.ok")} className="size-4 text-success" />
+          <CircleCheck role="img" aria-label={t("decks.zone.ok")} className="size-4 shrink-0 text-success" />
         )}
         {here && (
           <span
             className={cn(
-              "inline-flex h-6 items-center rounded-full px-2 text-caption font-semibold",
+              "inline-flex h-6 shrink-0 items-center rounded-full px-2 text-caption font-semibold whitespace-nowrap",
               here.refusal ? "bg-error/15 text-error" : "bg-primary/15 text-primary-text",
             )}
           >
             {here.refusal ? t("decks.zone.dropRefused") : t("decks.zone.dropAdd", { name: here.name })}
           </span>
         )}
-        <span className="ml-auto text-caption text-fg-secondary">
+        <span className="ml-auto min-w-0 truncate text-caption text-fg-secondary">
           {zone === "extra"
             ? t("decks.zone.breakdownExtra", breakdown)
             : t("decks.zone.breakdownMain", breakdown)}
         </span>
         <Button
           variant="text"
+          className="shrink-0"
           size="sm"
           onClick={() => actions.sort(zone)}
           disabled={count < 2}
@@ -136,7 +144,9 @@ export function ZoneSection({
           {t("decks.zone.sort")}
         </Button>
       </div>
-      {count === 0 && !here ? (
+      {view === "list" && count > 0 ? (
+        <ZoneList list={list} cards={cards} title={title} />
+      ) : count === 0 && !here ? (
         <p className="flex h-deck-tile-h items-center justify-center rounded-md border border-dashed border-border text-body text-fg-secondary">
           {t("decks.zone.dropHere")}
         </p>
@@ -467,5 +477,25 @@ function MenuButton({
       {children}
       {shortcut && <kbd className="ml-auto font-mono text-caption text-fg-secondary">{shortcut}</kbd>}
     </button>
+  );
+}
+
+/** The list view: each card once, with its quantity, in the order it first appears. */
+function ZoneList({ list, cards, title }: { list: number[]; cards: CardMap; title: string }) {
+  const { t } = useTranslation();
+  const counts = new Map<number, number>();
+  for (const passcode of list) counts.set(passcode, (counts.get(passcode) ?? 0) + 1);
+  return (
+    <ul aria-label={t("decks.builder.listTitle", { zone: title })} className="flex flex-col">
+      {[...counts].map(([passcode, quantity]) => (
+        <li
+          key={passcode}
+          className="flex items-baseline gap-3 border-b border-border py-1.5 last:border-b-0"
+        >
+          <span className="w-6 shrink-0 text-right font-mono text-body-strong tabular-nums">{quantity}</span>
+          <span className="min-w-0 truncate text-body">{cards.get(passcode)?.card.name ?? passcode}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

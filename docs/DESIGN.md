@@ -186,7 +186,7 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
     « Démon · Lien · Syntoniseur »), puis le pied, ordre constant — collection : set (filtre), langue,
     état, 1re éd. ; Database : `LOB-001` ou « n impressions », banlist, possession.
   - Plus d'un exemplaire (ou possédée plusieurs fois) : une pile de 1 ou 2 cartes derrière la tuile.
-  - **Survol ou focus** : la tuile se soulève, l'illustration zoome, une barre d'actions remplace prix
+  - **Survol ou focus** : la tuile se soulève (l'illustration ne zoome pas), une barre d'actions remplace prix
     et quantité — collection : − / + exemplaire (− désactivé au dernier), aperçu, modifier,
     Cardmarket ; Database : Ajouter, aperçu, Cardmarket.
   - **Sélection** (collection) : la case n'apparaît qu'au survol, puis sur toutes les tuiles dès
@@ -196,8 +196,11 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
     colonnes) : S a l'illustration carrée et un pied réduit (cadre, set, langue, état).
   - **États** : chargement (tuiles squelettes), image en cours ou absente du build web (aplat
     teinté du cadre), image introuvable (« Illustration non téléchargée »).
-  - **Aperçu de la carte entière** (clic ou Espace sur l'illustration, ou l'œil) : image complète,
-    puces, type, prix, actions de la page (Modifier ou Ajouter, Voir les exemplaires, Cardmarket) ;
+  - La rareté repose sur un fond opaque : lisible sur toute illustration.
+  - **Aperçu de la carte entière** (clic ou Espace sur l'illustration, ou l'œil) : image complète
+    (360 px, dialogue de 1040 px), rareté écrite en toutes lettres et set sur une ligne, langue,
+    état et quantité (ou cadre et possession) sur la suivante, type, attribut, niveau, ATK / DEF,
+    banlist et texte de la carte, prix, actions de la page (Modifier ou Ajouter, Voir les exemplaires, Cardmarket) ;
     ← / → passent à la carte précédente / suivante de la page, Échap ferme.
 - **Sélection** : la barre d'outils devient une barre contextuelle (« n exemplaires · valeur ») avec
   « Modifier en masse » (seuls les champs renseignés changent) et « Supprimer » (la baisse de
@@ -241,18 +244,20 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
 - **Decks — accueil** (« Mes decks ») : tri (modifié récemment, nom, valeur), « Importer un deck »,
   « Nouveau deck » ; une carte par deck : deux illustrations en éventail, nom (→ édition), état
   (« Valide · modifié … » ou le problème principal en warning, « Main incomplet : 23/40 »),
-  « Main n · Extra n · Side n », menu ⋯ (Ouvrir, Renommer, Dupliquer, Exporter, Supprimer) et en
+  « n cartes » (le Main deck ; les trois zones en infobulle), menu ⋯ (Ouvrir, Renommer, Dupliquer, Exporter, Supprimer) et en
   pied Possession `n/N`, Valeur (or), Genesys (`n pts`, « n interdites », — sans liste). Dans
   l'espace Decks, la barre latérale liste les decks à la place des filtres (vignette, nom,
-  `42 · 15 · 9`, « Avancé » ou le problème, point or tant que des modifications ne sont pas
+  « 40 cartes » (le Main deck), « Avancé » ou le problème, point or tant que des modifications ne sont pas
   enregistrées, icône de validité) ; la barre du haut cherche les cartes à ajouter, Annuler /
-  Rétablir agissent sur le deck ouvert (l'historique reste celui de la collection) et l'action
-  principale devient « Nouveau deck ».
-- **Decks — édition** : trois colonnes — barre latérale | deck | panneau Database (420 px).
-  En-tête : nom (renommé en place : Entrée garde, Échap renonce), « Deck valide » ou « n problèmes ▾ »
+  Rétablir agissent sur le deck ouvert (pas de bouton Historique : il ne concerne que la
+  collection) et l'action principale devient « Nouveau deck ».
+- **Decks — édition** : trois colonnes — barre latérale | deck | panneau Database (420 px par
+  défaut, redimensionnable par son bord gauche, mémorisé). « Retour à mes decks » au-dessus de
+  l'en-tête. En-tête : nom (renommé en place : Entrée garde, Échap renonce), « Deck valide » ou « n problèmes ▾ »
   (la liste en popover), « Modifications non enregistrées » / « Enregistré », Importer, Exporter,
   Dupliquer, ⋯ (Renommer, Supprimer), **Enregistrer** (Ctrl S, désactivé sans changement) ; format,
-  date de la banlist, et « Vérifier : Normal / Possession / Genesys ». Bandeau : composition (trois
+  date de la banlist, « Cartes / Liste » (une tuile par exemplaire, ou par zone la quantité et le
+  nom de chaque carte) et « Vérifier : Normal / Possession / Genesys ». Bandeau : composition (trois
   jauges, marque à 40 sur le Main, couleur selon l'état), possession, valeur (en or) remplacée par
   les points Genesys pendant cette vérification. Zones Main / Extra / Side : compteur `42 / 40–60`,
   répartition, « Trier » (type, niveau, nom), une tuile 74×108 par exemplaire, cadre pointillé
@@ -264,8 +269,9 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   est oubliée quand son dernier exemplaire quitte le deck. Jetons et cartes Compétence ne sont pas
   proposés par le panneau et sont refusés partout (ajout, dépôt, import).
   Le panneau : nombre de cartes trouvées, Tout / Monstres / Magies / Pièges / Extra, « Possédées
-  uniquement » (activé d'office pendant la vérification Possession), une ligne par carte avec son
-  compteur `n/max` (warning à la limite) et « + Main » (« + Extra » pour un monstre d'Extra) /
+  uniquement » (activé d'office pendant la vérification Possession), une ligne par carte : son nom
+  sur toute la largeur (deux lignes au plus), puis seulement ce qui compte pour un deck — compteur
+  `n/max` (warning à la limite), banlist ou points Genesys, exemplaires possédés — et « + Main » (« + Extra » pour un monstre d'Extra) /
   « + Side », désactivés quand la carte ne peut plus entrer.
 - **Decks — glisser-déposer** : depuis le panneau (copie) ou une tuile (déplacement, ordre). La
   carte suit le curseur (inclinée, anneau, « nom · n/max ») ; la zone visée prend une bordure

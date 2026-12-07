@@ -12,7 +12,11 @@ test.describe("Decks", () => {
     await openApp(page, { path: "/decks" });
     await expect(page.getByRole("heading", { name: "Mes decks", level: 1 })).toBeVisible();
     const card = page.getByRole("article").filter({ hasText: "Magicien Sombre — Héritage" });
-    await expect(card.getByText("Main 40 · Extra 6 · Side 3")).toBeVisible();
+    // The Main Deck's size only; the three in the tooltip.
+    await expect(card.getByText("40 cartes", { exact: true })).toHaveAttribute(
+      "title",
+      "Main deck : 40 · Extra : 6 · Side : 3",
+    );
     await expect(
       page
         .getByRole("article")
@@ -226,6 +230,24 @@ test.describe("Decks", () => {
     await expect(
       page.getByRole("complementary", { name: "Cartes à ajouter" }).getByText("Aucune carte ne correspond."),
     ).toBeVisible();
+  });
+
+  test("the deck shows as a list, has no collection history, and leads back to my decks", async ({ page }) => {
+    await openApp(page, { path: "/decks/0193a3c4-0000-7000-8000-00000000d002" });
+    await expect(page.getByRole("button", { name: "Historique" })).toHaveCount(0);
+    await page.getByRole("radio", { name: "Liste" }).click();
+    const list = page.getByRole("list", { name: "Main deck en liste" });
+    await expect(list.getByRole("listitem").first()).toHaveText(/^3\s*Dragon Blanc aux Yeux Bleus$/);
+    await page.getByRole("link", { name: "Retour à mes decks" }).click();
+    await expect(page.getByRole("heading", { name: "Mes decks", level: 1 })).toBeVisible();
+  });
+
+  test("the Database panel is resized by its edge", async ({ page }) => {
+    await openApp(page, { path: "/decks/0193a3c4-0000-7000-8000-00000000d002" });
+    const handle = page.getByRole("separator", { name: "Largeur du panneau Database" });
+    await handle.focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(handle).toHaveAttribute("aria-valuenow", "436");
   });
 
   test("a refused addition says why", async ({ page }) => {

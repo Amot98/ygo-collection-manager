@@ -14,7 +14,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { Link, useBlocker, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { FileQuestion, ServerCrash } from "lucide-react";
+import { ArrowLeft, FileQuestion, ServerCrash } from "lucide-react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Deck_Serialize as Deck, DeckInput_Deserialize as DeckInput } from "@/bindings";
@@ -441,6 +441,13 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
     >
       <div className="flex min-h-0 flex-1">
         <div className="@container flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-7 py-6">
+          <Link
+            to="/decks"
+            className="inline-flex items-center gap-2 self-start text-body-strong text-primary-text"
+          >
+            <ArrowLeft aria-hidden className="size-4" />
+            {t("decks.backToDecks")}
+          </Link>
           <DeckHeader
             name={present.name}
             onRename={(name) => apply(rename(name))}
@@ -464,6 +471,8 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
             onDelete={() => setDeleting(true)}
             check={check}
             onCheck={(next) => setSearch({ check: next === "normal" ? undefined : next, owned: undefined })}
+            view={search.view ?? "tiles"}
+            onView={(next) => setSearch({ view: next === "tiles" ? undefined : next })}
           />
           <DeckStats
             lists={lists}
@@ -497,6 +506,7 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
               owned={ownership.owned[zone]}
               preview={preview}
               cover={present.cover}
+              view={search.view ?? "tiles"}
               dragging={dragged !== null}
               actions={zoneActions}
             />

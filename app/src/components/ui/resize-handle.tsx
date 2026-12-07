@@ -4,8 +4,9 @@ import { cn } from "@/lib/cn";
 const STEP = 16;
 
 /**
- * A vertical splitter on the right edge of its (relative) parent: drag it, or focus it and use
- * ← → (Home / End for the limits); a double click restores the default width.
+ * A vertical splitter on the right edge of its (relative) parent — or its left edge, for a panel
+ * on the right of the window: drag it, or focus it and use ← → (Home / End for the limits); a
+ * double click restores the default width.
  */
 export function ResizeHandle({
   label,
@@ -14,6 +15,7 @@ export function ResizeHandle({
   max,
   onResize,
   onReset,
+  edge = "right",
   className,
 }: {
   label: string;
@@ -22,8 +24,11 @@ export function ResizeHandle({
   max: number;
   onResize: (value: number) => void;
   onReset: () => void;
+  /** Which edge of the parent it sits on: dragging away from the parent widens it. */
+  edge?: "right" | "left";
   className?: string;
 }) {
+  const sign = edge === "left" ? -1 : 1;
   const drag = useRef<{ x: number; value: number } | null>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -37,7 +42,7 @@ export function ResizeHandle({
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     if (!drag.current) return;
-    onResize(drag.current.value + e.clientX - drag.current.x);
+    onResize(drag.current.value + sign * (e.clientX - drag.current.x));
   };
   const end = (e: PointerEvent<HTMLDivElement>) => {
     if (!drag.current) return;
@@ -48,9 +53,9 @@ export function ResizeHandle({
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const next =
       e.key === "ArrowLeft"
-        ? value - STEP
+        ? value - sign * STEP
         : e.key === "ArrowRight"
-          ? value + STEP
+          ? value + sign * STEP
           : e.key === "Home"
             ? min
             : e.key === "End"
@@ -79,7 +84,8 @@ export function ResizeHandle({
       onDoubleClick={(e) => (e.stopPropagation(), onReset())}
       onClick={(e) => e.stopPropagation()}
       className={cn(
-        "group absolute top-0 -right-1.5 z-10 flex h-full w-3 cursor-col-resize touch-none justify-center select-none focus-visible:outline-offset-0",
+        "group absolute top-0 z-10 flex h-full w-3 cursor-col-resize touch-none justify-center select-none focus-visible:outline-offset-0",
+        edge === "left" ? "-left-1.5" : "-right-1.5",
         className,
       )}
     >

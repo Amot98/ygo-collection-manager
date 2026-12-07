@@ -5,6 +5,8 @@ export const QUICK_FILTERS = ["all", "monsters", "spells", "traps", "extra"] as 
 export type QuickFilter = (typeof QUICK_FILTERS)[number];
 export const CHECKS = ["normal", "ownership", "genesys"] as const;
 export type DeckCheck = (typeof CHECKS)[number];
+export const VIEWS = ["tiles", "list"] as const;
+export type DeckView = (typeof VIEWS)[number];
 
 const schema = z.object({
   q: z.string().optional(),
@@ -12,6 +14,8 @@ const schema = z.object({
   /** « Possédées uniquement »: on by default while the ownership check is on. */
   owned: z.boolean().optional(),
   check: z.enum(CHECKS).optional(),
+  /** One tile per copy, or a list of names and quantities. */
+  view: z.enum(VIEWS).optional(),
 });
 
 export type DeckSearch = z.infer<typeof schema>;

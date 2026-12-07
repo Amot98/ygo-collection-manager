@@ -133,9 +133,9 @@ function DeckRow({ deck, active, dirty }: { deck: DeckSummary; active: boolean; 
         <span className="flex items-center gap-2 text-caption text-fg-secondary">
           <span
             className="shrink-0 font-mono whitespace-nowrap tabular-nums"
-            title={t("decks.countsTitle", { ...deck.counts })}
+            title={t("decks.mainCountTitle", { ...deck.counts })}
           >
-            {t("decks.counts", { ...deck.counts })}
+            {t("decks.mainCount", { count: deck.counts.main })}
           </span>
           <span className={cn("truncate", problem && "text-warning")}>
             {problem ? issueSummary(t, problem) : t("decks.advanced")}

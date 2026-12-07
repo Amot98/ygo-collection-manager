@@ -126,8 +126,11 @@ function DeckCard({ deck }: { deck: DeckSummary }) {
               ? issueSummary(t, problem)
               : t("decks.validSince", { when: format.relative(deck.updatedAt) })}
           </span>
-          <span className="truncate font-mono text-caption whitespace-nowrap text-fg-secondary tabular-nums">
-            {t("decks.zonesLine", { ...deck.counts })}
+          <span
+            className="truncate font-mono text-caption whitespace-nowrap text-fg-secondary tabular-nums"
+            title={t("decks.mainCountTitle", { ...deck.counts })}
+          >
+            {t("decks.mainCount", { count: deck.counts.main })}
           </span>
         </div>
         <Menu>

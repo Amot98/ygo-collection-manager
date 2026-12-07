@@ -21,7 +21,7 @@ import { Kbd } from "@/components/ui/misc";
 import { SegmentedGroup } from "@/components/ui/toggle-group";
 import { issueText } from "@/features/decks/messages";
 import { NAME_MAX } from "@/features/decks/useDeckActions";
-import { CHECKS, type DeckCheck } from "@/features/decks/search";
+import { CHECKS, VIEWS, type DeckCheck, type DeckView } from "@/features/decks/search";
 import { useFormat } from "@/lib/format";
 import { cn } from "@/lib/cn";
 
@@ -48,6 +48,8 @@ export function DeckHeader({
   onDelete,
   check,
   onCheck,
+  view,
+  onView,
 }: {
   name: string;
   onRename: (name: string) => void;
@@ -67,6 +69,8 @@ export function DeckHeader({
   onDelete: () => void;
   check: DeckCheck;
   onCheck: (check: DeckCheck) => void;
+  view: DeckView;
+  onView: (view: DeckView) => void;
 }) {
   const { t } = useTranslation();
   const format = useFormat();
@@ -150,6 +154,14 @@ export function DeckHeader({
           · <Kbd>Ctrl S</Kbd> {t("decks.builder.saveShortcut")}
         </span>
         <span className="ml-auto flex shrink-0 items-center gap-2">
+          <SegmentedGroup
+            label={t("decks.builder.view")}
+            value={view}
+            onValueChange={onView}
+            options={VIEWS.map((value) => ({ value, label: t(`decks.builder.views.${value}`) }))}
+          />
+        </span>
+        <span className="flex shrink-0 items-center gap-2">
           <span className="text-caption font-semibold text-fg-secondary">{t("decks.builder.check")}</span>
           <SegmentedGroup
             label={t("decks.builder.check")}
