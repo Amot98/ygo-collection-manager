@@ -42,6 +42,21 @@ test.describe("Ma collection", () => {
     await expect(sets).toBeHidden();
   });
 
+  test("the rarities are named without their code, and « Inconnue » is not offered", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Ajouter une carte" }).click();
+    const sheet = await fillDarkMagician(page);
+    await expect(
+      sheet
+        .getByRole("radiogroup", { name: "Rareté" })
+        .getByRole("radio", { name: "Ultra Rare", exact: true }),
+    ).toBeVisible();
+    await sheet.getByRole("combobox", { name: "Set / code d'impression" }).fill("ZZZ");
+    await sheet.getByRole("combobox", { name: "Rareté" }).click();
+    await expect(page.getByRole("option", { name: "Ultra Rare", exact: true })).toBeVisible();
+    await expect(page.getByRole("option", { name: /Inconnue/ })).toHaveCount(0);
+  });
+
   test("a search narrows the estimated value and the cards to what it matches", async ({ page }) => {
     await openApp(page);
     const value = page.getByText("Valeur estimée", { exact: true }).locator("..");

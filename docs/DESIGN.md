@@ -154,7 +154,8 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   qu'avec un set.
 - **Formulaire** (panneau à droite) : nom (choix obligatoire dans la liste) ; langue | set (saisie
   libre, avec la liste déroulante des sets de la carte) ;
-  rareté (limitée au set) ; état (7 boutons) ; archétype ; quantité | prix | 1re édition ; prix du
+  rareté en toutes lettres, sans code (limitée au set ;
+  « Inconnue » n'est pas proposée) ; état (7 boutons) ; archétype ; quantité | prix | 1re édition ; prix du
   marché + « Utiliser ce prix » ; prix rapides ; commentaire. Pied : « Enregistrer les paramètres
   pour les cartes suivantes » (preset), Annuler, Ajouter, **Ajouter et continuer**, aide clavier.
 - **Historique** : du plus récent au plus ancien, type (icône et couleur), nombre de cartes,

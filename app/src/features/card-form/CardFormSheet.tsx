@@ -36,7 +36,7 @@ import { Alert, Kbd } from "@/components/ui/misc";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { SegmentedGroup } from "@/components/ui/toggle-group";
-import { CONDITION_DOT, CONDITIONS, LANGUAGES, RARITIES, RARITY_CODE } from "@/domain/vocabulary";
+import { CONDITION_DOT, CONDITIONS, LANGUAGES, RARITIES } from "@/domain/vocabulary";
 import { CardNameField, type PickedCard } from "@/features/card-form/CardNameField";
 import { useFormat } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -179,7 +179,10 @@ function CardForm({ target, onClose }: { target: CardFormTarget; onClose: () => 
   }, [detail.data]);
   const setCode = form.set.trim().toUpperCase();
   const knownRarities = printingSets.get(setCode)?.rarities;
-  const rarityOptions = (knownRarities?.length ? knownRarities : RARITIES) as readonly CollectionRarity[];
+  // « Inconnue » is not offered; a row that already has it keeps it.
+  const rarityOptions = (
+    (knownRarities?.length ? knownRarities : RARITIES) as readonly CollectionRarity[]
+  ).filter((r) => r !== "UNKNOWN" || form.rarity === "UNKNOWN");
   const setSuggestions = [...printingSets]
     .filter(
       ([code, entry]) =>
@@ -514,11 +517,7 @@ function CardForm({ target, onClose }: { target: CardFormTarget; onClose: () => 
                 className="flex-wrap"
                 options={rarityOptions.map((r) => ({
                   value: r,
-                  label: (
-                    <span title={t(`rarities.${r}`)}>
-                      <span className="font-mono">{RARITY_CODE[r]}</span> {t(`rarities.${r}`)}
-                    </span>
-                  ),
+                  label: t(`rarities.${r}`),
                 }))}
               />
             ) : (
@@ -529,7 +528,7 @@ function CardForm({ target, onClose }: { target: CardFormTarget; onClose: () => 
                 placeholder={t("form.rarity")}
                 options={rarityOptions.map((r) => ({
                   value: r,
-                  label: `${RARITY_CODE[r]} · ${t(`rarities.${r}`)}`,
+                  label: t(`rarities.${r}`),
                 }))}
               />
             )
