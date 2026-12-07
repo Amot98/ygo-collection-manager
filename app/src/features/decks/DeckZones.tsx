@@ -1,6 +1,15 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
-import { ArrowDownUp, Check, CircleCheck, Search, Trash2, TriangleAlert, Undo2 } from "lucide-react";
+import {
+  ArrowDownUp,
+  Check,
+  CircleCheck,
+  Image as ImageIcon,
+  Search,
+  Trash2,
+  TriangleAlert,
+  Undo2,
+} from "lucide-react";
 import { memo, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { AttributeIcon, LevelIndicator } from "@/components/domain/chips";
@@ -30,6 +39,8 @@ export type ZoneActions = {
   moveTo: (zone: Zone, index: number, to: Zone) => void;
   sort: (zone: Zone) => void;
   showInDatabase: (name: string) => void;
+  /** The card illustrating the deck; `null`: its first card again. */
+  setCover: (passcode: number | null) => void;
 };
 
 /** One zone: its title, size against its limits, what it holds, its copies, and a drop target. */
@@ -40,6 +51,7 @@ export function ZoneSection({
   check,
   owned,
   preview,
+  cover,
   dragging,
   actions,
 }: {
@@ -50,6 +62,8 @@ export function ZoneSection({
   /** Which copies the collection covers, in order (the ownership check). */
   owned: boolean[];
   preview: DropPreview | null;
+  /** The card chosen to illustrate the deck. */
+  cover: number | null;
   dragging: boolean;
   actions: ZoneActions;
 }) {
@@ -145,6 +159,7 @@ export function ZoneSection({
                 lists={lists}
                 check={check}
                 owned={owned[index] ?? false}
+                cover={cover === passcode}
                 dragging={dragging}
                 actions={actions}
                 focusAt={(i) => tiles.current[Math.max(0, Math.min(list.length - 1, i))]?.focus()}
@@ -180,6 +195,7 @@ const Tile = memo(function Tile({
   lists,
   check,
   owned,
+  cover,
   dragging,
   actions,
   focusAt,
@@ -192,6 +208,8 @@ const Tile = memo(function Tile({
   lists: DeckLists;
   check: DeckCheck;
   owned: boolean;
+  /** This card illustrates the deck. */
+  cover: boolean;
   dragging: boolean;
   actions: ZoneActions;
   focusAt: (index: number) => void;
@@ -228,7 +246,7 @@ const Tile = memo(function Tile({
           : check === "normal" && info && info.card.limit < 3
             ? `, ${t(`limits.${info.card.limit}`)}`
             : "";
-  const label = `${t("decks.tile.label", { name, zone: t(`decks.zones.${zone}`), index: copyIndex, total: copies })}${state}`;
+  const label = `${t("decks.tile.label", { name, zone: t(`decks.zones.${zone}`), index: copyIndex, total: copies })}${state}${cover ? `, ${t("decks.tile.cover")}` : ""}`;
   const target = info ? otherZone(info.card, zone) : "side";
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -288,6 +306,14 @@ const Tile = memo(function Tile({
             <CardThumb passcode={passcode} name={name} frame={info?.card.frame ?? null} size="tile" />
           </span>
           {check === "normal" && info && info.card.limit < 3 && <LimitBadge limit={info.card.limit} />}
+          {cover && (
+            <span
+              aria-hidden
+              className="absolute top-1 left-1 flex size-4.5 items-center justify-center rounded-full border border-accent bg-paper text-accent-text shadow-e2"
+            >
+              <ImageIcon className="size-3" />
+            </span>
+          )}
           {check === "ownership" && owned && (
             <span className="absolute top-1 right-1 flex size-4.5 items-center justify-center rounded-full border border-success bg-paper text-success shadow-e2">
               <Check aria-hidden className="size-3" />
@@ -342,6 +368,15 @@ const Tile = memo(function Tile({
             >
               <Trash2 aria-hidden className="size-4" />
               {t("decks.menu.removeOne")}
+            </MenuButton>
+            <MenuButton
+              onClick={() => {
+                actions.setCover(cover ? null : passcode);
+                setMenuOpen(false);
+              }}
+            >
+              <ImageIcon aria-hidden className="size-4" />
+              {cover ? t("decks.menu.uncover") : t("decks.menu.cover")}
             </MenuButton>
             <MenuButton
               onClick={() => {

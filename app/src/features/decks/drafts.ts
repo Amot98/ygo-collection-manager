@@ -12,8 +12,10 @@ export function readDraft(id: string | null): Snapshot | null {
     if (!raw) return null;
     const value = JSON.parse(raw) as Snapshot;
     const list = (v: unknown) => Array.isArray(v) && v.every((p) => Number.isInteger(p) && p > 0);
+    if (value && value.cover === undefined) value.cover = null;
     if (
       typeof value?.name !== "string" ||
+      (value.cover !== null && !Number.isInteger(value.cover)) ||
       !list(value.lists?.main) ||
       !list(value.lists?.extra) ||
       !list(value.lists?.side)

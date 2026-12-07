@@ -17,7 +17,7 @@ import { Link, useBlocker, useNavigate, useParams, useSearch } from "@tanstack/r
 import { FileQuestion, ServerCrash } from "lucide-react";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Deck, DeckInput } from "@/bindings";
+import type { Deck_Serialize as Deck, DeckInput_Deserialize as DeckInput } from "@/bindings";
 import { toCoreError } from "@/api/core";
 import { notifyFailure, notifyInfo, notifySuccess } from "@/api/notify";
 import {
@@ -52,6 +52,7 @@ import {
   rename,
   replaceZone,
   sameSnapshot,
+  setCover,
   type Snapshot,
 } from "@/features/decks/editor";
 import { refusalText } from "@/features/decks/messages";
@@ -159,8 +160,12 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
   const initial = useMemo<Snapshot>(
     () =>
       saved
-        ? { name: saved.name, lists: { main: saved.main, extra: saved.extra, side: saved.side } }
-        : { name: t("decks.defaultName"), lists: emptyLists() },
+        ? {
+            name: saved.name,
+            cover: saved.cover ?? null,
+            lists: { main: saved.main, extra: saved.extra, side: saved.side },
+          }
+        : { name: t("decks.defaultName"), cover: null, lists: emptyLists() },
     // Only at opening: the editor owns the working copy from then on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
@@ -259,6 +264,7 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
       },
       sort: (zone) => apply(replaceZone(zone, sortZone(lists[zone], cards))),
       showInDatabase: (name) => setSearch({ q: `"${name}"`, kind: "all", owned: false }),
+      setCover: (passcode) => apply(setCover(passcode)),
     }),
     [apply, lists, cards, refuse, t, setSearch],
   );
@@ -268,13 +274,21 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
   const saving = create.isPending || saveDeck.isPending;
   const retry = useRef<() => void>(() => undefined);
   const save = useCallback(async (): Promise<boolean> => {
-    const input: DeckInput = { name: present.name.trim() || t("decks.defaultName"), ...present.lists };
+    const input: DeckInput = {
+      name: present.name.trim() || t("decks.defaultName"),
+      cover: present.cover,
+      ...present.lists,
+    };
     try {
       if (id) {
         const deck = await saveDeck.mutateAsync({ id, deck: input });
         dispatch({
           type: "saved",
-          snapshot: { name: deck.name, lists: { main: deck.main, extra: deck.extra, side: deck.side } },
+          snapshot: {
+            name: deck.name,
+            cover: deck.cover ?? null,
+            lists: { main: deck.main, extra: deck.extra, side: deck.side },
+          },
         });
         clearDraft(id);
       } else {
@@ -482,6 +496,7 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
               check={check}
               owned={ownership.owned[zone]}
               preview={preview}
+              cover={present.cover}
               dragging={dragged !== null}
               actions={zoneActions}
             />

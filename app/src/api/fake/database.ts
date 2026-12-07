@@ -303,9 +303,9 @@ export class FakeDatabase {
     });
   }
 
-  /** Whether the Database holds this passcode. */
-  has(passcode: number): boolean {
-    return this.cards.some((c) => c.passcode === passcode);
+  /** The card's frame; `null`: the Database does not hold it. */
+  frameOf(passcode: number): Card["frame"] | null {
+    return this.cards.find((c) => c.passcode === passcode)?.frame ?? null;
   }
 
   /** When the Genesys list was imported; `null`: never. */

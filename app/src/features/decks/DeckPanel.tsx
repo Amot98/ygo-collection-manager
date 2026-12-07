@@ -14,7 +14,7 @@ import { CardThumb } from "@/components/domain/CardThumb";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { Switch } from "@/components/ui/switch";
-import { FRAME_COLOR, MONSTER_FRAMES } from "@/domain/vocabulary";
+import { FRAME_COLOR, FRAMES, MONSTER_FRAMES } from "@/domain/vocabulary";
 import { listener, rowId, type DragSource } from "@/features/decks/dnd";
 import {
   canAdd,
@@ -55,7 +55,8 @@ function panelQuery(
             ? ["SPELL"]
             : kind === "traps"
               ? ["TRAP"]
-              : [],
+              : // Tokens and Skill cards never go in a deck: the panel does not offer them.
+                FRAMES.filter((f) => f !== "TOKEN" && f !== "SKILL"),
       extra: kind === "monsters" ? false : kind === "extra" ? true : null,
     },
   };
@@ -284,7 +285,11 @@ const PanelRow = memo(function PanelRow({
                 variant="outlined"
                 size="sm"
                 className="px-2.5"
-                disabled={refused?.reason === "copies" || refused?.reason === "banned"}
+                disabled={
+                  refused?.reason === "copies" ||
+                  refused?.reason === "banned" ||
+                  refused?.reason === "notPlayable"
+                }
                 aria-label={t("decks.panel.addLabel", { name: card.name, zone: t(`decks.zoneTo.${zone}`) })}
                 onClick={() => onAdd(info, requested)}
               >

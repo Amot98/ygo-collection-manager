@@ -37,6 +37,9 @@ export const ZONE_MAX: Record<Zone, number> = {
 export const emptyLists = (): DeckLists => ({ main: [], extra: [], side: [] });
 export const allCopies = (deck: DeckLists) => [...deck.main, ...deck.extra, ...deck.side];
 
+/** Tokens and Skill cards are never part of a deck. */
+export const isPlayable = (card: Card) => card.frame !== "TOKEN" && card.frame !== "SKILL";
+
 /** Link and Pendulum monsters are not played in Genesys. */
 export const forbiddenInGenesys = (card: Card) => card.frame === "LINK" || card.pendulum;
 
@@ -62,6 +65,7 @@ export function resolveZone(card: Card, requested: Zone): Zone {
 }
 
 export type AddRefusal =
+  | { reason: "notPlayable" }
   | { reason: "copies"; max: number; counts: Copies }
   | { reason: "banned" }
   | { reason: "zoneFull"; zone: Zone; max: number }
@@ -78,6 +82,7 @@ export function canAdd(
   { moving = false }: { moving?: boolean } = {},
 ): { zone: Zone; refusal: AddRefusal | null } {
   const zone = resolveZone(card, requested);
+  if (!isPlayable(card)) return { zone, refusal: { reason: "notPlayable" } };
   if (requested === "extra" && !card.extra) return { zone, refusal: { reason: "wrongZone", zone: "extra" } };
   const max = maxCopies(card);
   const counts = countCopies(deck, card.passcode);

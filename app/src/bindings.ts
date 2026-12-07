@@ -91,11 +91,11 @@ export const commands = {
 	 *  ownership, value, Genesys points).
 	 */
 	listDecks: (options?: InvokeOptions) => __TAURI_INVOKE<DeckSummary_Serialize[]>("list_decks", undefined, options),
-	getDeck: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Deck>("get_deck", { id }, options),
-	createDeck: (deck: DeckInput, options?: InvokeOptions) => __TAURI_INVOKE<Deck>("create_deck", { deck }, options),
-	updateDeck: (id: string, deck: DeckInput, options?: InvokeOptions) => __TAURI_INVOKE<Deck>("update_deck", { id, deck }, options),
+	getDeck: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Deck_Serialize>("get_deck", { id }, options),
+	createDeck: (deck: DeckInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Deck_Serialize>("create_deck", { deck }, options),
+	updateDeck: (id: string, deck: DeckInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Deck_Serialize>("update_deck", { id, deck }, options),
 	/**  A copy of the deck, named by the window (« Copie de … »). */
-	duplicateDeck: (id: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<Deck>("duplicate_deck", { id, name }, options),
+	duplicateDeck: (id: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<Deck_Serialize>("duplicate_deck", { id, name }, options),
 	deleteDeck: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_deck", { id }, options),
 	/**
 	 *  The cards behind these passcodes (at most 500), each once, with the copies owned and the
@@ -894,16 +894,7 @@ export type DatabaseStatus_Serialize = {
 };
 
 /**  A deck as saved. */
-export type Deck = {
-	id: string,
-	name: string,
-	/**  Passcodes, one per copy, in display order. */
-	main: number[],
-	extra: number[],
-	side: number[],
-	createdAt: string,
-	updatedAt: string,
-};
+export type Deck = Deck_Serialize | Deck_Deserialize;
 
 /**
  *  A card as the deck builder shows it: the Database card, the copies owned (every printing) and
@@ -938,9 +929,25 @@ export type DeckCounts = {
 };
 
 /**  What the window sends to create or save a deck. */
-export type DeckInput = {
+export type DeckInput = DeckInput_Serialize | DeckInput_Deserialize;
+
+/**  What the window sends to create or save a deck. */
+export type DeckInput_Deserialize = {
 	/**  1–64 characters once trimmed; several decks may share a name. */
 	name: string,
+	/**  One of the deck's cards, to illustrate it; absent or `null`: its first card. */
+	cover?: number | null,
+	main: number[],
+	extra: number[],
+	side: number[],
+};
+
+/**  What the window sends to create or save a deck. */
+export type DeckInput_Serialize = {
+	/**  1–64 characters once trimmed; several decks may share a name. */
+	name: string,
+	/**  One of the deck's cards, to illustrate it; absent or `null`: its first card. */
+	cover?: number | null,
 	main: number[],
 	extra: number[],
 	side: number[],
@@ -967,7 +974,7 @@ export type DeckSummary_Deserialize = {
 	counts: DeckCounts,
 	/**  Every problem in the Advanced format; none: the deck is valid. */
 	issues: DeckIssue[],
-	/**  The first card of the Main Deck (or of the Extra, then the Side, when it is empty). */
+	/**  The card chosen to illustrate the deck, or its first card (Main, then Extra, then Side). */
 	coverPasscode?: number | null,
 	/**  The first card of the Extra Deck, the second image of the fan. */
 	secondPasscode?: number | null,
@@ -989,7 +996,7 @@ export type DeckSummary_Serialize = {
 	counts: DeckCounts,
 	/**  Every problem in the Advanced format; none: the deck is valid. */
 	issues: DeckIssue[],
-	/**  The first card of the Main Deck (or of the Extra, then the Side, when it is empty). */
+	/**  The card chosen to illustrate the deck, or its first card (Main, then Extra, then Side). */
 	coverPasscode: number | null,
 	/**  The first card of the Extra Deck, the second image of the fan. */
 	secondPasscode: number | null,
@@ -1000,6 +1007,34 @@ export type DeckSummary_Serialize = {
 	genesysPoints: number | null,
 	/**  Copies Genesys forbids (Link and Pendulum monsters). */
 	genesysForbidden: number,
+};
+
+/**  A deck as saved. */
+export type Deck_Deserialize = {
+	id: string,
+	name: string,
+	/**  The card chosen to illustrate the deck, one of its own; `None`: its first card. */
+	cover?: number | null,
+	/**  Passcodes, one per copy, in display order. */
+	main: number[],
+	extra: number[],
+	side: number[],
+	createdAt: string,
+	updatedAt: string,
+};
+
+/**  A deck as saved. */
+export type Deck_Serialize = {
+	id: string,
+	name: string,
+	/**  The card chosen to illustrate the deck, one of its own; `None`: its first card. */
+	cover: number | null,
+	/**  Passcodes, one per copy, in display order. */
+	main: number[],
+	extra: number[],
+	side: number[],
+	createdAt: string,
+	updatedAt: string,
 };
 
 export type ErrorCode = "VALIDATION" | "NOT_FOUND" | "CONFLICT_PRINTING" | "STALE_VERSION" | "NOTHING_TO_UNDO" | "NOTHING_TO_REDO" | "IMPORT_RUNNING" | "IMPORT_NOT_CANCELLABLE" | "CSV_EMPTY" | "CSV_MISSING_COLUMNS" | "CSV_INVALID_ROWS" | "CSV_ENCODING" | "PRICE_FILE_WRONG_KIND" | "PRICE_FILE_UNREADABLE" | "SETTINGS_FILE_INVALID" | "UPSTREAM_UNAVAILABLE" | "UPSTREAM_NOT_FOUND" | "FILE_IO" | "DATABASE_TOO_NEW" | "UPDATE_FAILED" | "INTERNAL";

@@ -2,7 +2,12 @@
  * The simulated decks: saved in memory, summarised with the deck builder's own rules (the core
  * applies the same ones in Rust), refused on structure only — as `crates/ygo-core/src/decks`.
  */
-import type { CardLanguage, Deck, DeckInput, DeckSummary_Serialize as DeckSummary } from "@/bindings";
+import type {
+  CardLanguage,
+  Deck_Serialize as Deck,
+  DeckInput_Deserialize as DeckInput,
+  DeckSummary_Serialize as DeckSummary,
+} from "@/bindings";
 import { CoreError } from "@/api/core";
 import type { FakeDatabase } from "@/api/fake/database";
 import {
@@ -42,6 +47,7 @@ function sampleDecks(): Deck[] {
     {
       id: "0193a3c4-0000-7000-8000-00000000d001",
       name: "Magicien Sombre — Héritage",
+      cover: 38033121, // Dark Magician Girl
       main: legalMain,
       extra: [...copies(6983839, 2), 44508094, 23995346, 86066372, 63288573],
       side: [...copies(16178681, 2), 27204311],
@@ -51,6 +57,7 @@ function sampleDecks(): Deck[] {
     {
       id: "0193a3c4-0000-7000-8000-00000000d002",
       name: "Yeux Bleus classique",
+      cover: null,
       main: [...copies(89631139, 3), ...legalMain.slice(3, 40)],
       extra: copies(23995346, 2),
       side: [],
@@ -60,6 +67,7 @@ function sampleDecks(): Deck[] {
     {
       id: "0193a3c4-0000-7000-8000-00000000d003",
       name: "Brouillon sans titre",
+      cover: null,
       main: legalMain.slice(0, 23),
       extra: [],
       side: [],
@@ -98,6 +106,10 @@ export class FakeDecks {
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id))
       .map((deck) => {
         const report = genesysReport(deck, cards);
+        const front =
+          deck.cover !== null && allCopies(deck).includes(deck.cover)
+            ? deck.cover
+            : (allCopies(deck)[0] ?? null);
         return {
           id: deck.id,
           name: deck.name,
@@ -105,8 +117,8 @@ export class FakeDecks {
           updatedAt: deck.updatedAt,
           counts: { main: deck.main.length, extra: deck.extra.length, side: deck.side.length },
           issues: validateDeck(deck, cards),
-          coverPasscode: allCopies(deck)[0] ?? null,
-          secondPasscode: deck.extra[0] ?? deck.main[1] ?? null,
+          coverPasscode: front,
+          secondPasscode: [...deck.extra, ...deck.main].find((p) => p !== front) ?? null,
           owned: { owned: allocateOwnership(deck, cards).ownedCount, total: allCopies(deck).length },
           valueCents: priced ? valueCents(deck, cards) : null,
           genesysPoints: genesysKnown ? report.points : null,
@@ -141,8 +153,8 @@ export class FakeDecks {
   }
 
   duplicate(id: string, name: string, now: string): Deck {
-    const { main, extra, side } = this.get(id);
-    return this.create({ name: name.trim().slice(0, NAME_MAX), main, extra, side }, now);
+    const { main, extra, side, cover } = this.get(id);
+    return this.create({ name: name.trim().slice(0, NAME_MAX), cover, main, extra, side }, now);
   }
 
   delete(id: string): null {
@@ -162,7 +174,7 @@ export class FakeDecks {
     return null;
   }
 
-  private validated(input: DeckInput): DeckInput {
+  private validated(input: DeckInput): Omit<Deck, "id" | "createdAt" | "updatedAt"> {
     const fields: { path: string; code: string; value?: string }[] = [];
     const name = input.name.trim();
     if (!name) fields.push({ path: "name", code: "required" });
@@ -172,16 +184,22 @@ export class FakeDecks {
       if (input[zone].length > ZONE_MAX[zone])
         fields.push({ path: zone, code: "too_many", value: String(ZONE_MAX[zone]) });
       input[zone].forEach((passcode, i) => {
-        if (!this.database.has(passcode))
+        const frame = this.database.frameOf(passcode);
+        if (frame === null)
           fields.push({ path: `${zone}[${i}]`, code: "unknown_card", value: String(passcode) });
+        else if (frame === "TOKEN" || frame === "SKILL")
+          fields.push({ path: `${zone}[${i}]`, code: "not_playable", value: String(passcode) });
       });
     }
+    const cover = input.cover ?? null;
+    if (cover !== null && ![...input.main, ...input.extra, ...input.side].includes(cover))
+      fields.push({ path: "cover", code: "not_in_deck", value: String(cover) });
     if (fields.length)
       throw new CoreError({
         code: "VALIDATION",
         message: fields.map((f) => `${f.path}: ${f.code}`).join("; "),
         fields,
       });
-    return { name, main: [...input.main], extra: [...input.extra], side: [...input.side] };
+    return { name, cover, main: [...input.main], extra: [...input.extra], side: [...input.side] };
   }
 }

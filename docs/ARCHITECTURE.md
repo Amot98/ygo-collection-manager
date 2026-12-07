@@ -55,6 +55,8 @@ Choix de comportement à connaître :
 - **Decks** : un deck invalide s'enregistre (brouillon), signalé partout. Le cœur ne refuse que la
   structure (nom, 60 / 15 / 15 au plus, passcodes connus). Pas de journal : le deck builder a sa
   propre pile Annuler/Rétablir pendant l'édition, et « Annuler » une suppression recrée le deck.
+- **Cartes d'un deck** : jamais de jeton ni de carte Compétence (refusés par le cœur, ignorés à
+  l'import). La couverture choisie est une carte du deck ; sans elle, la première carte.
 - **Possession d'un deck** : les exemplaires possédés (toutes impressions) vont au Main, puis à
   l'Extra, puis au Side, dans l'ordre d'affichage.
 

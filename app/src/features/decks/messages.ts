@@ -46,6 +46,8 @@ export function refusalText(t: TFunction, refusal: AddRefusal, name: string): st
         .join(" · ");
       return t("decks.refusal.copies", { name, count: refusal.counts.total, where, max: refusal.max });
     }
+    case "notPlayable":
+      return t("decks.refusal.notPlayable", { name });
     case "banned":
       return t("decks.refusal.banned", { name });
     case "zoneFull":

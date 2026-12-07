@@ -38,6 +38,7 @@ const MONSTER: u32 = 46986414;
 const SPELL: u32 = 55144522;
 const XYZ: u32 = 84013237;
 const LINK: u32 = 1861629;
+const TOKEN: u32 = 79979666;
 
 fn core() -> (tempfile::TempDir, Core) {
     let dir = tempfile::tempdir().unwrap();
@@ -51,6 +52,7 @@ fn core() -> (tempfile::TempDir, Core) {
                     row(SPELL, "Pot of Greed", Frame::SPELL, 0),
                     row(XYZ, "Number 39: Utopia", Frame::XYZ, 3),
                     row(LINK, "Decode Talker", Frame::LINK, 3),
+                    row(TOKEN, "Bubble Token", Frame::TOKEN, 3),
                 ],
             )
         })
@@ -61,6 +63,7 @@ fn core() -> (tempfile::TempDir, Core) {
 fn input(name: &str, main: Vec<u32>, extra: Vec<u32>, side: Vec<u32>) -> DeckInput {
     DeckInput {
         name: name.into(),
+        cover: None,
         main,
         extra,
         side,
@@ -249,4 +252,65 @@ fn summaries_count_ownership_value_and_genesys() {
     assert_eq!(shown[0].card.genesys_points, 50);
     assert_eq!(shown[1].owned, 2);
     assert_eq!(shown[1].price_cents, None);
+}
+
+#[test]
+fn tokens_and_skills_never_go_in_a_deck() {
+    let (_dir, core) = core();
+    let error = decks::create(
+        core.db(),
+        input("Jetons", vec![MONSTER, TOKEN], vec![], vec![]),
+    )
+    .unwrap_err();
+    assert_eq!(error.code, ErrorCode::Validation);
+    assert_eq!(
+        (error.fields[0].path.as_str(), error.fields[0].code.as_str()),
+        ("main[1]", "not_playable")
+    );
+}
+
+#[test]
+fn the_cover_is_one_of_the_deck_s_cards_and_illustrates_it() {
+    let (_dir, core) = core();
+    let first = decks::create(
+        core.db(),
+        input("Sans couverture", vec![MONSTER, SPELL], vec![XYZ], vec![]),
+    )
+    .unwrap();
+    assert_eq!(first.cover, None);
+    let covered = decks::update(
+        core.db(),
+        &first.id,
+        DeckInput {
+            cover: Some(XYZ),
+            ..input("Couverture", vec![MONSTER, SPELL], vec![XYZ], vec![])
+        },
+    )
+    .unwrap();
+    assert_eq!(covered.cover, Some(XYZ));
+    let summary = &decks::list(core.db()).unwrap()[0];
+    assert_eq!(
+        (summary.cover_passcode, summary.second_passcode),
+        (Some(XYZ), Some(MONSTER))
+    );
+    assert_eq!(
+        decks::duplicate(core.db(), &first.id, "Copie")
+            .unwrap()
+            .cover,
+        Some(XYZ)
+    );
+
+    let error = decks::update(
+        core.db(),
+        &first.id,
+        DeckInput {
+            cover: Some(LINK),
+            ..input("Ailleurs", vec![MONSTER], vec![], vec![])
+        },
+    )
+    .unwrap_err();
+    assert_eq!(
+        (error.fields[0].path.as_str(), error.fields[0].code.as_str()),
+        ("cover", "not_in_deck")
+    );
 }

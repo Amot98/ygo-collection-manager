@@ -202,6 +202,32 @@ test.describe("Decks", () => {
     await expect(decks.getByRole("link", { name: /^Copie de Yeux Bleus 2027/ })).toBeVisible();
   });
 
+  test("a card chosen to illustrate the deck becomes its cover in the lists", async ({ page }) => {
+    await openApp(page, { path: "/decks/0193a3c4-0000-7000-8000-00000000d002" });
+    const main = page.getByRole("region", { name: "Main deck" });
+    await main.getByRole("button", { name: /^Kuriboh, Main deck, exemplaire 1 sur 3/ }).click();
+    await page.getByRole("button", { name: "Illustrer le deck avec cette carte" }).click();
+    await expect(
+      main.getByRole("button", { name: /^Kuriboh, Main deck, exemplaire 1 sur 3.*illustration du deck/ }),
+    ).toBeVisible();
+    await page.keyboard.press("Control+s");
+    await expect(page.getByText("Deck enregistré")).toBeVisible();
+    await page.getByRole("link", { name: /^Decks/ }).click();
+    // The deck card's fan shows the cover in front (its artwork is named after the card).
+    await expect(page.getByRole("article").filter({ hasText: "Yeux Bleus classique" })).toBeVisible();
+  });
+
+  test("Tokens and Skill cards are not offered", async ({ page }) => {
+    await openApp(page, { path: "/decks/nouveau" });
+    await page.getByRole("textbox", { name: "Nom du deck" }).press("Escape");
+    const search = page.getByRole("searchbox", { name: "Rechercher une carte à ajouter au deck…" });
+    await search.fill("Bubble");
+    await search.press("Enter");
+    await expect(
+      page.getByRole("complementary", { name: "Cartes à ajouter" }).getByText("Aucune carte ne correspond."),
+    ).toBeVisible();
+  });
+
   test("a refused addition says why", async ({ page }) => {
     await openApp(page, { path: `/decks/${DARK_MAGICIAN}` });
     const search = page.getByRole("searchbox", { name: "Rechercher une carte à ajouter au deck…" });

@@ -258,7 +258,11 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   répartition, « Trier » (type, niveau, nom), une tuile 74×108 par exemplaire, cadre pointillé
   « Glissez des cartes ici » quand elle est vide. Une tuile ouvre son menu au clic, au clic droit
   ou à Entrée (aperçu, Déplacer vers le Side / le Main — **S** —, Retirer un exemplaire — **Suppr**
-  —, Voir dans la Database, Retirer les n exemplaires) ; les flèches passent d'une tuile à l'autre.
+  —, Illustrer le deck avec cette carte, Voir dans la Database, Retirer les n exemplaires) ; les
+  flèches passent d'une tuile à l'autre. La carte qui illustre le deck porte une pastille et devient
+  la couverture de la liste et de l'éventail de « Mes decks » (sans choix : la première carte) ; elle
+  est oubliée quand son dernier exemplaire quitte le deck. Jetons et cartes Compétence ne sont pas
+  proposés par le panneau et sont refusés partout (ajout, dépôt, import).
   Le panneau : nombre de cartes trouvées, Tout / Monstres / Magies / Pièges / Extra, « Possédées
   uniquement » (activé d'office pendant la vérification Possession), une ligne par carte avec son
   compteur `n/max` (warning à la limite) et « + Main » (« + Extra » pour un monstre d'Extra) /

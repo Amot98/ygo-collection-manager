@@ -67,6 +67,8 @@ impl DeckZone {
 pub struct Deck {
     pub id: String,
     pub name: String,
+    /// The card chosen to illustrate the deck, one of its own; `None`: its first card.
+    pub cover: Option<u32>,
     /// Passcodes, one per copy, in display order.
     pub main: Vec<u32>,
     pub extra: Vec<u32>,
@@ -81,6 +83,10 @@ pub struct Deck {
 pub struct DeckInput {
     /// 1–64 characters once trimmed; several decks may share a name.
     pub name: String,
+    /// One of the deck's cards, to illustrate it; absent or `null`: its first card.
+    #[serde(default)]
+    #[specta(optional)]
+    pub cover: Option<u32>,
     pub main: Vec<u32>,
     pub extra: Vec<u32>,
     pub side: Vec<u32>,
@@ -111,7 +117,7 @@ pub struct DeckSummary {
     pub counts: DeckCounts,
     /// Every problem in the Advanced format; none: the deck is valid.
     pub issues: Vec<DeckIssue>,
-    /// The first card of the Main Deck (or of the Extra, then the Side, when it is empty).
+    /// The card chosen to illustrate the deck, or its first card (Main, then Extra, then Side).
     pub cover_passcode: Option<u32>,
     /// The first card of the Extra Deck, the second image of the fan.
     pub second_passcode: Option<u32>,
@@ -139,7 +145,7 @@ pub struct DeckCard {
 pub fn list(db: &Db) -> AppResult<Vec<DeckSummary>> {
     db.read(|conn| {
         let mut statement = conn.prepare(
-            "select id, name, created_at, updated_at from decks order by updated_at desc, id",
+            "select id, name, created_at, updated_at, cover_passcode from decks order by updated_at desc, id",
         )?;
         let decks = statement
             .query_map([], |row| {
@@ -148,15 +154,16 @@ pub fn list(db: &Db) -> AppResult<Vec<DeckSummary>> {
                     row.get(1)?,
                     row.get(2)?,
                     row.get(3)?,
+                    row.get::<_, Option<u32>>(4)?,
                 ))
             })?
-            .collect::<Result<Vec<(String, String, String, String)>, _>>()?;
+            .collect::<Result<Vec<(String, String, String, String, Option<u32>)>, _>>()?;
         let mut all = Vec::with_capacity(decks.len());
-        for (id, name, created_at, updated_at) in decks {
+        for (id, name, created_at, updated_at, cover) in decks {
             let lists = lists(conn, &id)?;
-            all.push((id, name, created_at, updated_at, lists));
+            all.push((id, name, created_at, updated_at, cover, lists));
         }
-        let mut passcodes: Vec<u32> = all.iter().flat_map(|d| d.4.all()).collect();
+        let mut passcodes: Vec<u32> = all.iter().flat_map(|d| d.5.all()).collect();
         passcodes.sort_unstable();
         passcodes.dedup();
         let cards = rule_cards(conn, &passcodes)?;
@@ -164,12 +171,13 @@ pub fn list(db: &Db) -> AppResult<Vec<DeckSummary>> {
         let genesys_known = database_store::genesys_imported_at(conn)?.is_some();
         Ok(all
             .into_iter()
-            .map(|(id, name, created_at, updated_at, lists)| {
+            .map(|(id, name, created_at, updated_at, cover, lists)| {
                 summary(
                     id,
                     name,
                     created_at,
                     updated_at,
+                    cover,
                     &lists,
                     &cards,
                     priced,
@@ -186,12 +194,16 @@ fn summary(
     name: String,
     created_at: String,
     updated_at: String,
+    cover: Option<u32>,
     lists: &Lists,
     cards: &HashMap<u32, RuleCard>,
     priced: bool,
     genesys_known: bool,
 ) -> DeckSummary {
     let (points, forbidden) = rules::genesys(lists, cards);
+    let front = cover
+        .filter(|&c| lists.all().any(|p| p == c))
+        .or_else(|| lists.all().next());
     DeckSummary {
         id,
         name,
@@ -203,8 +215,13 @@ fn summary(
             side: lists.side.len() as u32,
         },
         issues: rules::validate(lists, cards),
-        cover_passcode: lists.all().next(),
-        second_passcode: lists.extra.first().or_else(|| lists.main.get(1)).copied(),
+        cover_passcode: front,
+        second_passcode: lists
+            .extra
+            .iter()
+            .chain(&lists.main)
+            .copied()
+            .find(|&p| Some(p) != front),
         owned: DeckOwned {
             owned: rules::owned_copies(lists, cards),
             total: lists.len() as u32,
@@ -225,8 +242,8 @@ pub fn create(db: &Db, input: DeckInput) -> AppResult<Deck> {
         let id = uuid::Uuid::now_v7().to_string();
         let now = now();
         tx.execute(
-            "insert into decks (id, name, created_at, updated_at) values (?1, ?2, ?3, ?3)",
-            params![id, input.name, now],
+            "insert into decks (id, name, cover_passcode, created_at, updated_at) values (?1, ?2, ?3, ?4, ?4)",
+            params![id, input.name, input.cover, now],
         )?;
         write_lists(tx, &id, &input)?;
         find(tx, &id)?.ok_or_else(|| missing(&id))
@@ -237,8 +254,8 @@ pub fn update(db: &Db, id: &str, input: DeckInput) -> AppResult<Deck> {
     db.write(|tx| {
         let input = validated(tx, input)?;
         let changed = tx.execute(
-            "update decks set name = ?2, updated_at = ?3 where id = ?1",
-            params![id, input.name, now()],
+            "update decks set name = ?2, cover_passcode = ?3, updated_at = ?4 where id = ?1",
+            params![id, input.name, input.cover, now()],
         )?;
         if changed == 0 {
             return Err(missing(id));
@@ -257,6 +274,7 @@ pub fn duplicate(db: &Db, id: &str, name: &str) -> AppResult<Deck> {
         db,
         DeckInput {
             name,
+            cover: original.cover,
             main: original.main,
             extra: original.extra,
             side: original.side,
@@ -329,7 +347,7 @@ fn missing(id: &str) -> AppError {
 fn find(conn: &Connection, id: &str) -> AppResult<Option<Deck>> {
     let row = conn
         .query_row(
-            "select id, name, created_at, updated_at from decks where id = ?1",
+            "select id, name, created_at, updated_at, cover_passcode from decks where id = ?1",
             [id],
             |row| {
                 Ok((
@@ -337,17 +355,19 @@ fn find(conn: &Connection, id: &str) -> AppResult<Option<Deck>> {
                     row.get::<_, String>(1)?,
                     row.get::<_, String>(2)?,
                     row.get::<_, String>(3)?,
+                    row.get::<_, Option<u32>>(4)?,
                 ))
             },
         )
         .optional()?;
-    let Some((id, name, created_at, updated_at)) = row else {
+    let Some((id, name, created_at, updated_at, cover)) = row else {
         return Ok(None);
     };
     let Lists { main, extra, side } = lists(conn, &id)?;
     Ok(Some(Deck {
         id,
         name,
+        cover,
         main,
         extra,
         side,
@@ -395,7 +415,8 @@ fn zone_of(input: &DeckInput, zone: DeckZone) -> &[u32] {
     }
 }
 
-/// The structure only: a name, zones no larger than the game allows, cards the Database knows.
+/// The structure only: a name, zones no larger than the game allows, cards the Database knows and
+/// that a deck can hold (not a Token or a Skill), a cover among the deck's own cards.
 fn validated(conn: &Connection, mut input: DeckInput) -> AppResult<DeckInput> {
     let mut errors = Vec::new();
     input.name = input.name.trim().to_owned();
@@ -415,13 +436,28 @@ fn validated(conn: &Connection, mut input: DeckInput) -> AppResult<DeckInput> {
             errors.push(FieldError::new(path, "too_many").with_value(zone.max().to_string()));
         }
         for (i, &passcode) in list.iter().enumerate() {
-            if passcode == 0 || !database_store::card_exists(conn, passcode)? {
-                errors.push(
-                    FieldError::new(format!("{path}[{i}]"), "unknown_card")
-                        .with_value(passcode.to_string()),
-                );
-            }
+            let frame: Option<Frame> = conn
+                .prepare_cached("select frame from cards where passcode = ?1")?
+                .query_row([passcode], |row| row.get(0))
+                .optional()?;
+            let code = match frame {
+                None => "unknown_card",
+                Some(Frame::TOKEN | Frame::SKILL) => "not_playable",
+                Some(_) => continue,
+            };
+            errors.push(
+                FieldError::new(format!("{path}[{i}]"), code).with_value(passcode.to_string()),
+            );
         }
+    }
+    if let Some(cover) = input.cover
+        && !zone_of(&input, DeckZone::Main)
+            .iter()
+            .chain(zone_of(&input, DeckZone::Extra))
+            .chain(zone_of(&input, DeckZone::Side))
+            .any(|&p| p == cover)
+    {
+        errors.push(FieldError::new("cover", "not_in_deck").with_value(cover.to_string()));
     }
     if errors.is_empty() {
         Ok(input)

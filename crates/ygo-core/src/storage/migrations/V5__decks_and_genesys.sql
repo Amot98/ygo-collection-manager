@@ -17,11 +17,13 @@ create table genesys_points (
 );
 
 -- Decks belong to the user, like the collection, but are not journaled: the deck builder has its
--- own undo while a deck is open. Names need not be unique.
+-- own undo while a deck is open. Names need not be unique. `cover_passcode`: the card chosen to
+-- illustrate the deck in the lists, one of its own (none: its first card).
 create table decks (
-  id         text primary key,
-  name       text not null check (length(name) between 1 and 64),
-  created_at text not null,
+  id             text primary key,
+  name           text not null check (length(name) between 1 and 64),
+  cover_passcode integer check (cover_passcode is null or cover_passcode > 0),
+  created_at     text not null,
   updated_at text not null
 );
 

@@ -5,7 +5,8 @@
  */
 import type { DeckLists, Zone } from "@/features/decks/rules";
 
-export type Snapshot = { name: string; lists: DeckLists };
+/** `cover`: the card illustrating the deck in the lists, one of its own; `null`: its first card. */
+export type Snapshot = { name: string; cover: number | null; lists: DeckLists };
 export type EditorState = { present: Snapshot; past: Snapshot[]; future: Snapshot[]; base: Snapshot };
 
 /** How many steps Ctrl+Z can go back. */
@@ -54,7 +55,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       // What was sent may differ from the screen by the name's surrounding spaces only.
       const same =
         sameLists(state.present.lists, action.snapshot.lists) &&
-        state.present.name.trim() === action.snapshot.name;
+        state.present.name.trim() === action.snapshot.name &&
+        state.present.cover === action.snapshot.cover;
       return { ...state, base: action.snapshot, present: same ? action.snapshot : state.present };
     }
     case "restore":
@@ -70,7 +72,14 @@ export const sameLists = (a: DeckLists, b: DeckLists) =>
   a.extra.every((p, i) => p === b.extra[i]) &&
   a.side.every((p, i) => p === b.side[i]);
 
-export const sameSnapshot = (a: Snapshot, b: Snapshot) => a.name === b.name && sameLists(a.lists, b.lists);
+export const sameSnapshot = (a: Snapshot, b: Snapshot) =>
+  a.name === b.name && a.cover === b.cover && sameLists(a.lists, b.lists);
+
+/** A cover whose last copy left the deck is forgotten: the deck's first card stands in again. */
+const keepCover = (s: Snapshot): Snapshot =>
+  s.cover !== null && ![...s.lists.main, ...s.lists.extra, ...s.lists.side].includes(s.cover)
+    ? { ...s, cover: null }
+    : s;
 
 // ── changes ─────────────────────────────────────────────────────────────────────────────────
 
@@ -88,26 +97,33 @@ export const addCopy =
 /** The copy at `index` of `zone`. */
 export const removeAt =
   (zone: Zone, index: number) =>
-  (s: Snapshot): Snapshot => ({
-    ...s,
-    lists: withZone(
-      s.lists,
-      zone,
-      s.lists[zone].filter((_, i) => i !== index),
-    ),
-  });
+  (s: Snapshot): Snapshot =>
+    keepCover({
+      ...s,
+      lists: withZone(
+        s.lists,
+        zone,
+        s.lists[zone].filter((_, i) => i !== index),
+      ),
+    });
 
 /** Every copy of `passcode`, in every zone. */
 export const removeAll =
   (passcode: number) =>
-  (s: Snapshot): Snapshot => ({
-    ...s,
-    lists: {
-      main: s.lists.main.filter((p) => p !== passcode),
-      extra: s.lists.extra.filter((p) => p !== passcode),
-      side: s.lists.side.filter((p) => p !== passcode),
-    },
-  });
+  (s: Snapshot): Snapshot =>
+    keepCover({
+      ...s,
+      lists: {
+        main: s.lists.main.filter((p) => p !== passcode),
+        extra: s.lists.extra.filter((p) => p !== passcode),
+        side: s.lists.side.filter((p) => p !== passcode),
+      },
+    });
+
+/** The card illustrating the deck (`null`: back to its first card). */
+export const setCover =
+  (passcode: number | null) =>
+  (s: Snapshot): Snapshot => ({ ...s, cover: passcode });
 
 /** The copy at `fromIndex` of `from`, to `toIndex` of `to` (the end by default): a move between
  * zones or a reordering within one. `toIndex` counts positions before the copy is taken out. */
@@ -131,4 +147,5 @@ export const rename =
 
 export const replaceZone =
   (zone: Zone, list: number[]) =>
-  (s: Snapshot): Snapshot => ({ ...s, lists: withZone(s.lists, zone, list) });
+  (s: Snapshot): Snapshot =>
+    keepCover({ ...s, lists: withZone(s.lists, zone, list) });

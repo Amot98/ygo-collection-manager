@@ -148,7 +148,7 @@ qu'ignoré. `ownership` compte les exemplaires du set avec `set`, de toutes les 
 | Commande | Entrée | Sortie | Erreurs |
 |---|---|---|---|
 | `list_decks` | — | `DeckSummary[]`, modifiés le plus récemment d'abord | |
-| `get_deck` | `id` | `Deck { id, name, main, extra, side, createdAt, updatedAt }` (passcodes, un par exemplaire, dans l'ordre d'affichage) | NOT_FOUND |
+| `get_deck` | `id` | `Deck { id, name, cover?, main, extra, side, createdAt, updatedAt }` (passcodes, un par exemplaire, dans l'ordre d'affichage ; `cover` : la carte qui illustre le deck) | NOT_FOUND |
 | `create_deck` | `{ deck: DeckInput }` | `Deck` | VALIDATION |
 | `update_deck` | `{ id, deck: DeckInput }` | `Deck` (remplace nom et listes) | VALIDATION, NOT_FOUND |
 | `duplicate_deck` | `{ id, name }` | `Deck`, nouvel id, nommé par le front (« Copie de … ») | NOT_FOUND |
@@ -158,9 +158,11 @@ qu'ignoré. `ownership` compte les exemplaires du set avec `set`, de toutes les 
 | `get_deck_cards` 🌐 | `passcodes (≤ 500), lang` | `DeckCard[] { card: Card, owned, priceCents? }`, chacun une fois, dans l'ordre demandé ; inconnus omis. `owned` : toutes impressions ; `priceCents` : tendance la plus basse | VALIDATION |
 
 ```ts
-type DeckInput = { name /* 1–64 après trim, doublons permis */; main: number[]; extra: number[]; side: number[] }
+type DeckInput = { name /* 1–64 après trim, doublons permis */; cover?: number /* une carte du deck */;
+  main: number[]; extra: number[]; side: number[] }
 type DeckSummary = { id; name; createdAt; updatedAt; counts: { main, extra, side };
-  issues: DeckIssue[] /* vide : deck valide (format Avancé) */; coverPasscode?; secondPasscode?;
+  issues: DeckIssue[] /* vide : deck valide (format Avancé) */;
+  coverPasscode? /* la couverture choisie, sinon la 1re carte */; secondPasscode? /* 1re autre carte, Extra d'abord */;
   owned: { owned, total } /* attribution Main → Extra → Side */; valueCents? /* sans prix : absent */;
   genesysPoints? /* liste jamais importée : absent */; genesysForbidden /* exemplaires Lien et Pendule */ }
 type DeckIssue = { kind: "mainTooSmall", count, min } | { kind: "mainTooLarge" | "extraTooLarge" | "sideTooLarge", count, max }
@@ -169,7 +171,9 @@ type DeckIssue = { kind: "mainTooSmall", count, min } | { kind: "mainTooLarge" |
 
 Le cœur ne refuse que la structure (VALIDATION) : `name` `required`/`too_long` ; `main`, `extra`,
 `side` `too_many` au-delà de 60 / 15 / 15 (`value` = le maximum) ; `main[i]`… `unknown_card` pour un
-passcode absent de la Database (`value` = le passcode). Les règles du jeu (40 cartes, 3
+passcode absent de la Database (`value` = le passcode), `not_playable` pour un jeton ou une carte
+Compétence, qui ne vont jamais dans un deck ; `cover` `not_in_deck` pour une couverture qui n'est pas
+une carte du deck. Les règles du jeu (40 cartes, 3
 exemplaires, banlist, Extra) ne bloquent jamais l'enregistrement : elles remplissent `issues`.
 Les decks ne passent pas par le journal (`get_history`).
 

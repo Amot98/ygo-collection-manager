@@ -17,7 +17,7 @@ import { Field, Input, Textarea } from "@/components/ui/field";
 import { Alert, Spinner } from "@/components/ui/misc";
 import { SegmentedGroup } from "@/components/ui/toggle-group";
 import { parseTextList, parseYdk, parseYdke } from "@/features/decks/formats";
-import { ZONE_MAX, ZONES, type DeckLists } from "@/features/decks/rules";
+import { isPlayable, ZONE_MAX, ZONES, type DeckLists } from "@/features/decks/rules";
 import { useDeckSession } from "@/features/decks/session";
 import { NAME_MAX } from "@/features/decks/useDeckActions";
 import { onFilesDropped, pickFileToOpen } from "@/lib/files";
@@ -26,7 +26,8 @@ import { cn } from "@/lib/cn";
 type Source = "ydk" | "ydke" | "text";
 
 /** What an import found: the deck as it will be created, what could not be found, what moved. */
-type Resolved = { lists: DeckLists; missing: string[]; moved: number };
+/** `notPlayable`: Tokens and Skill cards found, left out (they never go in a deck). */
+type Resolved = { lists: DeckLists; missing: string[]; moved: number; notPlayable: number };
 
 const baseName = (path: string) =>
   (path.split(/[\\/]/).pop() ?? path)
@@ -120,17 +121,22 @@ function ImportDeckForm({ onDone }: { onDone: () => void }) {
         const lists: DeckLists = { main: [], extra: [], side: [] };
         const missing: string[] = [];
         let moved = 0;
+        let notPlayable = 0;
         for (const line of lines) {
           const info = found.get(line.name);
           if (!info) {
             missing.push(line.name);
             continue;
           }
+          if (!isPlayable(info.card)) {
+            notPlayable += line.qty;
+            continue;
+          }
           const zone = line.zone === "main" && info.card.extra ? "extra" : line.zone;
           if (zone !== line.zone) moved += line.qty;
           for (let i = 0; i < Math.min(line.qty, 60); i++) lists[zone].push(info.card.passcode);
         }
-        return { lists, missing, moved };
+        return { lists, missing, moved, notPlayable };
       }
       if (!parsed) return null;
       const all = [...new Set([...parsed.main, ...parsed.extra, ...parsed.side])];
@@ -138,6 +144,7 @@ function ImportDeckForm({ onDone }: { onDone: () => void }) {
       const lists: DeckLists = { main: [], extra: [], side: [] };
       const missing = new Set<string>();
       let moved = 0;
+      let notPlayable = 0;
       for (const zone of ZONES)
         for (const passcode of parsed[zone]) {
           const info = known.get(passcode);
@@ -145,11 +152,15 @@ function ImportDeckForm({ onDone }: { onDone: () => void }) {
             missing.add(String(passcode));
             continue;
           }
+          if (!isPlayable(info.card)) {
+            notPlayable += 1;
+            continue;
+          }
           const target = zone === "main" && info.card.extra ? "extra" : zone;
           if (target !== zone) moved += 1;
           lists[target].push(passcode);
         }
-      return { lists, missing: [...missing], moved };
+      return { lists, missing: [...missing], moved, notPlayable };
     };
     const timer = setTimeout(
       () =>
@@ -324,6 +335,11 @@ function ImportDeckForm({ onDone }: { onDone: () => void }) {
           )}
         </div>
 
+        {resolved && resolved.notPlayable > 0 && (
+          <Alert tone="warning" icon={<TriangleAlert aria-hidden className="size-4 text-warning" />}>
+            {t("decks.importDialog.notPlayable", { count: resolved.notPlayable })}
+          </Alert>
+        )}
         {resolved && resolved.missing.length > 0 && (
           <Alert
             tone="warning"

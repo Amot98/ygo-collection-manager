@@ -89,6 +89,16 @@ describe("adding a card", () => {
     });
   });
 
+  it("never takes a Token or a Skill card", () => {
+    const token = card(7, { frame: "TOKEN" });
+    expect(canAdd({ main: [], extra: [], side: [] }, token, "main").refusal).toEqual({
+      reason: "notPlayable",
+    });
+    expect(canAdd({ main: [], extra: [], side: [] }, card(8, { frame: "SKILL" }), "side").refusal).toEqual({
+      reason: "notPlayable",
+    });
+  });
+
   it("refuses a full zone, and a move does not count as a new copy", () => {
     const full: DeckLists = { main: [], extra: filler(15), side: [] };
     expect(canAdd(full, XYZ, "extra").refusal).toEqual({ reason: "zoneFull", zone: "extra", max: 15 });
