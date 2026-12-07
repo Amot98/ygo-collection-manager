@@ -1,0 +1,472 @@
+//! Decks: a name and three lists of cards (Main, Extra, Side), kept in the same database as the
+//! collection. Saving checks the structure only — sizes the window cannot exceed, cards the
+//! Database knows; the game's rules ([`rules`]) never refuse a save, they flag the deck.
+//!
+//! Decks are not in the collection's journal: the deck builder keeps its own undo while a deck is
+//! open, and a deleted deck is restored by creating it again.
+
+pub mod rules;
+
+#[cfg(test)]
+mod tests;
+
+use std::collections::HashMap;
+
+use rusqlite::{Connection, OptionalExtension, Transaction, params};
+use serde::{Deserialize, Serialize};
+use specta::Type;
+
+use crate::collection::store as collection_store;
+use crate::database::model::Card;
+use crate::database::search::{AFTER_CARD, CARD_COLUMNS, read_card};
+use crate::database::store as database_store;
+use crate::error::{AppError, AppResult, FieldError};
+use crate::now;
+use crate::prices::query::best_prices_in;
+use crate::settings::CardLanguage;
+use crate::storage::Db;
+use crate::vocabulary::Frame;
+use rules::{DeckIssue, Lists, RuleCard};
+
+pub const NAME_MAX: usize = 64;
+/// Passcodes one [`deck_cards`] call may ask for.
+pub const CARDS_MAX: usize = 500;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
+#[serde(rename_all = "lowercase")]
+pub enum DeckZone {
+    Main,
+    Extra,
+    Side,
+}
+
+impl DeckZone {
+    const ALL: [DeckZone; 3] = [DeckZone::Main, DeckZone::Extra, DeckZone::Side];
+
+    fn stored(self) -> &'static str {
+        match self {
+            Self::Main => "MAIN",
+            Self::Extra => "EXTRA",
+            Self::Side => "SIDE",
+        }
+    }
+
+    fn max(self) -> usize {
+        match self {
+            Self::Main => rules::MAIN_MAX,
+            Self::Extra => rules::EXTRA_MAX,
+            Self::Side => rules::SIDE_MAX,
+        }
+    }
+}
+
+/// A deck as saved.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Deck {
+    pub id: String,
+    pub name: String,
+    /// Passcodes, one per copy, in display order.
+    pub main: Vec<u32>,
+    pub extra: Vec<u32>,
+    pub side: Vec<u32>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+/// What the window sends to create or save a deck.
+#[derive(Debug, Clone, PartialEq, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DeckInput {
+    /// 1–64 characters once trimmed; several decks may share a name.
+    pub name: String,
+    pub main: Vec<u32>,
+    pub extra: Vec<u32>,
+    pub side: Vec<u32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+pub struct DeckCounts {
+    pub main: u32,
+    pub extra: u32,
+    pub side: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+pub struct DeckOwned {
+    /// Copies of the deck the collection covers (Main, then Extra, then Side).
+    pub owned: u32,
+    pub total: u32,
+}
+
+/// A deck as the list and the home screen show it, worked out by the core.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DeckSummary {
+    pub id: String,
+    pub name: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub counts: DeckCounts,
+    /// Every problem in the Advanced format; none: the deck is valid.
+    pub issues: Vec<DeckIssue>,
+    /// The first card of the Main Deck (or of the Extra, then the Side, when it is empty).
+    pub cover_passcode: Option<u32>,
+    /// The first card of the Extra Deck, the second image of the fan.
+    pub second_passcode: Option<u32>,
+    pub owned: DeckOwned,
+    /// Σ, over every copy, of the cheapest printing's trend; `None` without prices.
+    #[specta(type = Option<u32>)]
+    // exported as a plain number; sums of cents stay far below 2^53
+    pub value_cents: Option<u64>,
+    /// `None` until the Genesys point list has been imported.
+    pub genesys_points: Option<u32>,
+    /// Copies Genesys forbids (Link and Pendulum monsters).
+    pub genesys_forbidden: u32,
+}
+
+/// A card as the deck builder shows it: the Database card, the copies owned (every printing) and
+/// its cheapest market trend.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DeckCard {
+    pub card: Card,
+    pub owned: u32,
+    pub price_cents: Option<u32>,
+}
+
+pub fn list(db: &Db) -> AppResult<Vec<DeckSummary>> {
+    db.read(|conn| {
+        let mut statement = conn.prepare(
+            "select id, name, created_at, updated_at from decks order by updated_at desc, id",
+        )?;
+        let decks = statement
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                ))
+            })?
+            .collect::<Result<Vec<(String, String, String, String)>, _>>()?;
+        let mut all = Vec::with_capacity(decks.len());
+        for (id, name, created_at, updated_at) in decks {
+            let lists = lists(conn, &id)?;
+            all.push((id, name, created_at, updated_at, lists));
+        }
+        let mut passcodes: Vec<u32> = all.iter().flat_map(|d| d.4.all()).collect();
+        passcodes.sort_unstable();
+        passcodes.dedup();
+        let cards = rule_cards(conn, &passcodes)?;
+        let priced = crate::prices::query::latest_snapshot(conn)?.is_some();
+        let genesys_known = database_store::genesys_imported_at(conn)?.is_some();
+        Ok(all
+            .into_iter()
+            .map(|(id, name, created_at, updated_at, lists)| {
+                summary(
+                    id,
+                    name,
+                    created_at,
+                    updated_at,
+                    &lists,
+                    &cards,
+                    priced,
+                    genesys_known,
+                )
+            })
+            .collect())
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn summary(
+    id: String,
+    name: String,
+    created_at: String,
+    updated_at: String,
+    lists: &Lists,
+    cards: &HashMap<u32, RuleCard>,
+    priced: bool,
+    genesys_known: bool,
+) -> DeckSummary {
+    let (points, forbidden) = rules::genesys(lists, cards);
+    DeckSummary {
+        id,
+        name,
+        created_at,
+        updated_at,
+        counts: DeckCounts {
+            main: lists.main.len() as u32,
+            extra: lists.extra.len() as u32,
+            side: lists.side.len() as u32,
+        },
+        issues: rules::validate(lists, cards),
+        cover_passcode: lists.all().next(),
+        second_passcode: lists.extra.first().or_else(|| lists.main.get(1)).copied(),
+        owned: DeckOwned {
+            owned: rules::owned_copies(lists, cards),
+            total: lists.len() as u32,
+        },
+        value_cents: priced.then(|| rules::value_cents(lists, cards)),
+        genesys_points: genesys_known.then_some(points),
+        genesys_forbidden: forbidden,
+    }
+}
+
+pub fn get(db: &Db, id: &str) -> AppResult<Deck> {
+    db.read(|conn| find(conn, id)?.ok_or_else(|| missing(id)))
+}
+
+pub fn create(db: &Db, input: DeckInput) -> AppResult<Deck> {
+    db.write(|tx| {
+        let input = validated(tx, input)?;
+        let id = uuid::Uuid::now_v7().to_string();
+        let now = now();
+        tx.execute(
+            "insert into decks (id, name, created_at, updated_at) values (?1, ?2, ?3, ?3)",
+            params![id, input.name, now],
+        )?;
+        write_lists(tx, &id, &input)?;
+        find(tx, &id)?.ok_or_else(|| missing(&id))
+    })
+}
+
+pub fn update(db: &Db, id: &str, input: DeckInput) -> AppResult<Deck> {
+    db.write(|tx| {
+        let input = validated(tx, input)?;
+        let changed = tx.execute(
+            "update decks set name = ?2, updated_at = ?3 where id = ?1",
+            params![id, input.name, now()],
+        )?;
+        if changed == 0 {
+            return Err(missing(id));
+        }
+        tx.execute("delete from deck_cards where deck_id = ?1", [id])?;
+        write_lists(tx, id, &input)?;
+        find(tx, id)?.ok_or_else(|| missing(id))
+    })
+}
+
+/// A copy of deck `id` under `name` (the window words « Copie de … » in its language).
+pub fn duplicate(db: &Db, id: &str, name: &str) -> AppResult<Deck> {
+    let original = get(db, id)?;
+    let name: String = name.trim().chars().take(NAME_MAX).collect();
+    create(
+        db,
+        DeckInput {
+            name,
+            main: original.main,
+            extra: original.extra,
+            side: original.side,
+        },
+    )
+}
+
+pub fn delete(db: &Db, id: &str) -> AppResult<()> {
+    db.write(|tx| {
+        if tx.execute("delete from decks where id = ?1", [id])? == 0 {
+            return Err(missing(id));
+        }
+        Ok(())
+    })
+}
+
+/// The cards of a deck as the deck builder shows them, in request order (each once); passcodes
+/// the Database does not hold are left out.
+pub fn deck_cards(db: &Db, passcodes: &[u32], lang: CardLanguage) -> AppResult<Vec<DeckCard>> {
+    if passcodes.len() > CARDS_MAX {
+        return Err(
+            AppError::validation(format!("passcodes: at most {CARDS_MAX}"))
+                .with_fields(vec![FieldError::new("passcodes", "size")]),
+        );
+    }
+    let mut distinct = passcodes.to_vec();
+    let mut seen = std::collections::HashSet::new();
+    distinct.retain(|p| seen.insert(*p));
+    if distinct.is_empty() {
+        return Ok(Vec::new());
+    }
+    db.read(|conn| {
+        let collection_id = collection_store::collection_id(conn)?;
+        let mut statement = conn.prepare_cached(&format!(
+            "select {CARD_COLUMNS},
+               (select coalesce(sum(quantity), 0) from collection_cards o
+                where o.collection_id = ?2 and o.passcode = c.passcode)
+             from cards c left join card_translations t on t.passcode = c.passcode and t.lang = ?1
+             where c.passcode = ?3"
+        ))?;
+        let prices = best_prices_in(conn, &distinct, None)?;
+        let mut out = Vec::with_capacity(distinct.len());
+        for &passcode in &distinct {
+            let found = statement
+                .query_row(params![lang.code(), collection_id, passcode], |row| {
+                    let (card, _) = read_card(row)?;
+                    Ok(DeckCard {
+                        card,
+                        owned: row.get(AFTER_CARD)?,
+                        price_cents: None,
+                    })
+                })
+                .optional()?;
+            if let Some(mut card) = found {
+                card.price_cents = prices
+                    .iter()
+                    .find(|p| p.passcode == passcode)
+                    .and_then(|p| p.trend_cents);
+                out.push(card);
+            }
+        }
+        Ok(out)
+    })
+}
+
+fn missing(id: &str) -> AppError {
+    AppError::not_found(format!("No deck has the id {id}"))
+}
+
+fn find(conn: &Connection, id: &str) -> AppResult<Option<Deck>> {
+    let row = conn
+        .query_row(
+            "select id, name, created_at, updated_at from decks where id = ?1",
+            [id],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                ))
+            },
+        )
+        .optional()?;
+    let Some((id, name, created_at, updated_at)) = row else {
+        return Ok(None);
+    };
+    let Lists { main, extra, side } = lists(conn, &id)?;
+    Ok(Some(Deck {
+        id,
+        name,
+        main,
+        extra,
+        side,
+        created_at,
+        updated_at,
+    }))
+}
+
+fn lists(conn: &Connection, id: &str) -> AppResult<Lists> {
+    let mut statement = conn.prepare_cached(
+        "select zone, passcode from deck_cards where deck_id = ?1 order by zone, position",
+    )?;
+    let mut lists = Lists::default();
+    let rows = statement.query_map([id], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, u32>(1)?))
+    })?;
+    for row in rows {
+        let (zone, passcode) = row?;
+        match zone.as_str() {
+            "MAIN" => lists.main.push(passcode),
+            "EXTRA" => lists.extra.push(passcode),
+            _ => lists.side.push(passcode),
+        }
+    }
+    Ok(lists)
+}
+
+fn write_lists(tx: &Transaction<'_>, id: &str, input: &DeckInput) -> AppResult<()> {
+    let mut insert = tx.prepare_cached(
+        "insert into deck_cards (deck_id, zone, position, passcode) values (?1, ?2, ?3, ?4)",
+    )?;
+    for zone in DeckZone::ALL {
+        for (position, passcode) in zone_of(input, zone).iter().enumerate() {
+            insert.execute(params![id, zone.stored(), position as u32, passcode])?;
+        }
+    }
+    Ok(())
+}
+
+fn zone_of(input: &DeckInput, zone: DeckZone) -> &[u32] {
+    match zone {
+        DeckZone::Main => &input.main,
+        DeckZone::Extra => &input.extra,
+        DeckZone::Side => &input.side,
+    }
+}
+
+/// The structure only: a name, zones no larger than the game allows, cards the Database knows.
+fn validated(conn: &Connection, mut input: DeckInput) -> AppResult<DeckInput> {
+    let mut errors = Vec::new();
+    input.name = input.name.trim().to_owned();
+    if input.name.is_empty() {
+        errors.push(FieldError::new("name", "required"));
+    } else if input.name.chars().count() > NAME_MAX {
+        errors.push(FieldError::new("name", "too_long").with_value(NAME_MAX.to_string()));
+    }
+    for zone in DeckZone::ALL {
+        let path = match zone {
+            DeckZone::Main => "main",
+            DeckZone::Extra => "extra",
+            DeckZone::Side => "side",
+        };
+        let list = zone_of(&input, zone);
+        if list.len() > zone.max() {
+            errors.push(FieldError::new(path, "too_many").with_value(zone.max().to_string()));
+        }
+        for (i, &passcode) in list.iter().enumerate() {
+            if passcode == 0 || !database_store::card_exists(conn, passcode)? {
+                errors.push(
+                    FieldError::new(format!("{path}[{i}]"), "unknown_card")
+                        .with_value(passcode.to_string()),
+                );
+            }
+        }
+    }
+    if errors.is_empty() {
+        Ok(input)
+    } else {
+        Err(crate::collection::cards::validation(errors))
+    }
+}
+
+/// What the rules need for each passcode (unknown ones are absent).
+fn rule_cards(conn: &Connection, passcodes: &[u32]) -> AppResult<HashMap<u32, RuleCard>> {
+    let mut out = HashMap::new();
+    if passcodes.is_empty() {
+        return Ok(out);
+    }
+    let collection_id = collection_store::collection_id(conn)?;
+    let mut statement = conn.prepare_cached(
+        "select c.frame, c.extra, c.pendulum, c.ban_tcg,
+           coalesce((select g.points from genesys_points g where g.passcode = c.passcode), 0),
+           (select coalesce(sum(quantity), 0) from collection_cards o
+            where o.collection_id = ?1 and o.passcode = c.passcode)
+         from cards c where c.passcode = ?2",
+    )?;
+    for &passcode in passcodes {
+        let card = statement
+            .query_row(params![collection_id, passcode], |row| {
+                Ok(RuleCard {
+                    frame: row.get::<_, Frame>(0)?,
+                    extra: row.get(1)?,
+                    pendulum: row.get(2)?,
+                    limit: row.get(3)?,
+                    genesys_points: row.get(4)?,
+                    owned: row.get(5)?,
+                    price_cents: None,
+                })
+            })
+            .optional()?;
+        if let Some(card) = card {
+            out.insert(passcode, card);
+        }
+    }
+    for chunk in passcodes.chunks(CARDS_MAX) {
+        for price in best_prices_in(conn, chunk, None)? {
+            if let Some(card) = out.get_mut(&price.passcode) {
+                card.price_cents = price.trend_cents;
+            }
+        }
+    }
+    Ok(out)
+}

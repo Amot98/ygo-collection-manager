@@ -41,11 +41,11 @@ champs sont en `camelCase` côté TypeScript.
 |---|---|---|
 | `get_app_info` | — | `{ version, dataDir, firstLaunch, integrityOk }` |
 | `open_data_dir` | — | — (ouvre `~/.ygo` dans l'explorateur) |
-| `get_settings` | — | `Settings { uiLanguage, cardLanguage, theme, mode, formPreset?, welcomeSeen, checkUpdates, backupDir?, statsCharts }` — `statsCharts = { rarity, language, condition, set, archetype }`, chacun `"bars" \| "columns" \| "pie"` (`"bars"` quand absent) |
-| `update_settings` | `Partial<Settings>` | `Settings` ; `theme` doit être un thème fourni (`darkMagician`, `blueEyes`) ou l'id d'un thème personnalisé existant, sinon VALIDATION (`theme`, `unknown_value`) ; `backupDir` doit être un dossier existant (chemin absolu), sinon VALIDATION (`backupDir`, `not_a_directory`) ; `null` désactive la sauvegarde ; `statsCharts` remplace les cinq graphiques d'un coup (une statistique omise redevient `"bars"`) |
+| `get_settings` | — | `Settings { uiLanguage, cardLanguage, theme, mode, formPreset?, welcomeSeen, checkUpdates, backupDir?, statsCharts, genesysCap }` (`genesysCap` : plafond de la vérification Genesys des decks, 100 par défaut) — `statsCharts = { rarity, language, condition, set, archetype }`, chacun `"bars" \| "columns" \| "pie"` (`"bars"` quand absent) |
+| `update_settings` | `Partial<Settings>` | `Settings` ; `theme` doit être un thème fourni (`darkMagician`, `blueEyes`) ou l'id d'un thème personnalisé existant, sinon VALIDATION (`theme`, `unknown_value`) ; `backupDir` doit être un dossier existant (chemin absolu), sinon VALIDATION (`backupDir`, `not_a_directory`) ; `null` désactive la sauvegarde ; `statsCharts` remplace les cinq graphiques d'un coup (une statistique omise redevient `"bars"`) ; `genesysCap` 0–10 000, sinon VALIDATION (`genesysCap`, `max`) |
 | `get_backup_status` | — | `BackupStatus { dir?, lastBackupAt?, rows?, failedAt? }` — la dernière réussite et le dernier échec **dans le dossier choisi** (tout à `null` si aucun) |
 | `backup_now` | — | `BackupStatus` ; écrit `ygo-collection.csv` et la copie du jour même sans changement ; VALIDATION (`backupDir`, `required`) sans dossier ; FILE_IO si le dossier est introuvable ou protégé (l'échec est aussi noté dans le statut) |
-| `export_settings` | `{ path }` | `{ themes, savedFilters }` ; écrit un JSON `{ format: "ygo-settings", version: 1, appVersion, exportedAt, preferences: { uiLanguage, cardLanguage, mode, theme, checkUpdates, backupDir, statsCharts }, themes: ThemeLibrary, savedFilters: [{ scope, name, state, createdAt }] }` (`backupDir: null` : sauvegarde désactivée ; `state` en JSON, pas en texte) ; FILE_IO |
+| `export_settings` | `{ path }` | `{ themes, savedFilters }` ; écrit un JSON `{ format: "ygo-settings", version: 1, appVersion, exportedAt, preferences: { uiLanguage, cardLanguage, mode, theme, checkUpdates, backupDir, statsCharts, genesysCap }, themes: ThemeLibrary, savedFilters: [{ scope, name, state, createdAt }] }` (`backupDir: null` : sauvegarde désactivée ; `state` en JSON, pas en texte) ; FILE_IO |
 | `import_settings` | `{ path }` | `{ settings, themes, savedFilters, backupDirMissing? }` ; **remplace** dans une transaction ces préférences (le preset du formulaire et l'accueil restent), la bibliothèque de thèmes et tous les filtres enregistrés ; un thème actif absent → le premier thème disponible ; un fichier sans `statsCharts` (écrit avant 1.4.0) remet chaque statistique en barres ; un `backupDir` qui n'existe pas sur cet ordinateur désactive la sauvegarde et revient dans `backupDirMissing`. Rien ne change si le fichier est refusé : SETTINGS_FILE_INVALID (pas du JSON ; `format` `invalid` ; `version` `too_new` ; `preferences` `invalid` ; `themes.themes[i].<champ>` comme `create_theme`, `id` `invalid`/`taken` ; `themes.removedBuiltins[i]` `unknown_value` ; `savedFilters[i].name` `required`/`max_length`/`taken`, `.state` `max_length` ; `themes` `last_theme`), FILE_IO
 | `list_themes` | — | `ThemeLibrary { themes: CustomTheme[], removedBuiltins: string[] }` — `CustomTheme { id, name, seeds: { primary, secondary, accent, neutral }, overrides: { dark, light }, createdAt, updatedAt }`, par date de création : les thèmes de l'utilisateur (id UUID) et les thèmes fournis qu'il a modifiés (leur id) ; `removedBuiltins` : les thèmes fournis supprimés |
 | `create_theme` | `{ theme: { name, seeds, overrides? } }` | `CustomTheme` ; VALIDATION : `name` `required` / `max_length` (32 après trim) / `taken` (même nom sans tenir compte de la casse ; les noms des thèmes fournis, dans les deux langues, restent réservés à chacun d'eux), `seeds.<x>` `invalid` (pas `#RRGGBB`), `overrides.<mode>.<token>` `unknown_value` (pas un des 20 tokens du thème) ou `invalid` |
@@ -125,7 +125,7 @@ CSV */, fields?: string[] /* champs modifiés, UPDATE et BULK_UPDATE */, undone,
 | `get_card` | `passcode, lang` | `CardDetail { card, printings (récentes d'abord), ownership }` |
 | `list_sets` | — | `SetSummary[] { code, name, totalCards, releaseDate? }` |
 | `list_database_archetypes` | — | `string[]` |
-| `get_database_status` | — | `{ sets, cards, lastFullImportAt?, lastFullImportDurationMs? }` |
+| `get_database_status` | — | `{ sets, cards, lastFullImportAt?, lastFullImportDurationMs?, genesysImportedAt?, genesysCards }` (`genesysImportedAt` absent : liste Genesys jamais importée) |
 
 ```ts
 type DatabaseFilters = { set?: string; rarity?: DatabaseRarity[]; ownership?: "any"|"owned"|"missing";
@@ -135,12 +135,41 @@ type DatabaseItem = { card: Card; printingsCount; owned /* du set seulement avec
   printing?: { set, number, rarities: DatabaseRarity[] } /* avec le filtre set : une ligne par numéro */
   price?: PrintingPrice /* base du set avec le filtre set, sinon la moins chère (« dès X € ») */ }
 type Card = { passcode; name; description; pendulumText?; frame; attribute?; type; subtypes;
-  level?; atk?; def?; limit: 0|1|2|3; extra; archetype? }          // textes localisés
+  level?; atk?; def?; limit: 0|1|2|3; extra; pendulum /* Pendule, quel que soit le cadre */;
+  archetype?; genesysPoints /* 0 hors liste */ }          // textes localisés
 type CardSuggestion = { passcode; name; frame; attribute?; type; printingsCount; owned }
 ```
 
-`rarity` et `ownership` ne s'appliquent qu'avec `set` ; sans `set`, ils sont refusés en
-`VALIDATION` plutôt qu'ignorés.
+`rarity` ne s'applique qu'avec `set` ; sans `set`, il est refusé en `VALIDATION` plutôt
+qu'ignoré. `ownership` compte les exemplaires du set avec `set`, de toutes les impressions sans.
+
+### Decks
+
+| Commande | Entrée | Sortie | Erreurs |
+|---|---|---|---|
+| `list_decks` | — | `DeckSummary[]`, modifiés le plus récemment d'abord | |
+| `get_deck` | `id` | `Deck { id, name, main, extra, side, createdAt, updatedAt }` (passcodes, un par exemplaire, dans l'ordre d'affichage) | NOT_FOUND |
+| `create_deck` | `{ deck: DeckInput }` | `Deck` | VALIDATION |
+| `update_deck` | `{ id, deck: DeckInput }` | `Deck` (remplace nom et listes) | VALIDATION, NOT_FOUND |
+| `duplicate_deck` | `{ id, name }` | `Deck`, nouvel id, nommé par le front (« Copie de … ») | NOT_FOUND |
+| `delete_deck` | `{ id }` | — ; « Annuler » recrée le deck par `create_deck` (nouvel id) | NOT_FOUND |
+| `get_deck_cards` 🌐 | `passcodes (≤ 500), lang` | `DeckCard[] { card: Card, owned, priceCents? }`, chacun une fois, dans l'ordre demandé ; inconnus omis. `owned` : toutes impressions ; `priceCents` : tendance la plus basse | VALIDATION |
+
+```ts
+type DeckInput = { name /* 1–64 après trim, doublons permis */; main: number[]; extra: number[]; side: number[] }
+type DeckSummary = { id; name; createdAt; updatedAt; counts: { main, extra, side };
+  issues: DeckIssue[] /* vide : deck valide (format Avancé) */; coverPasscode?; secondPasscode?;
+  owned: { owned, total } /* attribution Main → Extra → Side */; valueCents? /* sans prix : absent */;
+  genesysPoints? /* liste jamais importée : absent */; genesysForbidden /* exemplaires Lien et Pendule */ }
+type DeckIssue = { kind: "mainTooSmall", count, min } | { kind: "mainTooLarge" | "extraTooLarge" | "sideTooLarge", count, max }
+  | { kind: "banned" | "extraInMain" | "mainInExtra" | "unknownCard", passcode } | { kind: "tooManyCopies", passcode, count, max }
+```
+
+Le cœur ne refuse que la structure (VALIDATION) : `name` `required`/`too_long` ; `main`, `extra`,
+`side` `too_many` au-delà de 60 / 15 / 15 (`value` = le maximum) ; `main[i]`… `unknown_card` pour un
+passcode absent de la Database (`value` = le passcode). Les règles du jeu (40 cartes, 3
+exemplaires, banlist, Extra) ne bloquent jamais l'enregistrement : elles remplissent `issues`.
+Les decks ne passent pas par le journal (`get_history`).
 
 ### Prix
 

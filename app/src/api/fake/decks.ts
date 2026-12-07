@@ -1,0 +1,174 @@
+/**
+ * The simulated decks: saved in memory, summarised with the deck builder's own rules (the core
+ * applies the same ones in Rust), refused on structure only — as `crates/ygo-core/src/decks`.
+ */
+import type { CardLanguage, Deck, DeckInput, DeckSummary_Serialize as DeckSummary } from "@/bindings";
+import { CoreError } from "@/api/core";
+import type { FakeDatabase } from "@/api/fake/database";
+import {
+  allCopies,
+  allocateOwnership,
+  genesysReport,
+  validateDeck,
+  valueCents,
+  ZONE_MAX,
+  ZONES,
+  type CardMap,
+} from "@/features/decks/rules";
+
+const NAME_MAX = 64;
+
+/** A Dark Magician deck that is legal, a Blue-Eyes one that is too, and a draft short of 40. */
+function sampleDecks(): Deck[] {
+  const copies = (passcode: number, n: number) => Array<number>(n).fill(passcode);
+  const legalMain = [
+    ...copies(46986414, 3), // Dark Magician
+    ...copies(38033121, 3), // Dark Magician Girl
+    ...copies(14558127, 3), // Ash Blossom
+    ...copies(70095154, 3), // Cyber Dragon
+    ...copies(36996508, 3), // Kuriboh
+    ...copies(27204311, 2), // Nibiru
+    ...copies(40044918, 2), // Elemental HERO Stratos
+    ...copies(46263076, 3), // Black Luster Soldier
+    83764718, // Monster Reborn
+    ...copies(5318639, 3), // Mystical Space Typhoon
+    ...copies(73915051, 3), // Scapegoat
+    ...copies(44095762, 3), // Mirror Force
+    ...copies(10045474, 3), // Infinite Impermanence
+    ...copies(74677422, 3), // Red-Eyes Black Dragon
+    ...copies(10000000, 2), // Obelisk
+  ];
+  return [
+    {
+      id: "0193a3c4-0000-7000-8000-00000000d001",
+      name: "Magicien Sombre — Héritage",
+      main: legalMain,
+      extra: [...copies(6983839, 2), 44508094, 23995346, 86066372, 63288573],
+      side: [...copies(16178681, 2), 27204311],
+      createdAt: "2026-11-20T18:00:00.000000Z",
+      updatedAt: "2026-12-06T21:12:00.000000Z",
+    },
+    {
+      id: "0193a3c4-0000-7000-8000-00000000d002",
+      name: "Yeux Bleus classique",
+      main: [...copies(89631139, 3), ...legalMain.slice(6, 43)],
+      extra: copies(23995346, 2),
+      side: [],
+      createdAt: "2026-11-10T18:00:00.000000Z",
+      updatedAt: "2026-12-02T10:30:00.000000Z",
+    },
+    {
+      id: "0193a3c4-0000-7000-8000-00000000d003",
+      name: "Brouillon sans titre",
+      main: legalMain.slice(0, 23),
+      extra: [],
+      side: [],
+      createdAt: "2026-12-05T09:00:00.000000Z",
+      updatedAt: "2026-12-05T09:40:00.000000Z",
+    },
+  ];
+}
+
+export class FakeDecks {
+  private decks: Deck[];
+  private sequence = 0;
+
+  constructor(
+    private readonly database: FakeDatabase,
+    empty = false,
+    private readonly lang: () => CardLanguage = () => "fr",
+  ) {
+    this.decks = empty ? [] : sampleDecks();
+  }
+
+  get count(): number {
+    return this.decks.length;
+  }
+
+  list(): DeckSummary[] {
+    const passcodes = [...new Set(this.decks.flatMap(allCopies))];
+    const cards: CardMap = new Map(
+      this.database.deckCards(passcodes.slice(0, 500), this.lang()).map((c) => [c.card.passcode, c]),
+    );
+    const priced = this.database.prices.updatedAt != null;
+    const genesysKnown = this.database.genesysDate() != null;
+    return [...this.decks]
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id))
+      .map((deck) => {
+        const report = genesysReport(deck, cards);
+        return {
+          id: deck.id,
+          name: deck.name,
+          createdAt: deck.createdAt,
+          updatedAt: deck.updatedAt,
+          counts: { main: deck.main.length, extra: deck.extra.length, side: deck.side.length },
+          issues: validateDeck(deck, cards),
+          coverPasscode: allCopies(deck)[0] ?? null,
+          secondPasscode: deck.extra[0] ?? deck.main[1] ?? null,
+          owned: { owned: allocateOwnership(deck, cards).ownedCount, total: allCopies(deck).length },
+          valueCents: priced ? valueCents(deck, cards) : null,
+          genesysPoints: genesysKnown ? report.points : null,
+          genesysForbidden: report.forbiddenCount,
+        };
+      });
+  }
+
+  get(id: string): Deck {
+    const deck = this.decks.find((d) => d.id === id);
+    if (!deck) throw new CoreError({ code: "NOT_FOUND", message: `No deck has the id ${id}`, fields: [] });
+    return deck;
+  }
+
+  create(input: DeckInput, now: string): Deck {
+    const valid = this.validated(input);
+    this.sequence += 1;
+    const deck: Deck = {
+      id: `0193a3c4-0000-7000-8000-${(0xe000 + this.sequence).toString(16).padStart(12, "0")}`,
+      ...valid,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.decks.push(deck);
+    return deck;
+  }
+
+  update(id: string, input: DeckInput, now: string): Deck {
+    const deck = this.get(id);
+    Object.assign(deck, this.validated(input), { updatedAt: now });
+    return deck;
+  }
+
+  duplicate(id: string, name: string, now: string): Deck {
+    const { main, extra, side } = this.get(id);
+    return this.create({ name: name.trim().slice(0, NAME_MAX), main, extra, side }, now);
+  }
+
+  delete(id: string): null {
+    this.get(id);
+    this.decks = this.decks.filter((d) => d.id !== id);
+    return null;
+  }
+
+  private validated(input: DeckInput): DeckInput {
+    const fields: { path: string; code: string; value?: string }[] = [];
+    const name = input.name.trim();
+    if (!name) fields.push({ path: "name", code: "required" });
+    else if ([...name].length > NAME_MAX)
+      fields.push({ path: "name", code: "too_long", value: String(NAME_MAX) });
+    for (const zone of ZONES) {
+      if (input[zone].length > ZONE_MAX[zone])
+        fields.push({ path: zone, code: "too_many", value: String(ZONE_MAX[zone]) });
+      input[zone].forEach((passcode, i) => {
+        if (!this.database.has(passcode))
+          fields.push({ path: `${zone}[${i}]`, code: "unknown_card", value: String(passcode) });
+      });
+    }
+    if (fields.length)
+      throw new CoreError({
+        code: "VALIDATION",
+        message: fields.map((f) => `${f.path}: ${f.code}`).join("; "),
+        fields,
+      });
+    return { name, main: [...input.main], extra: [...input.extra], side: [...input.side] };
+  }
+}

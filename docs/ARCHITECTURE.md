@@ -25,6 +25,8 @@ Ce document décrit comment l'application est construite et pourquoi. Il complè
 | D16 | Complétion des sets | **Une carte d'un set est possédée dès qu'un exemplaire trouvé porte ce set et ce passcode**, quelles que soient la rareté et le numéro (`collection/completion.rs`). Les cartes d'un set sont les passcodes distincts de `set_cards` ; seuls les sets dont on possède au moins une carte sont listés, les plus avancés d'abord, puis les plus récents. Les exemplaires comptés sont ceux que la recherche et les filtres trouvent (« complet en FR », « en 1re édition »…) ; un exemplaire sous un code de set inconnu, ou d'une carte que la Database n'imprime pas dans ce set, ne compte pas. Coût pour compléter : Σ, sur les cartes manquantes, de la tendance la plus basse de leurs impressions dans le set (dernier instantané) ; les cartes sans prix sont comptées à part |
 | D17 | Prix téléchargés | **Les trois fichiers du catalogue public de Cardmarket** (`downloads.s3.cardmarket.com/productCatalog`, jeu 3) sont téléchargés par le cœur (`prices/download.rs`, étape `DOWNLOAD`, ≈ 30 Mo, délai et taille plafonnés comme pour la Database), dans un dossier à eux du répertoire temporaire du système, supprimé quand la tâche se termine ; puis importés comme des fichiers choisis. Rien n'est écrit dans `~/.ygo` hors l'instantané. L'import de fichiers choisis reste possible. `YGO_UPSTREAM_BASE` sert le catalogue sous `{base}/cardmarket` |
 | D18 | Statistiques de la collection | **Les exemplaires trouvés, répartis par rareté, langue, état, set et archétype** (`collection/breakdown.rs`), chaque part comptée en exemplaires (Σ quantité), en lignes et en valeur estimée (Σ quantité × tendance du dernier instantané, le prix saisi à défaut, D10) — la même valeur que la bande de stats, si bien que les parts d'une dimension s'additionnent à elle. Raretés, langues et états dans l'ordre de leur vocabulaire ; sets et archétypes les plus gros d'abord (les lignes sans archétype à part). Les lignes sont lues une fois et comptées en Rust : cinq `group by` évalueraient cinq fois la tendance de chaque ligne. Le graphique de chaque statistique (barres, histogramme, camembert) est une préférence (`Settings.statsCharts`), exportée et importée avec les autres |
+| D19 | Decks | **Dans la même base que la collection** (`decks`, `deck_cards` : une ligne par exemplaire, zone et position), hors journal. Règles du format Avancé (40–60 / 15 / 15, 3 exemplaires cumulés entre Main, Extra et Side, banlist TCG de la Database, monstres Fusion, Synchro, Xyz et Lien dans l'Extra) écrites deux fois : en Rust pour les résumés (`decks/rules.rs`), en TypeScript pour l'éditeur, qui les évalue à chaque glisser (`features/decks/rules.ts`). Valeur d'un deck : Σ, par exemplaire, de la tendance la plus basse de la carte (dernier instantané) |
+| D20 | Points Genesys | **La liste de YGOPRODeck** (`cardinfo.php?format=genesys&misc=yes`, ≈ 25 Mo), portée `GENESYS` de l'import de la Database : Konami ne publie sa liste que dans son deck builder web, sans format exploitable, et YGOPRODeck la donne par passcode, sans rapprochement par nom. Remplacée en entier à chaque import (`genesys_points`, seulement les cartes à points), datée par l'import (`database_imports`, source `GENESYS`). Le même import note les monstres Pendule (`cards.pendulum`, aussi écrit par l'import des cartes) : Genesys interdit Pendule et Lien. Genesys n'est qu'une vérification, jamais un refus ; le plafond (100 par défaut) est une préférence |
 
 Choix de comportement à connaître :
 
@@ -44,10 +46,17 @@ Choix de comportement à connaître :
 - **Rapprochement des prix** : à égalité, l'ordre des candidats est alphabétique, pour un résultat
   reproductible d'un import à l'autre.
 - **Database** : les filtres de monstre (attribut, type, capacité, niveau, ATK, DEF) n'existent
-  que quand un cadre de monstre est coché ; possession et rareté, qu'avec un set.
+  que quand un cadre de monstre est coché ; possession et rareté, qu'avec un set (le cœur accepte
+  la possession sans set, toutes impressions comptées, pour le panneau du deck builder).
 - **Fichiers** : choisis dans la boîte de dialogue native, lus en place par le cœur.
 - **Formulaire** : Entrée ajoute et ferme, Ctrl+Entrée ajoute et continue (saisie en série),
   Échap ferme.
+
+- **Decks** : un deck invalide s'enregistre (brouillon), signalé partout. Le cœur ne refuse que la
+  structure (nom, 60 / 15 / 15 au plus, passcodes connus). Pas de journal : le deck builder a sa
+  propre pile Annuler/Rétablir pendant l'édition, et « Annuler » une suppression recrée le deck.
+- **Possession d'un deck** : les exemplaires possédés (toutes impressions) vont au Main, puis à
+  l'Extra, puis au Side, dans l'ordre d'affichage.
 
 ## 2. Vue d'ensemble
 
@@ -87,7 +96,8 @@ crates/ygo-core/src/
   text.rs                     normalisation (minuscules + suppression des diacritiques), découpage de requête
   collection/                 lignes, fusion, recherche, totaux, possession, CSV, filtres enregistrés
   history/                    journal par états : record, undo, redo, rewind, revert, prune
-  database/                   import (sets, cartes, traductions, illustrations, banlist), recherche
+  database/                   import (sets, cartes, traductions, illustrations, banlist, points Genesys), recherche
+  decks/                      decks : enregistrement, résumés, règles du jeu (rules.rs)
   prices/                     fichiers Cardmarket, rapprochement, instantanés, requêtes
   imports/                    registre des tâches, étapes, verrou, annulation
   images.rs                   cache, téléchargement à la demande
@@ -108,7 +118,8 @@ Dépendances internes à sens unique : `history → collection`, `prices → dat
 Migrations dans `crates/ygo-core/src/storage/migrations/`, en ajout seulement : `V1__schema.sql`
 (base), `V2__change_fields.sql` (champs modifiés par un changement), `V3__…` (nettoyage de
 la Database et des raretés), `V4__rename_catalogue_to_database.sql` (le catalogue devient la
-Database : table `database_imports`, portées des filtres enregistrés `COLLECTION` et `DATABASE`).
+Database : table `database_imports`, portées des filtres enregistrés `COLLECTION` et `DATABASE`),
+`V5__decks_and_genesys.sql` (decks, points Genesys, `cards.pendulum`).
 
 Connexion : `journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`, `synchronous=NORMAL`.
 Fonction SQL `fold(text)` enregistrée sur chaque connexion (minuscules + suppression des
@@ -175,7 +186,8 @@ create table cards (
   passcode integer primary key, name text not null, name_sort text not null,
   description text, pendulum_text text, frame text not null, attribute text, type text,
   level integer, atk integer, def integer, ban_tcg integer not null default 3,
-  extra integer not null, archetype text, updated_at text not null
+  extra integer not null, archetype text, updated_at text not null,
+  pendulum integer not null default 0                    -- V5 : Pendule, quel que soit le cadre
 );
 create table card_subtypes (
   passcode integer not null references cards(passcode) on delete cascade, subtype text not null,
@@ -203,6 +215,18 @@ create table set_cards (
 create index idx_set_cards_passcode on set_cards (passcode);
 
 create table database_imports (source text primary key, completed_at text not null, duration_ms integer);
+                                                         -- source : DATABASE (import complet), GENESYS (liste de points)
+create table genesys_points (passcode integer primary key, points integer not null);  -- seulement > 0
+
+create table decks (
+  id text primary key, name text not null check (length(name) between 1 and 64),
+  created_at text not null, updated_at text not null
+);
+create table deck_cards (                                -- une ligne par exemplaire
+  deck_id text not null references decks(id) on delete cascade,
+  zone text not null check (zone in ('MAIN','EXTRA','SIDE')), position integer not null,
+  passcode integer not null, primary key (deck_id, zone, position)
+);
 
 create table price_snapshots (
   id integer primary key, imported_at text not null, export_created_at text,

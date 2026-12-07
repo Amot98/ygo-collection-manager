@@ -14,6 +14,7 @@ import type {
   DatabaseResults_Serialize as DatabaseResults,
   DatabaseQuery_Deserialize as DatabaseQuery,
   DatabaseStatus_Serialize as DatabaseStatus,
+  DeckCard_Serialize as DeckCard,
   ImportJob_Serialize as ImportJob,
   ImportKind,
   ImportStage,
@@ -21,7 +22,12 @@ import type {
 } from "@/bindings";
 import { CoreError } from "@/api/core";
 import type { FakeCollection } from "@/api/fake/collection";
-import { SAMPLE_DATABASE, SAMPLE_SETS, type FakeDatabaseCard } from "@/api/fake/databaseFixtures";
+import {
+  SAMPLE_DATABASE,
+  SAMPLE_GENESYS,
+  SAMPLE_SETS,
+  type FakeDatabaseCard,
+} from "@/api/fake/databaseFixtures";
 import { FakePrices } from "@/api/fake/prices";
 import { matches, parse } from "@/api/fake/searchSyntax";
 
@@ -38,16 +44,23 @@ export class FakeDatabase {
   private running: Partial<Record<ImportKind, ImportJob>> = {};
   readonly prices: FakePrices;
   private lastFullImport: string | null;
+  /** The Genesys point list (cards that cost points) and its date; `null`: never imported. */
+  private genesys: Map<number, number>;
+  private genesysImportedAt: string | null;
 
   constructor(
     private readonly collection: FakeCollection,
     empty = false,
     /** Milliseconds per simulated import step. */
     private readonly step = 400,
+    /** No Genesys list imported yet (`genesys-missing`). */
+    noGenesys = empty,
   ) {
     this.cards = empty ? [] : SAMPLE_DATABASE;
     this.sets = empty ? [] : SAMPLE_SETS;
     this.lastFullImport = empty ? null : "2026-11-28T20:14:00.000000Z";
+    this.genesys = new Map(noGenesys ? [] : SAMPLE_GENESYS);
+    this.genesysImportedAt = noGenesys ? null : "2026-12-01T08:00:00.000000Z";
     this.prices = new FakePrices(
       () => this.cards,
       () => this.sets,
@@ -92,6 +105,8 @@ export class FakeDatabase {
       cards: this.cards.length,
       lastFullImportAt: this.lastFullImport,
       lastFullImportDurationMs: this.lastFullImport ? 312_000 : null,
+      genesysImportedAt: this.genesysImportedAt,
+      genesysCards: this.genesys.size,
     };
   }
 
@@ -108,8 +123,8 @@ export class FakeDatabase {
       throw fail("VALIDATION", "pageSize must be between 1 and 100");
     const f = query.filters ?? {};
     const set = f.set?.trim().toUpperCase() || null;
-    if (!set && ((f.rarity?.length ?? 0) > 0 || (f.ownership && f.ownership !== "any"))) {
-      throw fail("VALIDATION", "rarity and ownership filters need a set");
+    if (!set && (f.rarity?.length ?? 0) > 0) {
+      throw fail("VALIDATION", "the rarity filter needs a set");
     }
     const q = query.q?.trim() ?? "";
     if (/^\d+$/.test(q)) {
@@ -165,6 +180,9 @@ export class FakeDatabase {
             : (c.def ?? -1) >= 0 && range(c.def, f.minDef, f.maxDef)),
       )
       .map((card) => ({ card, printing: null }));
+    // Without a set, ownership counts every printing (the deck builder's « Possédées uniquement »).
+    if (!set && f.ownership === "owned") hits = hits.filter((h) => this.owned(h.card.passcode, null) > 0);
+    if (!set && f.ownership === "missing") hits = hits.filter((h) => this.owned(h.card.passcode, null) === 0);
 
     if (set) {
       hits = hits.flatMap(({ card }) => {
@@ -263,8 +281,36 @@ export class FakeDatabase {
       def: c.def,
       limit: c.limit,
       extra: c.extra,
+      pendulum: c.frame === "PENDULUM",
       archetype: c.archetype,
+      genesysPoints: this.genesys.get(c.passcode) ?? 0,
     };
+  }
+
+  /** The cards behind these passcodes, each once, in request order; unknown ones left out. */
+  deckCards(passcodes: number[], lang: CardLanguage): DeckCard[] {
+    if (passcodes.length > 500) throw fail("VALIDATION", "passcodes: at most 500");
+    return [...new Set(passcodes)].flatMap((passcode) => {
+      const card = this.cards.find((c) => c.passcode === passcode);
+      if (!card) return [];
+      return [
+        {
+          card: this.toCard(card, lang),
+          owned: this.owned(passcode, null),
+          priceCents: this.prices.best([passcode], null)[0]?.trendCents ?? null,
+        },
+      ];
+    });
+  }
+
+  /** Whether the Database holds this passcode. */
+  has(passcode: number): boolean {
+    return this.cards.some((c) => c.passcode === passcode);
+  }
+
+  /** When the Genesys list was imported; `null`: never. */
+  genesysDate(): string | null {
+    return this.genesysImportedAt;
   }
 
   private item(
@@ -298,7 +344,11 @@ export class FakeDatabase {
     if (request.scope === "SET" && !request.setCode?.trim()) throw fail("VALIDATION", "setCode: required");
     if (request.scope === "CARD" && !request.passcode) throw fail("VALIDATION", "passcode: required");
     const stages: ImportStage[] =
-      request.scope === "BANLIST" ? ["BANLIST"] : ["SETS", "CARDS", "TRANSLATIONS", "IMAGES"];
+      request.scope === "BANLIST"
+        ? ["BANLIST"]
+        : request.scope === "GENESYS"
+          ? ["GENESYS"]
+          : ["SETS", "CARDS", "TRANSLATIONS", "IMAGES"];
     const job: ImportJob = {
       id: `job-${Date.now().toString(36)}`,
       kind: "DATABASE",
@@ -441,6 +491,7 @@ export class FakeDatabase {
         EXPANSIONS: "resolved",
         PRODUCTS: "matched",
         PRICES: "written",
+        GENESYS: "listed",
       }[stage.stage as string] ?? "done";
     stage.counts = { [outcome]: stage.done };
     if (tick === 3) {
@@ -470,6 +521,10 @@ export class FakeDatabase {
       durationMs: Date.now() - Date.parse(job.startedAt),
     });
     if (status === "COMPLETED" && job.kind === "PRICES") this.prices.addSnapshot(now.replace("Z", "000Z"));
+    if (status === "COMPLETED" && job.scope === "GENESYS") {
+      this.genesys = new Map(SAMPLE_GENESYS);
+      this.genesysImportedAt = now.replace("Z", "000Z");
+    }
     if (status === "COMPLETED" && job.scope === "DATABASE") {
       this.cards = SAMPLE_DATABASE;
       this.sets = SAMPLE_SETS;

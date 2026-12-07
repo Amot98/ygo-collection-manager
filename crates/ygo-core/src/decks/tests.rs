@@ -1,0 +1,252 @@
+//! Decks against a real database: saving, reading back, summaries, structural refusals.
+
+use crate::collection::cards;
+use crate::collection::model::UpsertCard;
+use crate::database::model::CardRow;
+use crate::database::store;
+use crate::decks::rules::DeckIssue;
+use crate::decks::{self, DeckInput, DeckOwned};
+use crate::error::ErrorCode;
+use crate::settings::CardLanguage;
+use crate::vocabulary::{CollectionRarity, Condition, Frame, Language};
+use crate::{Core, Home};
+
+fn row(passcode: u32, name: &str, frame: Frame, limit: u8) -> CardRow {
+    CardRow {
+        passcode,
+        name: name.into(),
+        description: None,
+        pendulum_text: None,
+        frame,
+        attribute: None,
+        card_type: None,
+        subtypes: vec![],
+        level: None,
+        atk: None,
+        def: None,
+        ban_tcg: limit,
+        extra: matches!(
+            frame,
+            Frame::FUSION | Frame::SYNCHRO | Frame::XYZ | Frame::LINK
+        ),
+        pendulum: false,
+        archetype: None,
+    }
+}
+
+const MONSTER: u32 = 46986414;
+const SPELL: u32 = 55144522;
+const XYZ: u32 = 84013237;
+const LINK: u32 = 1861629;
+
+fn core() -> (tempfile::TempDir, Core) {
+    let dir = tempfile::tempdir().unwrap();
+    let core = Core::open(Home::at(dir.path().to_path_buf()).unwrap()).unwrap();
+    core.db()
+        .write(|tx| {
+            store::upsert_cards(
+                tx,
+                &[
+                    row(MONSTER, "Dark Magician", Frame::NORMAL, 3),
+                    row(SPELL, "Pot of Greed", Frame::SPELL, 0),
+                    row(XYZ, "Number 39: Utopia", Frame::XYZ, 3),
+                    row(LINK, "Decode Talker", Frame::LINK, 3),
+                ],
+            )
+        })
+        .unwrap();
+    (dir, core)
+}
+
+fn input(name: &str, main: Vec<u32>, extra: Vec<u32>, side: Vec<u32>) -> DeckInput {
+    DeckInput {
+        name: name.into(),
+        main,
+        extra,
+        side,
+    }
+}
+
+#[test]
+fn a_deck_is_saved_read_back_listed_and_deleted() {
+    let (_dir, core) = core();
+    let created = decks::create(
+        core.db(),
+        input(
+            "  Héritage  ",
+            vec![MONSTER, MONSTER, SPELL],
+            vec![XYZ],
+            vec![MONSTER],
+        ),
+    )
+    .unwrap();
+    assert_eq!(created.name, "Héritage", "trimmed");
+    assert_eq!(created.main, [MONSTER, MONSTER, SPELL], "order kept");
+    assert_eq!(decks::get(core.db(), &created.id).unwrap(), created);
+
+    let saved = decks::update(
+        core.db(),
+        &created.id,
+        input("Héritage", vec![SPELL, MONSTER], vec![], vec![]),
+    )
+    .unwrap();
+    assert_eq!(saved.main, [SPELL, MONSTER]);
+    assert!(saved.extra.is_empty() && saved.side.is_empty());
+    assert!(saved.updated_at >= created.updated_at);
+    assert_eq!(saved.created_at, created.created_at);
+
+    let copy = decks::duplicate(core.db(), &created.id, "Copie de Héritage").unwrap();
+    assert_ne!(copy.id, created.id);
+    assert_eq!(
+        (copy.name.as_str(), &copy.main),
+        ("Copie de Héritage", &saved.main)
+    );
+
+    let list = decks::list(core.db()).unwrap();
+    assert_eq!(list.len(), 2);
+    assert_eq!(list[0].id, copy.id, "most recently changed first");
+
+    decks::delete(core.db(), &created.id).unwrap();
+    assert_eq!(
+        decks::get(core.db(), &created.id).unwrap_err().code,
+        ErrorCode::NotFound
+    );
+    assert_eq!(
+        decks::delete(core.db(), &created.id).unwrap_err().code,
+        ErrorCode::NotFound
+    );
+    assert_eq!(
+        decks::update(core.db(), &created.id, input("x", vec![], vec![], vec![]))
+            .unwrap_err()
+            .code,
+        ErrorCode::NotFound
+    );
+}
+
+#[test]
+fn only_the_structure_is_refused_never_the_game_rules() {
+    let (_dir, core) = core();
+    let error = decks::create(
+        core.db(),
+        input("  ", vec![MONSTER, 12345], vec![MONSTER; 16], vec![]),
+    )
+    .unwrap_err();
+    assert_eq!(error.code, ErrorCode::Validation);
+    let fields: Vec<(String, String, Option<String>)> = error
+        .fields
+        .iter()
+        .map(|f| (f.path.clone(), f.code.clone(), f.value.clone()))
+        .collect();
+    assert!(fields.contains(&("name".into(), "required".into(), None)));
+    assert!(fields.contains(&(
+        "main[1]".into(),
+        "unknown_card".into(),
+        Some("12345".into())
+    )));
+    assert!(fields.contains(&("extra".into(), "too_many".into(), Some("15".into()))));
+    assert_eq!(
+        decks::create(core.db(), input(&"x".repeat(65), vec![], vec![], vec![]))
+            .unwrap_err()
+            .fields[0]
+            .code,
+        "too_long"
+    );
+
+    // Forbidden card, four copies, an Xyz in the Main Deck, 4 cards: saved all the same.
+    let draft = decks::create(
+        core.db(),
+        input(
+            "Brouillon",
+            vec![SPELL, MONSTER, MONSTER, XYZ],
+            vec![],
+            vec![MONSTER, MONSTER],
+        ),
+    )
+    .unwrap();
+    let summary = &decks::list(core.db()).unwrap()[0];
+    assert_eq!(summary.id, draft.id);
+    assert_eq!(
+        summary.issues,
+        [
+            DeckIssue::MainTooSmall { count: 4, min: 40 },
+            DeckIssue::Banned { passcode: SPELL },
+            DeckIssue::TooManyCopies {
+                passcode: MONSTER,
+                count: 4,
+                max: 3
+            },
+            DeckIssue::ExtraInMain { passcode: XYZ },
+        ]
+    );
+}
+
+#[test]
+fn summaries_count_ownership_value_and_genesys() {
+    let (_dir, core) = core();
+    cards::add_card(
+        core.db(),
+        UpsertCard {
+            passcode: MONSTER,
+            name: "Magicien Sombre".into(),
+            language: Language::FR,
+            quantity: 2,
+            set: "LOB".into(),
+            rarity: CollectionRarity::ULTRA_RARE,
+            first_edition: false,
+            condition: Condition::NM,
+            archetype: None,
+            price_cents: 0,
+            comment: None,
+        },
+    )
+    .unwrap();
+    decks::create(
+        core.db(),
+        input(
+            "K9",
+            vec![MONSTER, MONSTER, MONSTER],
+            vec![LINK, XYZ],
+            vec![],
+        ),
+    )
+    .unwrap();
+    let summary = &decks::list(core.db()).unwrap()[0];
+    assert_eq!(
+        (
+            summary.counts.main,
+            summary.counts.extra,
+            summary.counts.side
+        ),
+        (3, 2, 0)
+    );
+    assert_eq!(summary.cover_passcode, Some(MONSTER));
+    assert_eq!(summary.second_passcode, Some(LINK));
+    assert_eq!(summary.owned, DeckOwned { owned: 2, total: 5 });
+    assert_eq!(summary.value_cents, None, "no prices imported");
+    assert_eq!(summary.genesys_points, None, "no Genesys list imported");
+    assert_eq!(summary.genesys_forbidden, 1, "the Link monster");
+
+    core.db()
+        .write(|tx| {
+            store::replace_genesys(
+                tx,
+                &std::collections::BTreeMap::from([(MONSTER, 7), (LINK, 50)]),
+                &[],
+            )
+        })
+        .unwrap();
+    let summary = &decks::list(core.db()).unwrap()[0];
+    assert_eq!(
+        summary.genesys_points,
+        Some(21),
+        "the Link monster costs nothing: it is forbidden"
+    );
+
+    let shown =
+        decks::deck_cards(core.db(), &[LINK, MONSTER, LINK, 999], CardLanguage::Fr).unwrap();
+    assert_eq!(shown.len(), 2, "each once, unknown left out");
+    assert_eq!(shown[0].card.passcode, LINK);
+    assert_eq!(shown[0].card.genesys_points, 50);
+    assert_eq!(shown[1].owned, 2);
+    assert_eq!(shown[1].price_cents, None);
+}

@@ -95,10 +95,23 @@ pub struct Settings {
     /// Bars for every statistic unless chosen otherwise.
     #[serde(default)]
     pub stats_charts: StatsCharts,
+    /// The point cap the deck builder's Genesys check compares a deck with (100 unless chosen
+    /// otherwise; 0 is a format too).
+    #[serde(default = "genesys_cap")]
+    pub genesys_cap: u32,
 }
 
 fn enabled() -> bool {
     true
+}
+
+/// Genesys' standard cap.
+pub const GENESYS_CAP: u32 = 100;
+/// The highest cap accepted: far above any list's total.
+pub const GENESYS_CAP_MAX: u32 = 10_000;
+
+fn genesys_cap() -> u32 {
+    GENESYS_CAP
 }
 
 impl Default for Settings {
@@ -114,6 +127,7 @@ impl Default for Settings {
             check_updates: true,
             backup_dir: None,
             stats_charts: StatsCharts::default(),
+            genesys_cap: GENESYS_CAP,
         }
     }
 }
@@ -155,6 +169,8 @@ pub struct SettingsPatch {
     pub backup_dir: Option<Option<String>>,
     /// Replaces every statistic's chart at once.
     pub stats_charts: Option<StatsCharts>,
+    /// 0–10 000.
+    pub genesys_cap: Option<u32>,
 }
 
 const KEY: &str = "preferences";
@@ -175,6 +191,15 @@ pub fn update(db: &Db, patch: SettingsPatch) -> AppResult<Settings> {
         }
         if let Some(Some(dir)) = &patch.backup_dir {
             backup::validate_dir(dir)?;
+        }
+        if let Some(cap) = patch.genesys_cap
+            && cap > GENESYS_CAP_MAX
+        {
+            return Err(
+                AppError::validation("Genesys cap out of range").with_fields(vec![
+                    FieldError::new("genesysCap", "max").with_value(GENESYS_CAP_MAX.to_string()),
+                ]),
+            );
         }
         if let Some(value) = patch.ui_language {
             settings.ui_language = value;
@@ -202,6 +227,9 @@ pub fn update(db: &Db, patch: SettingsPatch) -> AppResult<Settings> {
         }
         if let Some(value) = patch.stats_charts {
             settings.stats_charts = value;
+        }
+        if let Some(value) = patch.genesys_cap {
+            settings.genesys_cap = value;
         }
         write(tx, &settings)?;
         Ok(settings)
@@ -282,6 +310,7 @@ mod tests {
             },
             "a statistic left out reads as bars"
         );
+        assert_eq!(settings.genesys_cap, GENESYS_CAP);
     }
 
     #[test]
@@ -317,6 +346,17 @@ mod tests {
         assert_eq!(charted.stats_charts.rarity, ChartKind::Pie);
         assert_eq!(charted.stats_charts.language, ChartKind::Columns);
         assert_eq!(get(&db).unwrap().stats_charts, charted.stats_charts, "kept");
+        let cap: SettingsPatch = serde_json::from_str(r#"{"genesysCap":0}"#).unwrap();
+        assert_eq!(
+            update(&db, cap).unwrap().genesys_cap,
+            0,
+            "a zero-point format"
+        );
+        let too_high: SettingsPatch = serde_json::from_str(r#"{"genesysCap":10001}"#).unwrap();
+        assert_eq!(
+            update(&db, too_high).unwrap_err().code,
+            crate::ErrorCode::Validation
+        );
 
         let clear: SettingsPatch = serde_json::from_str(r#"{"formPreset":null}"#).unwrap();
         let cleared = update(&db, clear).unwrap();

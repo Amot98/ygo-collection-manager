@@ -6,6 +6,7 @@ import {
   notFound,
   redirect,
 } from "@tanstack/react-router";
+import type { ImportScope } from "@/bindings";
 import { AppShell } from "@/components/layout/AppShell";
 import { ComponentGallery } from "@/features/gallery/ComponentGallery";
 import { CollectionPage } from "@/features/collection/CollectionPage";
@@ -44,9 +45,20 @@ export const databaseRoute = createRoute({
   component: DatabasePage,
 });
 
+const IMPORT_SCOPES: readonly ImportScope[] = ["DATABASE", "SET", "CARD", "BANLIST", "GENESYS"];
+
+/** Paramètres opened on an import: `?scope=GENESYS`, or `?scope=CARD&passcode=…`. */
+export type SettingsSearch = { scope?: ImportScope; passcode?: string };
+
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/$tab",
+  validateSearch: (search: Record<string, unknown>): SettingsSearch => ({
+    ...(IMPORT_SCOPES.includes(search.scope as ImportScope) ? { scope: search.scope as ImportScope } : {}),
+    ...(typeof search.passcode === "string" || typeof search.passcode === "number"
+      ? { passcode: String(search.passcode) }
+      : {}),
+  }),
   params: {
     parse: ({ tab }) => {
       if (!(SETTINGS_TABS as readonly string[]).includes(tab)) throw notFound();

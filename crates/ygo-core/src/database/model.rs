@@ -29,6 +29,8 @@ pub struct CardRow {
     /// TCG banlist: 0 forbidden, 1 limited, 2 semi-limited, 3 unlimited.
     pub ban_tcg: u8,
     pub extra: bool,
+    /// A Pendulum monster, whatever its frame (Fusion, Synchro, Xyz and Ritual Pendulums too).
+    pub pendulum: bool,
     pub archetype: Option<String>,
 }
 
@@ -55,7 +57,8 @@ impl CardRow {
     /// Maps an upstream card; `None` when it has no id, name or recognisable frame (Rush Duel
     /// and other formats this Database does not carry), or is the « ??? » placeholder.
     pub fn from_upstream(card: &UpstreamCard) -> Option<Self> {
-        let frame = frame(card.frame_type.as_deref()?)?;
+        let frame_type = card.frame_type.as_deref()?;
+        let frame = frame(frame_type)?;
         let card_type = match card.typeline.as_deref() {
             Some([first, ..]) => constant(first, CardType::parse),
             _ => card
@@ -83,6 +86,7 @@ impl CardRow {
                 frame,
                 Frame::FUSION | Frame::LINK | Frame::SYNCHRO | Frame::XYZ
             ),
+            pendulum: frame_type.ends_with("_pendulum"),
             frame,
             attribute: card
                 .attribute
@@ -220,7 +224,11 @@ pub struct Card {
     /// 0 forbidden, 1 limited, 2 semi-limited, 3 unlimited (TCG).
     pub limit: u8,
     pub extra: bool,
+    /// A Pendulum monster, whatever its frame.
+    pub pendulum: bool,
     pub archetype: Option<String>,
+    /// Its cost in Genesys: 0 when it is not on the point list (or the list was never imported).
+    pub genesys_points: u32,
 }
 
 #[cfg(test)]
@@ -263,6 +271,7 @@ mod tests {
                 "frameType":"effect_pendulum","typeline":["Dragon","Pendulum","Effect"],"level":7}"#,
         ))
         .unwrap();
+        assert!(odd_eyes.pendulum && !magician.pendulum);
         assert_eq!(
             (
                 odd_eyes.frame,
@@ -273,6 +282,18 @@ mod tests {
         );
 
         let link = CardRow::from_upstream(&upstream(r#"{"id":1,"name":"L","frameType":"link","typeline":["Cyberse","Link","Effect"],"linkval":3}"#)).unwrap();
+        let fusion_pendulum = CardRow::from_upstream(&upstream(
+            r#"{"id":5,"name":"F","frameType":"fusion_pendulum"}"#,
+        ))
+        .unwrap();
+        assert_eq!(
+            (
+                fusion_pendulum.frame,
+                fusion_pendulum.extra,
+                fusion_pendulum.pendulum
+            ),
+            (Frame::FUSION, true, true)
+        );
         assert_eq!(
             (link.level, link.extra, link.card_type),
             (Some(3), true, Some(CardType::CYBERSE))

@@ -1,4 +1,5 @@
 import * as Collapsible from "@radix-ui/react-collapsible";
+import { useSearch } from "@tanstack/react-router";
 import {
   ChevronRight,
   CircleCheck,
@@ -56,9 +57,14 @@ import { useFormat } from "@/lib/format";
 
 /** Paramètres › Données: the Database import, the price import, and their tasks. */
 export function DataSettings() {
+  const { scope, passcode } = useSearch({ from: "/settings/$tab" });
   return (
     <div className="flex flex-col gap-6">
-      <DatabaseImport />
+      <DatabaseImport
+        key={`${scope ?? ""}-${passcode ?? ""}`}
+        initialScope={scope}
+        initialPasscode={passcode}
+      />
       <PriceImport />
       <Jobs />
     </div>

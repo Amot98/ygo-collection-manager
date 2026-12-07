@@ -473,6 +473,22 @@ fn search_in_every_language_with_filters_sets_and_ownership() {
         ["Pot of Greed"]
     );
 
+    let owned_anywhere = names(
+        &core,
+        DatabaseQuery {
+            filters: DatabaseFilters {
+                ownership: Some(Ownership::Owned),
+                ..Default::default()
+            },
+            ..query(CardLanguage::En)
+        },
+    );
+    assert_eq!(
+        owned_anywhere,
+        ["Dark Magician"],
+        "without a set, ownership counts every printing"
+    );
+
     let refused = search::search(
         core.db(),
         DatabaseQuery {
@@ -608,6 +624,53 @@ fn set_and_card_scopes_and_forced_runs() {
             ErrorCode::Validation
         );
     }
+}
+
+#[test]
+fn the_genesys_list_replaces_the_points_and_marks_pendulums() {
+    let server = upstream_server();
+    server.route(
+        "/cardinfo?format=genesys&misc=yes",
+        200,
+        r#"{"data":[{"id":46986414,"frameType":"normal","misc_info":[{"genesys_points":0}]},
+                    {"id":55144522,"frameType":"spell","misc_info":[{"genesys_points":100}]},
+                    {"id":38033121,"frameType":"effect_pendulum","misc_info":[{"genesys_points":5}]},
+                    {"id":777,"frameType":"spell","misc_info":[{"genesys_points":20}]}]}"#,
+    );
+    let (_dir, core) = core(&server);
+    run(&core, request(ImportScope::DATABASE));
+    assert_eq!(import::status(core.db()).unwrap().genesys_imported_at, None);
+
+    let job = run(&core, request(ImportScope::GENESYS));
+    assert_eq!(job.status, ImportStatus::COMPLETED, "{:?}", job.error);
+    assert_eq!(
+        counts(&job, ImportStage::GENESYS),
+        [("listed".into(), 2), ("unknown".into(), 1)]
+    );
+    let status = import::status(core.db()).unwrap();
+    assert!(status.genesys_imported_at.is_some());
+    assert_eq!(status.genesys_cards, 3, "a card the Database lacks is kept");
+    let card = |passcode| {
+        search::card(core.db(), passcode, CardLanguage::En)
+            .unwrap()
+            .card
+    };
+    assert_eq!(card(55144522).genesys_points, 100);
+    assert_eq!(card(46986414).genesys_points, 0);
+    assert!(card(38033121).pendulum && !card(46986414).pendulum);
+
+    server.route(
+        "/cardinfo?format=genesys&misc=yes",
+        200,
+        r#"{"data":[{"id":46986414,"frameType":"normal","misc_info":[{"genesys_points":10}]}]}"#,
+    );
+    run(&core, request(ImportScope::GENESYS));
+    assert_eq!(
+        card(55144522).genesys_points,
+        0,
+        "a card that left the list costs nothing"
+    );
+    assert_eq!(card(46986414).genesys_points, 10);
 }
 
 #[test]

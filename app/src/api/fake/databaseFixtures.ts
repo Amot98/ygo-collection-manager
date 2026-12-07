@@ -459,3 +459,16 @@ export const SAMPLE_SETS: SetSummary[] = [
   totalCards: totalCards as number,
   releaseDate: `${date as string}T00:00:00.000000Z`,
 }));
+
+/** The Genesys points of the sample cards that cost some (every other card costs 0). */
+export const SAMPLE_GENESYS: [passcode: number, points: number][] = [
+  [14558127, 20], // Ash Blossom & Joyous Spring
+  [27204311, 15], // Nibiru, the Primal Being
+  [10045474, 15], // Infinite Impermanence
+  [83764718, 33], // Monster Reborn
+  [55144522, 100], // Pot of Greed
+  [70095154, 5], // Cyber Dragon
+  [44508094, 10], // Stardust Dragon
+  [6983839, 20], // Tornado Dragon
+  [86066372, 50], // Accesscode Talker (a Link monster: forbidden anyway)
+];

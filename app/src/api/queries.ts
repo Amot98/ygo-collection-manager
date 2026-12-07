@@ -21,6 +21,8 @@ import type {
   CollectionQuery_Deserialize as CollectionQuery,
   CollectionFilters_Deserialize as CollectionFilters,
   CustomTheme_Serialize as CustomTheme,
+  Deck,
+  DeckInput,
   FilterScope,
   ImportJob_Serialize as ImportJob,
   ImportMode,
@@ -64,6 +66,9 @@ export const queryKeys = {
   databaseArchetypes: ["database", "archetypes"] as const,
   cardPrices: (passcode: number) => ["prices", "card", passcode] as const,
   importJobs: ["imports"] as const,
+  decks: ["decks", "list"] as const,
+  deck: (id: string) => ["decks", "deck", id] as const,
+  deckCards: (passcodes: number[], lang: CardLanguage) => ["decks", "cards", passcodes, lang] as const,
 };
 
 /** After any change to the collection: everything that shows copies, values or history. */
@@ -74,6 +79,8 @@ export function invalidateCollection(queryClient: QueryClient) {
     queryClient.invalidateQueries({ queryKey: ["database", "search"] }),
     queryClient.invalidateQueries({ queryKey: ["database", "card"] }),
     queryClient.invalidateQueries({ queryKey: ["database", "autocomplete"] }),
+    // Decks show ownership: the list's « n/N » and the builder's Possession check.
+    queryClient.invalidateQueries({ queryKey: ["decks"] }),
   ]);
 }
 
@@ -574,6 +581,7 @@ export function useImportJobs() {
           void queryClient.invalidateQueries({ queryKey: ["database"] });
           void queryClient.invalidateQueries({ queryKey: ["prices"] });
           void queryClient.invalidateQueries({ queryKey: ["collection"] });
+          void queryClient.invalidateQueries({ queryKey: ["decks"] });
         }
       })
       .then((stop) => {
@@ -642,4 +650,83 @@ export function useDownloadPrices() {
 export function useInspectPriceFile() {
   const core = useCore();
   return useMutation({ mutationFn: (path: string) => core.inspectPriceFile(path) });
+}
+
+// ── decks ───────────────────────────────────────────────────────────────────────────────────
+
+export function useDecks() {
+  const core = useCore();
+  return useQuery({ queryKey: queryKeys.decks, queryFn: () => core.listDecks() });
+}
+
+/** A saved deck. Not refetched behind the editor's back: the editor holds the working copy. */
+export function useDeck(id: string | null) {
+  const core = useCore();
+  return useQuery({
+    queryKey: queryKeys.deck(id ?? ""),
+    queryFn: () => core.getDeck(id ?? ""),
+    enabled: id != null,
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
+/**
+ * The cards of a deck as the builder shows them (name, frame, banlist, Genesys points, copies
+ * owned, cheapest trend). Passcodes are sorted so that reordering a deck asks nothing new.
+ */
+export function useDeckCards(passcodes: number[], lang: CardLanguage) {
+  const core = useCore();
+  const distinct = [...new Set(passcodes)].sort((a, b) => a - b);
+  return useQuery({
+    queryKey: queryKeys.deckCards(distinct, lang),
+    queryFn: () => core.getDeckCards(distinct, lang),
+    placeholderData: keepPreviousData,
+  });
+}
+
+function useDeckMutation<A>(run: (args: A) => Promise<Deck>, options: Silent = {}) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: (deck) => {
+      queryClient.setQueryData(queryKeys.deck(deck.id), deck);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.decks });
+    },
+    onError: options.silent ? undefined : notifyError,
+  });
+}
+
+export function useCreateDeck(options?: Silent) {
+  const core = useCore();
+  return useDeckMutation((deck: DeckInput) => core.createDeck(deck), options);
+}
+
+export function useSaveDeck(options?: Silent) {
+  const core = useCore();
+  return useDeckMutation(
+    ({ id, deck }: { id: string; deck: DeckInput }) => core.updateDeck(id, deck),
+    options,
+  );
+}
+
+export function useDuplicateDeck(options?: Silent) {
+  const core = useCore();
+  return useDeckMutation(
+    ({ id, name }: { id: string; name: string }) => core.duplicateDeck(id, name),
+    options,
+  );
+}
+
+export function useDeleteDeck() {
+  const core = useCore();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => core.deleteDeck(id),
+    onSuccess: (_, id) => {
+      queryClient.removeQueries({ queryKey: queryKeys.deck(id) });
+      return queryClient.invalidateQueries({ queryKey: queryKeys.decks });
+    },
+    onError: notifyError,
+  });
 }

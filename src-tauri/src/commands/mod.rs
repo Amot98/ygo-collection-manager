@@ -5,6 +5,7 @@
 pub mod app;
 pub mod collection;
 pub mod database;
+pub mod decks;
 pub mod history;
 pub mod prices;
 pub mod update;

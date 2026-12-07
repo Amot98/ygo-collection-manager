@@ -7,6 +7,7 @@
 pub mod backup;
 pub mod collection;
 pub mod database;
+pub mod decks;
 pub mod error;
 pub mod history;
 pub mod home;

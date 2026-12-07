@@ -54,7 +54,8 @@ pub struct DatabaseFilters {
     pub set: Option<String>,
     /// Requires `set`.
     pub rarity: Vec<DatabaseRarity>,
-    /// Requires `set`; counts the copies of that set only.
+    /// Copies of that set only with `set`, of every printing without (the deck builder's
+    /// « Possédées uniquement »).
     pub ownership: Option<Ownership>,
     /// 0 forbidden, 1 limited, 2 semi-limited, 3 unlimited.
     pub limit: Vec<u8>,
@@ -159,14 +160,18 @@ pub struct SetSummary {
     pub release_date: Option<String>,
 }
 
-const CARD_COLUMNS: &str =
+pub(crate) const CARD_COLUMNS: &str =
     "c.passcode, coalesce(t.name, c.name), coalesce(t.description, c.description),
     coalesce(t.pendulum_text, c.pendulum_text), c.frame, c.attribute, c.type, c.level, c.atk, c.def,
     c.ban_tcg, c.extra, c.archetype,
     (select group_concat(subtype) from card_subtypes s where s.passcode = c.passcode),
-    (select count(*) from set_cards sc where sc.passcode = c.passcode)";
+    (select count(*) from set_cards sc where sc.passcode = c.passcode),
+    c.pendulum, coalesce((select g.points from genesys_points g where g.passcode = c.passcode), 0)";
 
-fn read_card(row: &Row<'_>) -> rusqlite::Result<(Card, u32)> {
+/// Where [`read_card`]'s columns end: queries append theirs from this index.
+pub(crate) const AFTER_CARD: usize = 17;
+
+pub(crate) fn read_card(row: &Row<'_>) -> rusqlite::Result<(Card, u32)> {
     let subtypes: Option<String> = row.get(13)?;
     Ok((
         Card {
@@ -187,7 +192,9 @@ fn read_card(row: &Row<'_>) -> rusqlite::Result<(Card, u32)> {
             def: row.get(9)?,
             limit: row.get(10)?,
             extra: row.get(11)?,
+            pendulum: row.get(15)?,
             archetype: row.get(12)?,
+            genesys_points: row.get(16)?,
         },
         row.get(14)?,
     ))
@@ -206,11 +213,9 @@ pub fn search(db: &Db, query: DatabaseQuery) -> AppResult<DatabaseResults> {
         .as_deref()
         .map(|s| s.trim().to_uppercase())
         .filter(|s| !s.is_empty());
-    if set.is_none() && (!f.rarity.is_empty() || f.ownership.is_some_and(|o| o != Ownership::Any)) {
-        return Err(
-            AppError::validation("rarity and ownership filters need a set")
-                .with_fields(vec![FieldError::new("set", "required")]),
-        );
+    if set.is_none() && !f.rarity.is_empty() {
+        return Err(AppError::validation("the rarity filter needs a set")
+            .with_fields(vec![FieldError::new("set", "required")]));
     }
     db.read(|conn| {
         let lang = query.lang.code();
@@ -338,12 +343,12 @@ pub fn search(db: &Db, query: DatabaseQuery) -> AppResult<DatabaseResults> {
         let items = statement
             .query_map(params_from_iter(args.iter()), |row| {
                 let (card, printings_count) = read_card(row)?;
-                let number: Option<String> = row.get(16)?;
-                let rarities: Option<String> = row.get(17)?;
+                let number: Option<String> = row.get(AFTER_CARD + 1)?;
+                let rarities: Option<String> = row.get(AFTER_CARD + 2)?;
                 Ok(DatabaseItem {
                     card,
                     printings_count,
-                    owned: row.get(15)?,
+                    owned: row.get(AFTER_CARD)?,
                     price: None,
                     printing: number.map(|number| SetPrinting {
                         set: set.clone().unwrap_or_default(),
@@ -382,7 +387,7 @@ fn by_passcode(
             rusqlite::params![lang, collection_id, passcode],
             |row| {
                 let (card, printings_count) = read_card(row)?;
-                Ok(DatabaseItem { card, printings_count, owned: row.get(15)?, printing: None, price: None })
+                Ok(DatabaseItem { card, printings_count, owned: row.get(AFTER_CARD)?, printing: None, price: None })
             },
         )
         .optional()?)

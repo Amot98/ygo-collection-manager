@@ -1,0 +1,67 @@
+//! Decks: list, read, create, save, duplicate, delete, and the cards the deck builder shows.
+
+use tauri::State;
+use ygo_core::Core;
+use ygo_core::decks::{self, Deck, DeckCard, DeckInput, DeckSummary};
+use ygo_core::settings::CardLanguage;
+
+use super::CommandResult;
+
+/// Every deck, most recently changed first, with what the list shows (sizes, problems,
+/// ownership, value, Genesys points).
+#[tauri::command]
+#[specta::specta]
+pub async fn list_decks(core: State<'_, Core>) -> CommandResult<Vec<DeckSummary>> {
+    decks::list(core.db())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_deck(core: State<'_, Core>, id: String) -> CommandResult<Deck> {
+    decks::get(core.db(), &id)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_deck(core: State<'_, Core>, deck: DeckInput) -> CommandResult<Deck> {
+    decks::create(core.db(), deck)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn update_deck(
+    core: State<'_, Core>,
+    id: String,
+    deck: DeckInput,
+) -> CommandResult<Deck> {
+    decks::update(core.db(), &id, deck)
+}
+
+/// A copy of the deck, named by the window (« Copie de … »).
+#[tauri::command]
+#[specta::specta]
+pub async fn duplicate_deck(
+    core: State<'_, Core>,
+    id: String,
+    name: String,
+) -> CommandResult<Deck> {
+    decks::duplicate(core.db(), &id, &name)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_deck(core: State<'_, Core>, id: String) -> CommandResult<()> {
+    decks::delete(core.db(), &id)
+}
+
+/// The cards behind these passcodes (at most 500), each once, with the copies owned and the
+/// cheapest market trend.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_deck_cards(
+    core: State<'_, Core>,
+    passcodes: Vec<u32>,
+    lang: CardLanguage,
+) -> CommandResult<Vec<DeckCard>> {
+    decks::deck_cards(core.db(), &passcodes, lang)
+}

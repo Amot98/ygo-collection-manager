@@ -1,5 +1,5 @@
 //! Upstream sources of the Database and how they are read: YGOPRODeck (sets, cards, banlist,
-//! artwork) and YAML Yugi (translations). Wire models mirror only what is used.
+//! Genesys points, artwork) and YAML Yugi (translations). Wire models mirror only what is used.
 //!
 //! Every call has an explicit timeout and every body a size cap: a
 //! folder in the user's home is not a place to stream an unbounded response into.
@@ -75,6 +75,14 @@ pub struct UpstreamCard {
     pub archetype: Option<String>,
     pub banlist_info: Option<BanlistInfo>,
     pub card_sets: Option<Vec<UpstreamPrinting>>,
+    /// Sent only when asked for (`misc=yes`).
+    pub misc_info: Option<Vec<MiscInfo>>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct MiscInfo {
+    /// With `format=genesys`: the card's cost in Genesys, 0 for most cards.
+    pub genesys_points: Option<u32>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -170,6 +178,19 @@ impl Http {
         let cards = self.cards(&[("banlist", "tcg")], SMALL_TIMEOUT, MAX_SMALL_BYTES)?;
         if cards.is_empty() {
             return Err("Upstream banlist returned no data".into());
+        }
+        Ok(cards)
+    }
+
+    /// Every card legal in Genesys, each with its points (~25 MB).
+    pub fn genesys(&self) -> UpstreamResult<Vec<UpstreamCard>> {
+        let cards = self.cards(
+            &[("format", "genesys"), ("misc", "yes")],
+            BULK_TIMEOUT,
+            MAX_BULK_BYTES,
+        )?;
+        if cards.is_empty() {
+            return Err("Upstream Genesys list returned no data".into());
         }
         Ok(cards)
     }

@@ -200,6 +200,15 @@ const vocabulary: typeof vocabularyFr = {
         unpriced_other: "{{formatted}} with no price",
       },
     },
+    GENESYS: {
+      label: "Genesys points from YGOPRODeck",
+      counts: {
+        listed_one: "{{formatted}} card with points",
+        listed_other: "{{formatted}} cards with points",
+        unknown_one: "{{formatted}} not in the Database yet",
+        unknown_other: "{{formatted}} not in the Database yet",
+      },
+    },
   },
   changeKinds: {
     ADD: "Card added",

@@ -37,6 +37,7 @@ fn card(passcode: u32, name: &str) -> CardRow {
         def: None,
         ban_tcg: 3,
         extra: false,
+        pendulum: false,
         archetype: None,
     }
 }

@@ -1,5 +1,5 @@
 //! The Database import: `SETS → CARDS → TRANSLATIONS → IMAGES` over what the scope selects, or
-//! `BANLIST` alone. One pipeline rather than one import per source, because the sources depend
+//! `BANLIST` alone, or `GENESYS` (the Genesys point list) alone. One pipeline rather than one import per source, because the sources depend
 //! on each other: a printing is filed under a set, a translation merges into a card, artwork is
 //! fetched for the cards placed.
 //!
@@ -52,12 +52,18 @@ pub struct DatabaseStatus {
     /// The last whole-Database run that reached its end.
     pub last_full_import_at: Option<String>,
     pub last_full_import_duration_ms: Option<u32>,
+    /// When the Genesys point list was last imported; `None`: never, and decks show no points.
+    pub genesys_imported_at: Option<String>,
+    /// Cards that cost points in Genesys.
+    pub genesys_cards: u32,
 }
 
 pub fn start(core: &Core, request: DatabaseImportRequest) -> AppResult<ImportJob> {
     let request = validate(request)?;
     let stages: &[ImportStage] = if request.scope == ImportScope::BANLIST {
         &[ImportStage::BANLIST]
+    } else if request.scope == ImportScope::GENESYS {
+        &[ImportStage::GENESYS]
     } else {
         &[
             ImportStage::SETS,
@@ -121,10 +127,11 @@ pub fn jobs(core: &Core, kind: Option<ImportKind>) -> Vec<ImportJob> {
 
 pub fn status(db: &Db) -> AppResult<DatabaseStatus> {
     db.read(|conn| {
-        let (sets, cards) = conn.query_row(
-            "select (select count(*) from sets), (select count(*) from cards)",
+        let (sets, cards, genesys_cards) = conn.query_row(
+            "select (select count(*) from sets), (select count(*) from cards),
+                    (select count(*) from genesys_points)",
             [],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )?;
         let last: Option<(String, Option<u32>)> =
             rusqlite::OptionalExtension::optional(conn.query_row(
@@ -137,6 +144,8 @@ pub fn status(db: &Db) -> AppResult<DatabaseStatus> {
             cards,
             last_full_import_at: last.as_ref().map(|(at, _)| at.clone()),
             last_full_import_duration_ms: last.and_then(|(_, d)| d),
+            genesys_imported_at: store::genesys_imported_at(conn)?,
+            genesys_cards,
         })
     })
 }
@@ -193,6 +202,9 @@ impl Run {
         let http = Http::new(self.upstream.clone()).map_err(Stop::Failed)?;
         if self.request.scope == ImportScope::BANLIST {
             return self.banlist(job, &http);
+        }
+        if self.request.scope == ImportScope::GENESYS {
+            return self.genesys(job, &http);
         }
 
         job.begin(ImportStage::SETS);
@@ -568,6 +580,49 @@ impl Run {
         if unchanged > 0 {
             job.tally(ImportStage::BANLIST, "unchanged", unchanged);
         }
+        Ok(())
+    }
+}
+
+impl Run {
+    /// Replaces the Genesys point list with upstream's, matched by passcode, and records which
+    /// cards are Pendulum monsters (Genesys forbids them all). Listed cards the Database does not
+    /// hold yet are kept, and counted as `unknown`: they apply once the Database has them.
+    fn genesys(&self, job: &Job, http: &Http) -> Result<(), Stop> {
+        job.begin(ImportStage::GENESYS);
+        let cards = http.genesys().map_err(Stop::Failed)?;
+        let mut points = BTreeMap::new();
+        let mut pendulums = Vec::new();
+        for card in &cards {
+            let Some(passcode) = card.id else { continue };
+            if card
+                .frame_type
+                .as_deref()
+                .is_some_and(|f| f.ends_with("_pendulum"))
+            {
+                pendulums.push(passcode);
+            }
+            let cost = card
+                .misc_info
+                .iter()
+                .flatten()
+                .find_map(|m| m.genesys_points)
+                .unwrap_or(0);
+            if cost > 0 {
+                points.insert(passcode, cost);
+            }
+        }
+        job.total(ImportStage::GENESYS, points.len() as u32);
+        job.checkpoint()?;
+        let unknown = self
+            .db
+            .write(|tx| store::replace_genesys(tx, &points, &pendulums))?;
+        job.tally(
+            ImportStage::GENESYS,
+            "listed",
+            points.len() as u32 - unknown,
+        );
+        job.tally(ImportStage::GENESYS, "unknown", unknown);
         Ok(())
     }
 }

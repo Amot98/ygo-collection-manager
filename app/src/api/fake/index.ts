@@ -19,6 +19,7 @@ import type {
 import { CoreError, type CoreApi } from "@/api/core";
 import { FakeDatabase } from "@/api/fake/database";
 import { FakeCollection } from "@/api/fake/collection";
+import { FakeDecks } from "@/api/fake/decks";
 import { SAMPLE_COLLECTION } from "@/api/fake/fixtures";
 import { FakeThemes, SAMPLE_THEMES } from "@/api/fake/themes";
 
@@ -29,7 +30,7 @@ type SettingsFile = {
   preferences?: Pick<
     Settings,
     "uiLanguage" | "cardLanguage" | "mode" | "theme" | "checkUpdates" | "backupDir"
-  > & { statsCharts?: Partial<Settings["statsCharts"]> };
+  > & { statsCharts?: Partial<Settings["statsCharts"]>; genesysCap?: number };
   themes?: ThemeLibrary;
   savedFilters?: { scope: FilterScope; name: string; state: unknown; createdAt?: string }[];
 };
@@ -46,6 +47,8 @@ export const SCENARIOS = [
   "themes-unavailable",
   "missing-theme",
   "backup-failing",
+  "genesys-missing",
+  "no-decks",
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -86,9 +89,14 @@ export const DEFAULT_SETTINGS: Settings = {
   checkUpdates: true,
   backupDir: null,
   statsCharts: DEFAULT_STATS_CHARTS,
+  genesysCap: 100,
 };
 
-export type FakeCore = CoreApi & { readonly collection: FakeCollection; readonly database: FakeDatabase };
+export type FakeCore = CoreApi & {
+  readonly collection: FakeCollection;
+  readonly database: FakeDatabase;
+  readonly decks: FakeDecks;
+};
 
 export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
   const scenario = options.scenario ?? "default";
@@ -105,7 +113,13 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     options.files,
   );
 
-  const database = new FakeDatabase(collection, fresh, options.importStep);
+  const database = new FakeDatabase(
+    collection,
+    fresh,
+    options.importStep,
+    fresh || scenario === "genesys-missing",
+  );
+  const decks = new FakeDecks(database, fresh || scenario === "no-decks", () => settings.cardLanguage);
   const themes = new FakeThemes(options.themes ?? (fresh ? [] : SAMPLE_THEMES), () =>
     new Date().toISOString().replace("Z", "000Z"),
   );
@@ -188,6 +202,7 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
         checkUpdates: settings.checkUpdates,
         backupDir: settings.backupDir,
         statsCharts: settings.statsCharts,
+        genesysCap: settings.genesysCap,
       },
       themes: library,
       savedFilters,
@@ -238,6 +253,7 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
       checkUpdates: p.checkUpdates,
       backupDir: missing ? null : p.backupDir,
       statsCharts: { ...DEFAULT_STATS_CHARTS, ...p.statsCharts },
+      genesysCap: p.genesysCap ?? 100,
     };
     return {
       settings,
@@ -251,10 +267,18 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
   return {
     collection,
     database,
+    decks,
     getAppInfo: () => call(() => appInfo),
     getSettings: () => call(() => settings),
     updateSettings: (patch: SettingsPatch) =>
       call(() => {
+        if (patch.genesysCap != null && (patch.genesysCap < 0 || patch.genesysCap > 10_000)) {
+          throw new CoreError({
+            code: "VALIDATION",
+            message: "Genesys cap out of range",
+            fields: [{ path: "genesysCap", code: "max", value: "10000" }],
+          });
+        }
         if (patch.theme != null && !themes.exists(patch.theme)) {
           throw new CoreError({
             code: "VALIDATION",
@@ -341,6 +365,14 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     cancelImport: (jobId) => call(() => database.cancel(jobId)),
     listImportJobs: (kind) => call(() => database.listJobs(kind ?? null)),
     onImportJobUpdated: async (listener) => database.onJob(listener),
+
+    listDecks: () => call(() => decks.list()),
+    getDeck: (id) => call(() => decks.get(id)),
+    createDeck: (deck) => call(() => decks.create(deck, now()), write),
+    updateDeck: (id, deck) => call(() => decks.update(id, deck, now()), write),
+    duplicateDeck: (id, name) => call(() => decks.duplicate(id, name, now()), write),
+    deleteDeck: (id) => call(() => decks.delete(id), write),
+    getDeckCards: (passcodes, lang) => call(() => database.deckCards(passcodes, lang)),
 
     inspectPriceFile: (path) => call(() => database.prices.inspect(path)),
     importPrices: (request) => call(() => database.importPrices(request), write),

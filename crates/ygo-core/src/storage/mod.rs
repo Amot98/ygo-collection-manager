@@ -23,6 +23,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/V2__change_fields.sql"),
     include_str!("migrations/V3__drop_placeholder_and_overframe.sql"),
     include_str!("migrations/V4__rename_catalogue_to_database.sql"),
+    include_str!("migrations/V5__decks_and_genesys.sql"),
 ];
 
 pub struct Db {
@@ -187,6 +188,34 @@ mod tests {
             .collect::<Result<_, _>>()
             .unwrap();
         assert_eq!(scopes, ["COLLECTION", "DATABASE"]);
+    }
+
+    #[test]
+    fn v5_guesses_which_stored_cards_are_pendulums() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        Migrations::new(MIGRATIONS[..4].iter().map(|sql| M::up(sql)).collect())
+            .to_latest(&mut connection)
+            .unwrap();
+        connection
+            .execute_batch(
+                "insert into cards (passcode, name, name_sort, frame, extra, updated_at) values
+                   (1, 'Odd-Eyes', 'odd-eyes', 'PENDULUM', 0, 'now'),
+                   (3, 'Magician', 'magician', 'NORMAL', 0, 'now');
+                 insert into cards (passcode, name, name_sort, frame, extra, pendulum_text, updated_at)
+                   values (2, 'Odd-Eyes Venom', 'odd-eyes venom', 'FUSION', 1, 'Scale effect', 'now');",
+            )
+            .unwrap();
+
+        migrate(&mut connection).unwrap();
+
+        let pendulums: Vec<i64> = connection
+            .prepare("select passcode from cards where pendulum = 1 order by passcode")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(pendulums, [1, 2]);
     }
 
     #[test]

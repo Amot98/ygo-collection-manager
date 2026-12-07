@@ -1,6 +1,7 @@
 //! The preferences as a file the user keeps or takes to another computer: interface and card
 //! languages, mode, active theme, the start-up update check, the automatic backup folder (or that
-//! it is off), the chart of each collection statistic, the themes and the saved filters.
+//! it is off), the chart of each collection statistic, the deck builder's Genesys cap, the themes
+//! and the saved filters.
 //!
 //! Importing a file **replaces** all of these in one transaction: what the file holds is how the
 //! application was when it was exported. The card form's remembered values and the welcome
@@ -59,6 +60,13 @@ struct Preferences {
     /// Absent from files written before it existed: every chart as bars.
     #[serde(default)]
     stats_charts: StatsCharts,
+    /// Absent from files written before the deck builder: the standard cap.
+    #[serde(default = "genesys_cap")]
+    genesys_cap: u32,
+}
+
+fn genesys_cap() -> u32 {
+    settings::GENESYS_CAP
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -123,6 +131,7 @@ pub fn export(db: &Db, path: &Path) -> AppResult<SettingsExport> {
                 check_updates: preferences.check_updates,
                 backup_dir: preferences.backup_dir,
                 stats_charts: preferences.stats_charts,
+                genesys_cap: preferences.genesys_cap,
             },
             themes: library,
             saved_filters,
@@ -186,6 +195,7 @@ pub fn import(db: &Db, path: &Path) -> AppResult<SettingsImport> {
         current.check_updates = preferences.check_updates;
         current.backup_dir = backup_dir;
         current.stats_charts = preferences.stats_charts;
+        current.genesys_cap = preferences.genesys_cap.min(settings::GENESYS_CAP_MAX);
         themes::write(tx, &library)?;
         settings::write(tx, &current)?;
 
@@ -335,6 +345,7 @@ mod tests {
                     archetype: settings::ChartKind::Columns,
                     ..Default::default()
                 }),
+                genesys_cap: Some(80),
                 ..Default::default()
             },
         )

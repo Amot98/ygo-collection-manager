@@ -3,6 +3,7 @@ import {
   CircleCheck,
   Clock,
   Download,
+  Gem,
   Globe,
   Image as ImageIcon,
   Info,
@@ -45,20 +46,29 @@ import { toDatabaseQuery } from "@/features/database/search";
 import { cn } from "@/lib/cn";
 import { useFormat } from "@/lib/format";
 
-const SCOPES = ["DATABASE", "SET", "CARD", "BANLIST"] as const;
+const SCOPES = ["DATABASE", "SET", "CARD", "BANLIST", "GENESYS"] as const;
 const SCOPE_ICON: Record<ImportScope, LucideIcon> = {
   DATABASE: LayoutGrid,
   SET: Layers,
   CARD: ImageIcon,
   BANLIST: Shield,
+  GENESYS: Gem,
 };
 const SET_CODE = /^[A-Za-z0-9]{2,8}$/;
 
 /**
  * Paramètres › Données › Import de la Database: what to import (a radio card per scope), the
- * scope's input, what the import will do, and the button naming exactly what it starts.
+ * scope's input, what the import will do, and the button naming exactly what it starts. Other
+ * screens open it on a scope (the deck builder: « Points Genesys », or « Une carte » with a
+ * passcode it could not find).
  */
-export function DatabaseImport() {
+export function DatabaseImport({
+  initialScope = "DATABASE",
+  initialPasscode = "",
+}: {
+  initialScope?: ImportScope;
+  initialPasscode?: string;
+}) {
   const { t } = useTranslation();
   const format = useFormat();
   const status = useDatabaseStatus().data;
@@ -67,9 +77,9 @@ export function DatabaseImport() {
   const lang: CardLanguage = useSettings().data?.cardLanguage ?? "fr";
   const sets = useSets().data ?? [];
 
-  const [scope, setScope] = useState<ImportScope>("DATABASE");
+  const [scope, setScope] = useState<ImportScope>(initialScope);
   const [setCode, setSetCode] = useState("");
-  const [passcode, setPasscode] = useState("");
+  const [passcode, setPasscode] = useState(initialPasscode);
   const [force, setForce] = useState(false);
 
   const running = jobs.some((j) => j.kind === "DATABASE" && isRunning(j));
@@ -107,7 +117,12 @@ export function DatabaseImport() {
       : scope === "CARD" && knownCard
         ? t("data.database.updateCard", { name: knownCard.card.name })
         : t(`data.database.start.${scope}`);
-  const ButtonIcon = scope === "BANLIST" || (scope === "CARD" && knownCard) ? RefreshCw : Download;
+  const ButtonIcon =
+    scope === "BANLIST" ||
+    (scope === "GENESYS" && status?.genesysImportedAt) ||
+    (scope === "CARD" && knownCard)
+      ? RefreshCw
+      : Download;
 
   const meta: Record<ImportScope, string> = {
     DATABASE: [
@@ -123,6 +138,12 @@ export function DatabaseImport() {
     SET: t("data.database.timing.SET"),
     CARD: t("data.database.timing.CARD"),
     BANLIST: [t("data.database.timing.BANLIST"), banlistDate && format.date(banlistDate)]
+      .filter(Boolean)
+      .join(" · "),
+    GENESYS: [
+      t("data.database.timing.GENESYS"),
+      status?.genesysImportedAt && format.date(status.genesysImportedAt),
+    ]
       .filter(Boolean)
       .join(" · "),
   };
@@ -171,7 +192,7 @@ export function DatabaseImport() {
             aria-labelledby="database-import-scope"
             value={scope}
             onValueChange={(value) => setScope(value as ImportScope)}
-            className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+            className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5"
           >
             {SCOPES.map((s) => (
               <ScopeChoice key={s} scope={s} meta={meta[s]} />
@@ -301,6 +322,34 @@ export function DatabaseImport() {
                 <Outcome icon={CircleCheck}>{t("data.database.banlist.replaces")}</Outcome>
                 <Outcome icon={Minus}>{t("data.database.banlist.untouched")}</Outcome>
                 <Outcome icon={ShieldCheck}>{t("data.database.banlist.filter")}</Outcome>
+              </Outcomes>
+            </>
+          )}
+
+          {scope === "GENESYS" && (
+            <>
+              <div className="flex flex-col gap-2">
+                <h3 className="text-caption font-semibold">
+                  {t("data.database.genesys.current")}
+                  {status?.genesysImportedAt &&
+                    `, ${t("data.database.genesys.importedOn", { date: format.date(status.genesysImportedAt) })}`}
+                </h3>
+                {status?.genesysImportedAt ? (
+                  <p className="font-mono text-code tabular-nums">
+                    {t("data.database.genesys.count", {
+                      count: status.genesysCards,
+                      formatted: format.number(status.genesysCards),
+                    })}
+                  </p>
+                ) : (
+                  <p className="text-body text-fg-secondary">{t("data.database.genesys.never")}</p>
+                )}
+                <p className="text-caption text-fg-secondary">{t("data.database.genesys.source")}</p>
+              </div>
+              <Outcomes title={t("data.database.whatHappens")}>
+                <Outcome icon={CircleCheck}>{t("data.database.genesys.replaces")}</Outcome>
+                <Outcome icon={Minus}>{t("data.database.genesys.unknown")}</Outcome>
+                <Outcome icon={ShieldCheck}>{t("data.database.genesys.untouched")}</Outcome>
               </Outcomes>
             </>
           )}

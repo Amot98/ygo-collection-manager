@@ -304,7 +304,8 @@ vocabulary!(ImportScope {
     DATABASE,
     SET,
     CARD,
-    BANLIST
+    BANLIST,
+    GENESYS
 });
 
 vocabulary!(ImportStage {
@@ -316,7 +317,8 @@ vocabulary!(ImportStage {
     DOWNLOAD,
     EXPANSIONS,
     PRODUCTS,
-    PRICES
+    PRICES,
+    GENESYS
 });
 
 vocabulary!(

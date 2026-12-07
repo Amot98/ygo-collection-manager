@@ -1,0 +1,213 @@
+import { describe, expect, it } from "vitest";
+import type { Card_Serialize as Card } from "@/bindings";
+import {
+  allocateOwnership,
+  canAdd,
+  genesysReport,
+  maxCopies,
+  sortZone,
+  validateDeck,
+  type CardMap,
+  type DeckCardInfo,
+  type DeckLists,
+} from "@/features/decks/rules";
+import {
+  missingCsv,
+  parseTextList,
+  parseYdk,
+  parseYdke,
+  toTextList,
+  toYdk,
+  toYdke,
+} from "@/features/decks/formats";
+
+function card(passcode: number, over: Partial<Card> = {}): Card {
+  return {
+    passcode,
+    name: `Card ${passcode}`,
+    description: null,
+    pendulumText: null,
+    frame: "EFFECT",
+    attribute: null,
+    cardType: null,
+    subtypes: [],
+    level: 4,
+    atk: null,
+    def: null,
+    limit: 3,
+    extra: false,
+    pendulum: false,
+    archetype: null,
+    genesysPoints: 0,
+    ...over,
+  };
+}
+
+const info = (c: Card, owned = 0, priceCents: number | null = null): DeckCardInfo => ({
+  card: c,
+  owned,
+  priceCents,
+});
+const map = (...infos: DeckCardInfo[]): CardMap => new Map(infos.map((i) => [i.card.passcode, i]));
+const filler = (n: number) => Array.from({ length: n }, (_, i) => 1000 + i);
+const withFiller = (n: number, ...infos: DeckCardInfo[]) =>
+  map(...filler(n).map((p) => info(card(p))), ...infos);
+
+const MONSTER = card(1);
+const LIMITED = card(2, { frame: "SPELL", limit: 1 });
+const FORBIDDEN = card(3, { frame: "TRAP", limit: 0 });
+const XYZ = card(4, { frame: "XYZ", extra: true, level: 4 });
+const LINK = card(5, { frame: "LINK", extra: true, genesysPoints: 0 });
+const PENDULUM = card(6, { frame: "PENDULUM", pendulum: true });
+
+describe("adding a card", () => {
+  it("counts copies across Main, Extra and Side together", () => {
+    const deck: DeckLists = { main: [1, 1], extra: [], side: [1] };
+    const result = canAdd(deck, MONSTER, "side");
+    expect(result.refusal).toEqual({
+      reason: "copies",
+      max: 3,
+      counts: { main: 2, extra: 0, side: 1, total: 3 },
+    });
+    expect(canAdd({ main: [1, 1], extra: [], side: [] }, MONSTER, "side").refusal).toBeNull();
+  });
+
+  it("follows the banlist: Limited is 1, Forbidden is 0", () => {
+    expect(maxCopies(LIMITED)).toBe(1);
+    expect(canAdd({ main: [2], extra: [], side: [] }, LIMITED, "main").refusal?.reason).toBe("copies");
+    expect(canAdd({ main: [], extra: [], side: [] }, FORBIDDEN, "main").refusal).toEqual({
+      reason: "banned",
+    });
+  });
+
+  it("sends Extra Deck monsters to the Extra Deck and refuses Main Deck cards there", () => {
+    expect(canAdd({ main: [], extra: [], side: [] }, XYZ, "main")).toEqual({ zone: "extra", refusal: null });
+    expect(canAdd({ main: [], extra: [], side: [] }, XYZ, "side").zone).toBe("side");
+    expect(canAdd({ main: [], extra: [], side: [] }, MONSTER, "extra").refusal).toEqual({
+      reason: "wrongZone",
+      zone: "extra",
+    });
+  });
+
+  it("refuses a full zone, and a move does not count as a new copy", () => {
+    const full: DeckLists = { main: [], extra: filler(15), side: [] };
+    expect(canAdd(full, XYZ, "extra").refusal).toEqual({ reason: "zoneFull", zone: "extra", max: 15 });
+    const three: DeckLists = { main: [1, 1, 1], extra: [], side: [] };
+    expect(canAdd(three, MONSTER, "side", { moving: true }).refusal).toBeNull();
+  });
+});
+
+describe("validation", () => {
+  it("checks 40–60 / 15 / 15", () => {
+    const cards = withFiller(61, info(XYZ), info(MONSTER));
+    expect(validateDeck({ main: filler(40), extra: [], side: [] }, cards)).toEqual([]);
+    expect(validateDeck({ main: filler(39), extra: [], side: [] }, cards)).toEqual([
+      { kind: "mainTooSmall", count: 39, min: 40 },
+    ]);
+    const kinds = validateDeck(
+      { main: filler(61), extra: Array(16).fill(4), side: Array(16).fill(1) },
+      cards,
+    ).map((i) => i.kind);
+    expect(kinds.slice(0, 3)).toEqual(["mainTooLarge", "extraTooLarge", "sideTooLarge"]);
+  });
+
+  it("flags copies, banned cards and cards in the wrong deck", () => {
+    const cards = withFiller(36, info(MONSTER), info(LIMITED), info(FORBIDDEN), info(XYZ));
+    const issues = validateDeck({ main: [...filler(36), 1, 1, 2, 4], extra: [1], side: [1, 2, 3] }, cards);
+    expect(issues).toContainEqual({ kind: "tooManyCopies", passcode: 1, count: 4, max: 3 });
+    expect(issues).toContainEqual({ kind: "tooManyCopies", passcode: 2, count: 2, max: 1 });
+    expect(issues).toContainEqual({ kind: "banned", passcode: 3 });
+    expect(issues).toContainEqual({ kind: "extraInMain", passcode: 4 });
+    expect(issues).toContainEqual({ kind: "mainInExtra", passcode: 1 });
+  });
+});
+
+describe("ownership", () => {
+  it("gives owned copies to the Main Deck, then the Extra, then the Side", () => {
+    const cards = map(info(MONSTER, 2, 150), info(XYZ, 1, 200));
+    const result = allocateOwnership({ main: [1, 1], extra: [4], side: [1, 4] }, cards);
+    expect(result.owned).toEqual({ main: [true, true], extra: [true], side: [false, false] });
+    expect(result.missingCount).toBe(2);
+    expect(result.missingValueCents).toBe(350);
+    expect(
+      missingCsv({ main: [1, 1], extra: [4], side: [1, 4] }, cards, [
+        "nom",
+        "passcode",
+        "quantite",
+        "prix",
+        "total",
+      ]),
+    ).toBe('nom;passcode;quantite;prix;total\n"Card 1";1;1;1.50;1.50\n"Card 4";4;1;2.00;2.00\n');
+  });
+});
+
+describe("Genesys", () => {
+  it("adds points, compares them with the cap and forbids Link and Pendulum monsters", () => {
+    const cards = map(
+      info(card(1, { genesysPoints: 33 })),
+      info(card(2, { genesysPoints: 50 })),
+      info(LINK),
+      info(PENDULUM),
+    );
+    const report = genesysReport({ main: [1, 1, 2, 6], extra: [5], side: [] }, cards, 100);
+    expect(report.points).toBe(116);
+    expect(report.over).toBe(16);
+    expect(report.forbiddenCount).toBe(2);
+    expect(report.top[0]).toEqual({ passcode: 1, pts: 66, copies: 2 });
+    expect(report.legal).toBe(false);
+    expect(genesysReport({ main: [1, 2], extra: [], side: [] }, cards, 100).legal).toBe(true);
+    expect(maxCopies(LINK, "genesys")).toBe(0);
+  });
+});
+
+describe("formats", () => {
+  const deck: DeckLists = { main: [46986414, 46986414, 55144522], extra: [84013237], side: [1861629] };
+
+  it("round-trips .ydk and ydke:// unchanged", () => {
+    expect(parseYdk(toYdk(deck))).toEqual(deck);
+    expect(parseYdke(toYdke(deck))).toEqual(deck);
+    expect(parseYdke(toYdke(deck, false))).toEqual({ ...deck, side: [] });
+    expect(() => parseYdke("https://example.com")).toThrow("invalidYdke");
+  });
+
+  it("reads « 3 Nom », « Nom x3 » and sections", () => {
+    expect(
+      parseTextList(
+        "Main Deck:\n3 Magicien Sombre\nPot of Greed x2\n2x Raigeki\n\nExtra (1)\nDecode Talker\nSide\n1 Nibiru",
+      ),
+    ).toEqual([
+      { zone: "main", qty: 3, name: "Magicien Sombre" },
+      { zone: "main", qty: 2, name: "Pot of Greed" },
+      { zone: "main", qty: 2, name: "Raigeki" },
+      { zone: "extra", qty: 1, name: "Decode Talker" },
+      { zone: "side", qty: 1, name: "Nibiru" },
+    ]);
+  });
+
+  it("writes a text list that reads back", () => {
+    const cards = map(
+      info(card(46986414, { name: "Dark Magician" })),
+      info(card(55144522, { name: "Pot of Greed" })),
+    );
+    const text = toTextList({ main: [46986414, 46986414, 55144522], extra: [], side: [] }, cards, {
+      main: "Main",
+      extra: "Extra",
+      side: "Side",
+    });
+    expect(text).toBe("Main (3)\n2 Dark Magician\n1 Pot of Greed\n\nExtra (0)\n\nSide (0)\n");
+    expect(parseTextList(text)).toEqual([
+      { zone: "main", qty: 2, name: "Dark Magician" },
+      { zone: "main", qty: 1, name: "Pot of Greed" },
+    ]);
+  });
+
+  it("sorts by kind, then level, then name", () => {
+    const cards = map(
+      info(card(1, { frame: "TRAP", name: "A" })),
+      info(card(2, { frame: "SPELL", name: "B" })),
+      info(card(3, { level: 4, name: "C" })),
+      info(card(4, { level: 7, name: "D" })),
+    );
+    expect(sortZone([1, 2, 3, 4], cards)).toEqual([4, 3, 2, 1]);
+  });
+});

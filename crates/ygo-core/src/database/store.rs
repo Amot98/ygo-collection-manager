@@ -55,14 +55,14 @@ pub fn upsert_cards(tx: &Transaction<'_>, cards: &[CardRow]) -> AppResult<()> {
     let now = now();
     let mut upsert = tx.prepare_cached(
         "insert into cards (passcode, name, name_sort, description, pendulum_text, frame, attribute, type,
-                            level, atk, def, ban_tcg, extra, archetype, updated_at)
-         values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
+                            level, atk, def, ban_tcg, extra, archetype, updated_at, pendulum)
+         values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)
          on conflict (passcode) do update set
            name = excluded.name, name_sort = excluded.name_sort, description = excluded.description,
            pendulum_text = excluded.pendulum_text, frame = excluded.frame, attribute = excluded.attribute,
            type = excluded.type, level = excluded.level, atk = excluded.atk, def = excluded.def,
            ban_tcg = excluded.ban_tcg, extra = excluded.extra, archetype = excluded.archetype,
-           updated_at = excluded.updated_at",
+           updated_at = excluded.updated_at, pendulum = excluded.pendulum",
     )?;
     let mut clear_subtypes = tx.prepare_cached("delete from card_subtypes where passcode = ?1")?;
     let mut add_subtype =
@@ -83,7 +83,8 @@ pub fn upsert_cards(tx: &Transaction<'_>, cards: &[CardRow]) -> AppResult<()> {
             card.ban_tcg,
             card.extra,
             card.archetype,
-            now
+            now,
+            card.pendulum
         ])?;
         clear_subtypes.execute([card.passcode])?;
         for subtype in &card.subtypes {
@@ -275,4 +276,45 @@ pub fn record_completion(tx: &Transaction<'_>, duration_ms: u32) -> AppResult<()
         params![now(), duration_ms],
     )?;
     Ok(())
+}
+
+/// Replaces the Genesys point list (cards that cost points, by passcode), marks `pendulums` as
+/// Pendulum monsters and stamps the list's date. Returns how many listed passcodes the Database
+/// does not hold.
+pub fn replace_genesys(
+    tx: &Transaction<'_>,
+    points: &BTreeMap<u32, u32>,
+    pendulums: &[u32],
+) -> AppResult<u32> {
+    tx.execute("delete from genesys_points", [])?;
+    let mut insert =
+        tx.prepare_cached("insert into genesys_points (passcode, points) values (?1, ?2)")?;
+    let mut unknown = 0;
+    for (&passcode, &cost) in points {
+        insert.execute(params![passcode, cost])?;
+        if !card_exists(tx, passcode)? {
+            unknown += 1;
+        }
+    }
+    let mut pendulum = tx.prepare_cached("update cards set pendulum = 1 where passcode = ?1")?;
+    for &passcode in pendulums {
+        pendulum.execute([passcode])?;
+    }
+    tx.execute(
+        "insert into database_imports (source, completed_at, duration_ms) values ('GENESYS', ?1, null)
+         on conflict (source) do update set completed_at = excluded.completed_at",
+        [now()],
+    )?;
+    Ok(unknown)
+}
+
+/// When the Genesys point list was last imported.
+pub fn genesys_imported_at(conn: &Connection) -> AppResult<Option<String>> {
+    Ok(conn
+        .query_row(
+            "select completed_at from database_imports where source = 'GENESYS'",
+            [],
+            |row| row.get(0),
+        )
+        .optional()?)
 }

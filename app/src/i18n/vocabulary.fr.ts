@@ -198,6 +198,15 @@ const vocabulary = {
         unpriced_other: "{{formatted}} sans prix",
       },
     },
+    GENESYS: {
+      label: "Points Genesys depuis YGOPRODeck",
+      counts: {
+        listed_one: "{{formatted}} carte à points",
+        listed_other: "{{formatted}} cartes à points",
+        unknown_one: "{{formatted}} pas encore dans la Database",
+        unknown_other: "{{formatted}} pas encore dans la Database",
+      },
+    },
   },
   changeKinds: {
     ADD: "Carte ajoutée",

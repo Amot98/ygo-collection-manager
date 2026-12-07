@@ -87,6 +87,22 @@ export const commands = {
 	/**  The last imports, newest first (what the Data tab shows on opening). */
 	listImportJobs: (kind: ImportKind | null, options?: InvokeOptions) => __TAURI_INVOKE<ImportJob_Serialize[]>("list_import_jobs", { kind }, options),
 	/**
+	 *  Every deck, most recently changed first, with what the list shows (sizes, problems,
+	 *  ownership, value, Genesys points).
+	 */
+	listDecks: (options?: InvokeOptions) => __TAURI_INVOKE<DeckSummary_Serialize[]>("list_decks", undefined, options),
+	getDeck: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<Deck>("get_deck", { id }, options),
+	createDeck: (deck: DeckInput, options?: InvokeOptions) => __TAURI_INVOKE<Deck>("create_deck", { deck }, options),
+	updateDeck: (id: string, deck: DeckInput, options?: InvokeOptions) => __TAURI_INVOKE<Deck>("update_deck", { id, deck }, options),
+	/**  A copy of the deck, named by the window (« Copie de … »). */
+	duplicateDeck: (id: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<Deck>("duplicate_deck", { id, name }, options),
+	deleteDeck: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_deck", { id }, options),
+	/**
+	 *  The cards behind these passcodes (at most 500), each once, with the copies owned and the
+	 *  cheapest market trend.
+	 */
+	getDeckCards: (passcodes: number[], lang: CardLanguage, options?: InvokeOptions) => __TAURI_INVOKE<DeckCard_Serialize[]>("get_deck_cards", { passcodes, lang }, options),
+	/**
 	 *  What a chosen file is, so each of the three slots can say at once whether it holds the right
 	 *  one. `path` comes from the native file dialog.
 	 */
@@ -358,7 +374,11 @@ export type Card_Deserialize = {
 	/**  0 forbidden, 1 limited, 2 semi-limited, 3 unlimited (TCG). */
 	limit: number,
 	extra: boolean,
+	/**  A Pendulum monster, whatever its frame. */
+	pendulum: boolean,
 	archetype?: string | null,
+	/**  Its cost in Genesys: 0 when it is not on the point list (or the list was never imported). */
+	genesysPoints: number,
 };
 
 /**  A Database card in the requested language (falling back to English field by field). */
@@ -378,7 +398,11 @@ export type Card_Serialize = {
 	/**  0 forbidden, 1 limited, 2 semi-limited, 3 unlimited (TCG). */
 	limit: number,
 	extra: boolean,
+	/**  A Pendulum monster, whatever its frame. */
+	pendulum: boolean,
 	archetype: string | null,
+	/**  Its cost in Genesys: 0 when it is not on the point list (or the list was never imported). */
+	genesysPoints: number,
 };
 
 export type Change = Change_Serialize | Change_Deserialize;
@@ -690,7 +714,10 @@ export type DatabaseFilters_Deserialize = {
 	set?: string | null,
 	/**  Requires `set`. */
 	rarity?: DatabaseRarity[],
-	/**  Requires `set`; counts the copies of that set only. */
+	/**
+	 *  Copies of that set only with `set`, of every printing without (the deck builder's
+	 *  « Possédées uniquement »).
+	 */
 	ownership?: Ownership | null,
 	/**  0 forbidden, 1 limited, 2 semi-limited, 3 unlimited. */
 	limit?: number[],
@@ -714,7 +741,10 @@ export type DatabaseFilters_Serialize = {
 	set: string | null,
 	/**  Requires `set`. */
 	rarity: DatabaseRarity[],
-	/**  Requires `set`; counts the copies of that set only. */
+	/**
+	 *  Copies of that set only with `set`, of every printing without (the deck builder's
+	 *  « Possédées uniquement »).
+	 */
 	ownership: Ownership | null,
 	/**  0 forbidden, 1 limited, 2 semi-limited, 3 unlimited. */
 	limit: number[],
@@ -841,6 +871,10 @@ export type DatabaseStatus_Deserialize = {
 	/**  The last whole-Database run that reached its end. */
 	lastFullImportAt?: string | null,
 	lastFullImportDurationMs?: number | null,
+	/**  When the Genesys point list was last imported; `None`: never, and decks show no points. */
+	genesysImportedAt?: string | null,
+	/**  Cards that cost points in Genesys. */
+	genesysCards: number,
 };
 
 export type DatabaseStatus_Serialize = {
@@ -849,6 +883,119 @@ export type DatabaseStatus_Serialize = {
 	/**  The last whole-Database run that reached its end. */
 	lastFullImportAt: string | null,
 	lastFullImportDurationMs: number | null,
+	/**  When the Genesys point list was last imported; `None`: never, and decks show no points. */
+	genesysImportedAt: string | null,
+	/**  Cards that cost points in Genesys. */
+	genesysCards: number,
+};
+
+/**  A deck as saved. */
+export type Deck = {
+	id: string,
+	name: string,
+	/**  Passcodes, one per copy, in display order. */
+	main: number[],
+	extra: number[],
+	side: number[],
+	createdAt: string,
+	updatedAt: string,
+};
+
+/**
+ *  A card as the deck builder shows it: the Database card, the copies owned (every printing) and
+ *  its cheapest market trend.
+ */
+export type DeckCard = DeckCard_Serialize | DeckCard_Deserialize;
+
+/**
+ *  A card as the deck builder shows it: the Database card, the copies owned (every printing) and
+ *  its cheapest market trend.
+ */
+export type DeckCard_Deserialize = {
+	card: Card_Deserialize,
+	owned: number,
+	priceCents?: number | null,
+};
+
+/**
+ *  A card as the deck builder shows it: the Database card, the copies owned (every printing) and
+ *  its cheapest market trend.
+ */
+export type DeckCard_Serialize = {
+	card: Card_Serialize,
+	owned: number,
+	priceCents: number | null,
+};
+
+export type DeckCounts = {
+	main: number,
+	extra: number,
+	side: number,
+};
+
+/**  What the window sends to create or save a deck. */
+export type DeckInput = {
+	/**  1–64 characters once trimmed; several decks may share a name. */
+	name: string,
+	main: number[],
+	extra: number[],
+	side: number[],
+};
+
+/**  One reason a deck is not legal in the Advanced format. The window words it from its fields. */
+export type DeckIssue = { kind: "mainTooSmall"; count: number; min: number } | { kind: "mainTooLarge"; count: number; max: number } | { kind: "extraTooLarge"; count: number; max: number } | { kind: "sideTooLarge"; count: number; max: number } | { kind: "banned"; passcode: number } | { kind: "tooManyCopies"; passcode: number; count: number; max: number } | { kind: "extraInMain"; passcode: number } | { kind: "mainInExtra"; passcode: number } | { kind: "unknownCard"; passcode: number };
+
+export type DeckOwned = {
+	/**  Copies of the deck the collection covers (Main, then Extra, then Side). */
+	owned: number,
+	total: number,
+};
+
+/**  A deck as the list and the home screen show it, worked out by the core. */
+export type DeckSummary = DeckSummary_Serialize | DeckSummary_Deserialize;
+
+/**  A deck as the list and the home screen show it, worked out by the core. */
+export type DeckSummary_Deserialize = {
+	id: string,
+	name: string,
+	createdAt: string,
+	updatedAt: string,
+	counts: DeckCounts,
+	/**  Every problem in the Advanced format; none: the deck is valid. */
+	issues: DeckIssue[],
+	/**  The first card of the Main Deck (or of the Extra, then the Side, when it is empty). */
+	coverPasscode?: number | null,
+	/**  The first card of the Extra Deck, the second image of the fan. */
+	secondPasscode?: number | null,
+	owned: DeckOwned,
+	/**  Σ, over every copy, of the cheapest printing's trend; `None` without prices. */
+	valueCents?: number | null,
+	/**  `None` until the Genesys point list has been imported. */
+	genesysPoints?: number | null,
+	/**  Copies Genesys forbids (Link and Pendulum monsters). */
+	genesysForbidden: number,
+};
+
+/**  A deck as the list and the home screen show it, worked out by the core. */
+export type DeckSummary_Serialize = {
+	id: string,
+	name: string,
+	createdAt: string,
+	updatedAt: string,
+	counts: DeckCounts,
+	/**  Every problem in the Advanced format; none: the deck is valid. */
+	issues: DeckIssue[],
+	/**  The first card of the Main Deck (or of the Extra, then the Side, when it is empty). */
+	coverPasscode: number | null,
+	/**  The first card of the Extra Deck, the second image of the fan. */
+	secondPasscode: number | null,
+	owned: DeckOwned,
+	/**  Σ, over every copy, of the cheapest printing's trend; `None` without prices. */
+	valueCents: number | null,
+	/**  `None` until the Genesys point list has been imported. */
+	genesysPoints: number | null,
+	/**  Copies Genesys forbids (Link and Pendulum monsters). */
+	genesysForbidden: number,
 };
 
 export type ErrorCode = "VALIDATION" | "NOT_FOUND" | "CONFLICT_PRINTING" | "STALE_VERSION" | "NOTHING_TO_UNDO" | "NOTHING_TO_REDO" | "IMPORT_RUNNING" | "IMPORT_NOT_CANCELLABLE" | "CSV_EMPTY" | "CSV_MISSING_COLUMNS" | "CSV_INVALID_ROWS" | "CSV_ENCODING" | "PRICE_FILE_WRONG_KIND" | "PRICE_FILE_UNREADABLE" | "SETTINGS_FILE_INVALID" | "UPSTREAM_UNAVAILABLE" | "UPSTREAM_NOT_FOUND" | "FILE_IO" | "DATABASE_TOO_NEW" | "UPDATE_FAILED" | "INTERNAL";
@@ -1051,9 +1198,9 @@ export type ImportOutcome_Serialize = {
 	changeId: string | null,
 };
 
-export type ImportScope = "DATABASE" | "SET" | "CARD" | "BANLIST";
+export type ImportScope = "DATABASE" | "SET" | "CARD" | "BANLIST" | "GENESYS";
 
-export type ImportStage = "SETS" | "CARDS" | "TRANSLATIONS" | "IMAGES" | "BANLIST" | "DOWNLOAD" | "EXPANSIONS" | "PRODUCTS" | "PRICES";
+export type ImportStage = "SETS" | "CARDS" | "TRANSLATIONS" | "IMAGES" | "BANLIST" | "DOWNLOAD" | "EXPANSIONS" | "PRODUCTS" | "PRICES" | "GENESYS";
 
 /**  `SKIPPED` only applies to stages. */
 export type ImportStatus = "PENDING" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED" | "SKIPPED";
@@ -1313,6 +1460,8 @@ export type SettingsPatch_Deserialize = {
 	backupDir?: string | null,
 	/**  Replaces every statistic's chart at once. */
 	statsCharts?: StatsCharts_Deserialize | null,
+	/**  0–10 000. */
+	genesysCap?: number | null,
 };
 
 /**  A partial update: absent fields are left alone. `formPreset: null` clears the preset. */
@@ -1329,6 +1478,8 @@ export type SettingsPatch_Serialize = {
 	backupDir?: string | null,
 	/**  Replaces every statistic's chart at once. */
 	statsCharts: StatsCharts_Serialize | null,
+	/**  0–10 000. */
+	genesysCap: number | null,
 };
 
 export type Settings_Deserialize = {
@@ -1349,6 +1500,11 @@ export type Settings_Deserialize = {
 	backupDir?: string | null,
 	/**  Bars for every statistic unless chosen otherwise. */
 	statsCharts?: StatsCharts_Deserialize,
+	/**
+	 *  The point cap the deck builder's Genesys check compares a deck with (100 unless chosen
+	 *  otherwise; 0 is a format too).
+	 */
+	genesysCap?: number,
 };
 
 export type Settings_Serialize = {
@@ -1369,6 +1525,11 @@ export type Settings_Serialize = {
 	backupDir: string | null,
 	/**  Bars for every statistic unless chosen otherwise. */
 	statsCharts: StatsCharts_Serialize,
+	/**
+	 *  The point cap the deck builder's Genesys check compares a deck with (100 unless chosen
+	 *  otherwise; 0 is a format too).
+	 */
+	genesysCap: number,
 };
 
 export type Sort<F> = {
