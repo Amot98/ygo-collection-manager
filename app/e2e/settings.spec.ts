@@ -123,6 +123,8 @@ test.describe("Paramètres", () => {
 
   test("price files dropped on the window are filed and imported", async ({ page }) => {
     await openApp(page, { path: "/settings/data" });
+    // The price import listens for drops once it is on screen: dropping earlier drops nothing.
+    await expect(page.getByRole("region", { name: "Import des prix Cardmarket" })).toBeVisible();
     await page.evaluate(() => {
       const files = new DataTransfer();
       for (const name of ["price_guide_3.json", "products_singles_3.json", "products_nonsingles_3.json"])
