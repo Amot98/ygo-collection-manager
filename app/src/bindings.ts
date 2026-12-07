@@ -91,6 +91,11 @@ export const commands = {
 	inspectPriceFile: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<PriceFileInfo_Serialize>("inspect_price_file", { path }, options),
 	/**  Starts the import on its own thread; progress arrives as `importJobUpdated` events. */
 	importPrices: (request: PriceImportRequest, options?: InvokeOptions) => __TAURI_INVOKE<ImportJob_Serialize>("import_prices", { request }, options),
+	/**
+	 *  Downloads Cardmarket's three files and imports them, on its own thread; progress arrives as
+	 *  `importJobUpdated` events.
+	 */
+	downloadPrices: (options?: InvokeOptions) => __TAURI_INVOKE<ImportJob_Serialize>("download_prices", undefined, options),
 	/**  Every priced printing of a card, with its trend across imports. */
 	getCardPrices: (passcode: number, options?: InvokeOptions) => __TAURI_INVOKE<PrintingPrice_Serialize[]>("get_card_prices", { passcode }, options),
 	/**  One price per card: the base printing in `setCode`, or the cheapest. */
@@ -978,7 +983,7 @@ export type ImportOutcome_Serialize = {
 
 export type ImportScope = "DATABASE" | "SET" | "CARD" | "BANLIST";
 
-export type ImportStage = "SETS" | "CARDS" | "TRANSLATIONS" | "IMAGES" | "BANLIST" | "EXPANSIONS" | "PRODUCTS" | "PRICES";
+export type ImportStage = "SETS" | "CARDS" | "TRANSLATIONS" | "IMAGES" | "BANLIST" | "DOWNLOAD" | "EXPANSIONS" | "PRODUCTS" | "PRICES";
 
 /**  `SKIPPED` only applies to stages. */
 export type ImportStatus = "PENDING" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED" | "SKIPPED";

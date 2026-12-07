@@ -330,6 +330,7 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
 
     inspectPriceFile: (path) => call(() => database.prices.inspect(path)),
     importPrices: (request) => call(() => database.importPrices(request), write),
+    downloadPrices: () => call(() => database.downloadPrices({ fail: scenario === "import-failing" }), write),
     getCardPrices: (passcode) => call(() => database.prices.cardPrices(passcode)),
     getBestPrices: (passcodes, setCode) => call(() => database.prices.best(passcodes, setCode)),
 

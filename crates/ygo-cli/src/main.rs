@@ -15,7 +15,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use ygo_core::collection::{cards, completion, csv, saved_filters, search, value};
 use ygo_core::database::{import as database_import, search as database};
-use ygo_core::prices::{import as price_import, query as prices};
+use ygo_core::prices::{download as price_download, import as price_import, query as prices};
 use ygo_core::vocabulary::ImportStatus;
 use ygo_core::{AppError, Core, Home, history};
 
@@ -35,6 +35,7 @@ const USAGE: &str = "usage: ygo-cli <command> [args]
   database-status | database-sets | database-archetypes
   database-search <DatabaseQuery json>            card <passcode> <en|fr|de|it|es|pt>
   price-import <PriceImportRequest json>           (waits for the end)
+  price-download                                   (downloads Cardmarket's three files, imports them; waits)
   card-prices <passcode>   best-prices <number[] json> [setCode]   prices-dump   (latest snapshot)";
 
 fn main() -> ExitCode {
@@ -124,6 +125,13 @@ fn run(core: &Core, command: &str, args: &[String]) -> Outcome {
         }
         "price-import" => {
             let started = match price_import::start(core, json(&arg(0)?)?) {
+                Ok(job) => job,
+                Err(error) => return Ok(Err(error)),
+            };
+            wait(core, &started.id)
+        }
+        "price-download" => {
+            let started = match price_download::start(core) {
                 Ok(job) => job,
                 Err(error) => return Ok(Err(error)),
             };

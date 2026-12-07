@@ -99,7 +99,7 @@ process.
 
 ## Where to read next
 
-- `docs/ARCHITECTURE.md` — decisions (D1–D16), schema, code layout, business rules.
+- `docs/ARCHITECTURE.md` — decisions (D1–D17), schema, code layout, business rules.
 - `docs/COMMANDS.md` — every command: inputs, outputs, errors, effects.
 - `docs/DESIGN.md` — the interface: principles, tokens, components, screens, states.
 - `docs/INSTALL.md` — installing, for the people the application is shared with.
@@ -107,6 +107,6 @@ process.
 ## Known gaps
 
 - **macOS and Linux**: no installer, not run on those systems yet.
-- **The Database is downloaded** from YGOPRODeck and YAML Yugi: a first launch needs a network
-  connection and a few minutes.
+- **The Database is downloaded** from YGOPRODeck and YAML Yugi, and prices from Cardmarket's public
+  catalogue: a first launch needs a network connection and a few minutes.
 - **Unsigned installers** (see above).

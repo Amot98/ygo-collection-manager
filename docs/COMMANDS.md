@@ -157,10 +157,11 @@ avgCents?, lowCents?, trendCents?, avg1Cents?, avg7Cents?, avg30Cents?, updatedA
 | Commande | Entrée | Sortie | Erreurs |
 |---|---|---|---|
 | `start_database_import` | `{ scope: ImportScope, setCode?, passcode?, force }` | `ImportJob` | VALIDATION, IMPORT_RUNNING |
-| `cancel_import` | `jobId` | `ImportJob` | NOT_FOUND, IMPORT_NOT_CANCELLABLE |
+| `cancel_import` | `jobId` | `ImportJob` | NOT_FOUND, IMPORT_NOT_CANCELLABLE (import de prix en train d'écrire) |
 | `list_import_jobs` | `kind?: ImportKind` | `ImportJob[]` (20 dernières, récentes d'abord ; perdues au redémarrage, le dernier import complet réussi est persisté) | |
 | `inspect_price_file` | `path` | `{ kind: "PRICE_GUIDE"\|"SINGLES"\|"NON_SINGLES", createdAt?, rows }` | PRICE_FILE_UNREADABLE |
-| `import_prices` | `{ priceGuidePath, singlesPath, nonSinglesPath }` | `ImportJob` (`PRICES`, non interruptible) | PRICE_FILE_WRONG_KIND (`fields[0].path` = emplacement, `value` = type détecté), PRICE_FILE_UNREADABLE, IMPORT_RUNNING |
+| `download_prices` | — | `ImportJob` (`PRICES`, étapes `DOWNLOAD → EXPANSIONS → PRODUCTS → PRICES`) : les trois fichiers téléchargés depuis Cardmarket puis importés (D17) | IMPORT_RUNNING |
+| `import_prices` | `{ priceGuidePath, singlesPath, nonSinglesPath }` | `ImportJob` (`PRICES`, interruptible jusqu'à l'écriture) | PRICE_FILE_WRONG_KIND (`fields[0].path` = emplacement, `value` = type détecté), PRICE_FILE_UNREADABLE, IMPORT_RUNNING |
 
 `ImportJob = { id, kind, status, scope?, setCode?, passcode?, force, startedAt, finishedAt?,
 durationMs?, error?, cancelRequested, stages: StageProgress[] }` ;

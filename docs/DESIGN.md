@@ -184,7 +184,10 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   dossier des données) ; Données (import de la Database : état — à jour du, sets et cartes —, une carte par
   portée — toute la Database, un set avec ses suggestions, une carte par passcode à 8 chiffres
   reconnue ou non, banlist seule avec ses comptes —, « Forcer la mise à jour », ce qui va se
-  passer, un bouton qui nomme ce qu'il lance et dit pourquoi il est désactivé ; import des prix Cardmarket en trois fichiers avec liens de téléchargement — les trois choisis
+  passer, un bouton qui nomme ce qu'il lance et dit pourquoi il est désactivé ; import des prix Cardmarket — date des prix courants, « Télécharger et importer les prix » en un
+  clic (D17 ; désactivé sans Database, qui dit pourquoi), puis, repliée sous « Depuis des fichiers
+  déjà téléchargés » (dépliée d'elle-même quand on dépose des fichiers), l'import de fichiers :
+  trois cases avec liens de téléchargement — les trois choisis
   ensemble (« Choisir les fichiers… ») ou déposés sur la fenêtre sont rangés chacun dans sa case
   selon ce que le cœur y lit, un fichier qui n'est pas un export est nommé en alerte, et l'import
   démarre dès qu'un même geste apporte les trois ; une case se remplit aussi seule et dit alors si

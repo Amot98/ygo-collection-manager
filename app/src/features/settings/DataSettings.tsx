@@ -1,5 +1,8 @@
+import * as Collapsible from "@radix-ui/react-collapsible";
 import {
+  ChevronRight,
   CircleCheck,
+  CloudDownload,
   CircleSlash,
   CircleX,
   Clock,
@@ -24,6 +27,9 @@ import type {
 import {
   isRunning,
   useCancelImport,
+  useCollectionSummary,
+  useDatabaseStatus,
+  useDownloadPrices,
   useImportJobs,
   useImportPrices,
   useInspectPriceFile,
@@ -90,6 +96,12 @@ function PriceImport() {
   const [slots, setSlots] = useState<Slots>({});
   const [unreadable, setUnreadable] = useState<string[]>([]);
   const [dragging, setDragging] = useState(false);
+  const [manual, setManual] = useState(false);
+  const download = useDownloadPrices();
+  const format = useFormat();
+  const pricesAt = useCollectionSummary().data?.pricesUpdatedAt;
+  // Prices are matched to the Database's sets: without it, nothing would be priced.
+  const noDatabase = useDatabaseStatus().data?.cards === 0;
   const running = Boolean(jobs.data?.some((j) => j.kind === "PRICES" && isRunning(j)));
   const ready = allPlaced(slots);
 
@@ -109,6 +121,7 @@ function PriceImport() {
         ),
       ),
     );
+    setManual(true);
     const placed = placeFiles(slots, inspected);
     setSlots(placed.slots);
     setUnreadable(placed.unreadable);
@@ -165,55 +178,102 @@ function PriceImport() {
       aria-labelledby="price-import"
       className="flex flex-col gap-4 rounded-md border border-border bg-paper p-5"
     >
-      <h2 id="price-import" className="text-h3 font-semibold">
-        {t("data.pricesTitle")}
-      </h2>
-      <Alert
-        tone="info"
-        icon={<Info aria-hidden className="size-4 text-info" />}
-        title={t("data.pricesWhere")}
-      >
-        {t("data.pricesWhereBody")}
-      </Alert>
-      <div
-        className={cn(
-          "flex items-center gap-4 rounded-md border-2 border-dashed px-5 py-4 transition-colors",
-          dragging ? "border-primary bg-primary/8" : "border-border",
-        )}
-      >
-        <FileUp
-          aria-hidden
-          className={cn("size-6 shrink-0", dragging ? "text-primary-text" : "text-fg-secondary")}
-        />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-body-strong">{dragging ? t("data.dropNow") : t("data.dropFiles")}</span>
-          <span className="text-caption text-fg-secondary">{t("data.dropHint")}</span>
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 id="price-import" className="text-h3 font-semibold">
+            {t("data.pricesTitle")}
+          </h2>
+          <p className="text-caption text-fg-secondary">{t("data.pricesSubtitle")}</p>
         </div>
-        <Button variant="tonal" disabled={running} onClick={() => void chooseAll()}>
-          <FolderOpen aria-hidden className="size-4" />
-          {t("data.chooseFiles")}
-        </Button>
-      </div>
-      {unreadable.length > 0 && (
-        <Alert
-          tone="error"
-          icon={<TriangleAlert aria-hidden className="size-4 text-error" />}
-          title={t("data.notPriceFiles", { count: unreadable.length })}
+        <span
+          className={cn(
+            "ml-auto inline-flex h-6 items-center gap-1 rounded-full border px-2 text-caption font-semibold",
+            pricesAt
+              ? "border-success/45 bg-success/12 text-success"
+              : "border-warning/45 bg-warning/12 text-warning",
+          )}
         >
-          {unreadable.map(fileName).join(", ")}
-        </Alert>
-      )}
-      <div className="flex flex-col gap-2">
-        {SLOTS.map((slot) => (
-          <PriceSlot key={slot} slot={slot} state={slots[slot]} onChoose={() => void choose(slot)} />
-        ))}
+          {pricesAt ? (
+            <CircleCheck aria-hidden className="size-3.5" />
+          ) : (
+            <TriangleAlert aria-hidden className="size-3.5" />
+          )}
+          {pricesAt ? t("data.pricesOf", { date: format.date(pricesAt) }) : t("data.pricesNever")}
+        </span>
       </div>
-      <div>
-        <Button disabled={!ready || running} loading={importPrices.isPending} onClick={() => start(slots)}>
+      <div className="flex flex-wrap items-center gap-4 rounded-md border border-border bg-surface px-5 py-4">
+        <CloudDownload aria-hidden className="size-6 shrink-0 text-primary-text" />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <p className="text-body">{t("data.downloadBody")}</p>
+          {noDatabase && <p className="text-caption text-warning">{t("data.needsDatabase")}</p>}
+        </div>
+        <Button
+          disabled={running || noDatabase}
+          loading={download.isPending}
+          onClick={() => download.mutate()}
+        >
           <Download aria-hidden className="size-4" />
-          {running ? t("data.running") : t("data.importPrices")}
+          {running ? t("data.running") : t("data.downloadPrices")}
         </Button>
       </div>
+      <Collapsible.Root open={manual} onOpenChange={setManual} className="flex flex-col gap-4">
+        <Collapsible.Trigger className="flex items-center gap-2 self-start text-body-strong text-primary-text hover:underline">
+          <ChevronRight aria-hidden className={cn("size-4 transition-transform", manual && "rotate-90")} />
+          {t("data.fromFiles")}
+        </Collapsible.Trigger>
+        <Collapsible.Content className="flex flex-col gap-4">
+          <Alert
+            tone="info"
+            icon={<Info aria-hidden className="size-4 text-info" />}
+            title={t("data.pricesWhere")}
+          >
+            {t("data.pricesWhereBody")}
+          </Alert>
+          <div
+            className={cn(
+              "flex items-center gap-4 rounded-md border-2 border-dashed px-5 py-4 transition-colors",
+              dragging ? "border-primary bg-primary/8" : "border-border",
+            )}
+          >
+            <FileUp
+              aria-hidden
+              className={cn("size-6 shrink-0", dragging ? "text-primary-text" : "text-fg-secondary")}
+            />
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-body-strong">{dragging ? t("data.dropNow") : t("data.dropFiles")}</span>
+              <span className="text-caption text-fg-secondary">{t("data.dropHint")}</span>
+            </div>
+            <Button variant="tonal" disabled={running} onClick={() => void chooseAll()}>
+              <FolderOpen aria-hidden className="size-4" />
+              {t("data.chooseFiles")}
+            </Button>
+          </div>
+          {unreadable.length > 0 && (
+            <Alert
+              tone="error"
+              icon={<TriangleAlert aria-hidden className="size-4 text-error" />}
+              title={t("data.notPriceFiles", { count: unreadable.length })}
+            >
+              {unreadable.map(fileName).join(", ")}
+            </Alert>
+          )}
+          <div className="flex flex-col gap-2">
+            {SLOTS.map((slot) => (
+              <PriceSlot key={slot} slot={slot} state={slots[slot]} onChoose={() => void choose(slot)} />
+            ))}
+          </div>
+          <div>
+            <Button
+              disabled={!ready || running}
+              loading={importPrices.isPending}
+              onClick={() => start(slots)}
+            >
+              <Download aria-hidden className="size-4" />
+              {running ? t("data.running") : t("data.importPrices")}
+            </Button>
+          </div>
+        </Collapsible.Content>
+      </Collapsible.Root>
     </section>
   );
 }
@@ -349,7 +409,12 @@ export function ImportTaskCard({ job }: { job: ImportJob }) {
   const format = useFormat();
   const cancel = useCancelImport();
   const restart = useStartDatabaseImport();
+  const redownload = useDownloadPrices();
   const running = isRunning(job);
+  // A price import stops until it writes its prices (one transaction); a download is relaunched.
+  const writingPrices = job.stages.some((s) => s.stage === "PRICES" && s.status === "RUNNING");
+  const downloaded = job.stages.some((s) => s.stage === "DOWNLOAD");
+  const failedOrStopped = job.status === "FAILED" || job.status === "CANCELLED";
   const target =
     job.scope === "SET"
       ? t("data.target.SET", { code: job.setCode ?? "" })
@@ -372,7 +437,7 @@ export function ImportTaskCard({ job }: { job: ImportJob }) {
           {target && <span className="text-caption text-fg-secondary">{target}</span>}
         </div>
         <div className="ml-auto flex gap-2">
-          {running && job.kind === "DATABASE" && (
+          {running && !writingPrices && (
             <Button
               size="sm"
               variant="danger"
@@ -384,27 +449,35 @@ export function ImportTaskCard({ job }: { job: ImportJob }) {
               {job.cancelRequested ? t("data.stopping") : t("data.stop")}
             </Button>
           )}
-          {!running &&
-            job.kind === "DATABASE" &&
-            job.scope &&
-            (job.status === "FAILED" || job.status === "CANCELLED") && (
-              <Button
-                size="sm"
-                variant="outlined"
-                loading={restart.isPending}
-                onClick={() =>
-                  restart.mutate({
-                    scope: job.scope ?? "DATABASE",
-                    setCode: job.setCode,
-                    passcode: job.passcode,
-                    force: job.force,
-                  })
-                }
-              >
-                <RotateCcw aria-hidden className="size-3.5" />
-                {t("data.relaunch")}
-              </Button>
-            )}
+          {!running && job.kind === "PRICES" && downloaded && failedOrStopped && (
+            <Button
+              size="sm"
+              variant="outlined"
+              loading={redownload.isPending}
+              onClick={() => redownload.mutate()}
+            >
+              <RotateCcw aria-hidden className="size-3.5" />
+              {t("data.relaunch")}
+            </Button>
+          )}
+          {!running && job.kind === "DATABASE" && job.scope && failedOrStopped && (
+            <Button
+              size="sm"
+              variant="outlined"
+              loading={restart.isPending}
+              onClick={() =>
+                restart.mutate({
+                  scope: job.scope ?? "DATABASE",
+                  setCode: job.setCode,
+                  passcode: job.passcode,
+                  force: job.force,
+                })
+              }
+            >
+              <RotateCcw aria-hidden className="size-3.5" />
+              {t("data.relaunch")}
+            </Button>
+          )}
         </div>
       </header>
       <div className="flex items-center gap-4">

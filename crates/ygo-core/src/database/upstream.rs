@@ -5,7 +5,9 @@
 //! folder in the user's home is not a place to stream an unbounded response into.
 
 use std::collections::HashMap;
-use std::io::{BufReader, Read};
+use std::fs::File;
+use std::io::{BufReader, Read, Write};
+use std::path::Path;
 use std::time::Duration;
 
 use reqwest::StatusCode;
@@ -23,6 +25,9 @@ pub struct Upstream {
     pub translations_url: String,
     /// `{passcode}.jpg` is appended.
     pub images_url: String,
+    /// Cardmarket's public catalogue: `/priceGuide/price_guide_3.json` and
+    /// `/productList/products_{singles,nonsingles}_3.json` are appended (3 is Yu-Gi-Oh!).
+    pub prices_url: String,
 }
 
 impl Default for Upstream {
@@ -34,6 +39,7 @@ impl Default for Upstream {
                 "https://cdn.jsdelivr.net/gh/DawnbrandBots/yaml-yugi/data/cards/{file}.json".into(),
             translations_url: "https://dawnbrandbots.github.io/yaml-yugi/cards.json".into(),
             images_url: "https://images.ygoprodeck.com/images/cards/".into(),
+            prices_url: "https://downloads.s3.cardmarket.com/productCatalog".into(),
         }
     }
 }
@@ -44,6 +50,8 @@ const BULK_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 const SMALL_TIMEOUT: Duration = Duration::from_secs(30);
 const IMAGE_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_BULK_BYTES: u64 = 512 * 1024 * 1024;
+/// One Cardmarket catalogue file (tens of MB today).
+const MAX_DOWNLOAD_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_SMALL_BYTES: u64 = 16 * 1024 * 1024;
 pub const MAX_IMAGE_BYTES: u64 = 5 * 1024 * 1024;
 const TRANSLATION_ATTEMPTS: u32 = 3;
@@ -241,6 +249,39 @@ impl Http {
             .read_to_end(&mut bytes)
             .map_err(|e| format!("Artwork of {passcode} unreadable: {e}"))?;
         Ok(bytes)
+    }
+
+    /// Streams `url` into the file `dest`, at most [`MAX_DOWNLOAD_BYTES`]; `keep_going` is asked
+    /// between chunks, and `Ok(None)` means it said no. Returns the bytes written.
+    pub fn download(
+        &self,
+        url: &str,
+        dest: &Path,
+        keep_going: impl Fn() -> bool,
+    ) -> UpstreamResult<Option<u64>> {
+        let response = ok(self.get(url, &[], BULK_TIMEOUT)?)?;
+        let mut body = Capped::new(response, MAX_DOWNLOAD_BYTES);
+        let mut file =
+            File::create(dest).map_err(|e| format!("Cannot write {}: {e}", dest.display()))?;
+        let mut buffer = vec![0u8; 64 * 1024];
+        let mut written = 0u64;
+        loop {
+            if !keep_going() {
+                return Ok(None);
+            }
+            let n = body
+                .read(&mut buffer)
+                .map_err(|e| format!("Download of {url} interrupted: {e}"))?;
+            if n == 0 {
+                break;
+            }
+            file.write_all(&buffer[..n])
+                .map_err(|e| format!("Cannot write {}: {e}", dest.display()))?;
+            written += n as u64;
+        }
+        file.flush()
+            .map_err(|e| format!("Cannot write {}: {e}", dest.display()))?;
+        Ok(Some(written))
     }
 
     fn json<T: DeserializeOwned>(

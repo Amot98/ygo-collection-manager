@@ -7,12 +7,16 @@ use crate::collection::cards;
 use crate::collection::model::UpsertCard;
 use crate::collection::search::{self, CollectionFilters, CollectionQuery};
 use crate::collection::{completion, value};
+use crate::database::import as database_import;
 use crate::database::model::{CardRow, PrintingKey};
 use crate::database::store;
+use crate::database::upstream::Upstream;
 use crate::error::ErrorCode;
 use crate::imports::job::ImportJob;
+use crate::prices::download;
 use crate::prices::import::{self, PriceImportRequest, SNAPSHOTS_KEPT};
 use crate::prices::query;
+use crate::test_server::Server;
 use crate::vocabulary::{
     CollectionRarity, Condition, DatabaseRarity, Frame, ImportStage, ImportStatus, Language,
 };
@@ -90,7 +94,16 @@ struct Export {
     sealed: PathBuf,
 }
 
+/// Each export is a day's file: its own creation time (« a » keeps 02:53:33), or the import
+/// would recognise it as the one already imported.
 fn export(dir: &Path, tag: &str, dark_magician_trend: f64) -> Export {
+    static EXPORTS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = EXPORTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let time = if tag == "a" {
+        "02:53:33".to_owned()
+    } else {
+        format!("03:{:02}:{:02}", n / 60 % 60, n % 60)
+    };
     let write = |name: &str, body: String| {
         let path = dir.join(format!("{name}-{tag}.json"));
         std::fs::write(&path, body).unwrap();
@@ -123,7 +136,7 @@ fn export(dir: &Path, tag: &str, dark_magician_trend: f64) -> Export {
     let guide = write(
         "price_guide",
         format!(
-            r#"{{"version":1,"createdAt":"2026-10-14T02:53:33+0200","priceGuides":[
+            r#"{{"version":1,"createdAt":"2026-10-14T{time}+0200","priceGuides":[
             {{"idProduct":100,"idCategory":5,"avg":2.0,"low":0.5,"trend":{dark_magician_trend},"avg1":2.1,"avg7":2.2,"avg30":2.3}},
             {{"idProduct":101,"idCategory":5,"trend":9.99}},
             {{"idProduct":102,"idCategory":5,"trend":0.10}},
@@ -479,6 +492,172 @@ fn sets_are_completed_by_any_copy_of_each_card_and_the_rest_is_priced() {
     );
     assert_eq!(sets(Some("cyber"), &all), []);
     assert_eq!(sets(Some("x"), &all), [], "a lone letter matches nothing");
+}
+
+/// A core whose Cardmarket catalogue is `server`, serving export `tag`'s three files (D17).
+fn catalogue(dir: &Path, tag: &str) -> (Server, Core) {
+    let server = Server::start();
+    let files = export(dir, tag, 2.5);
+    let read = |path: &PathBuf| std::fs::read_to_string(path).unwrap();
+    server.route(
+        "/cardmarket/priceGuide/price_guide_3.json",
+        200,
+        &read(&files.guide),
+    );
+    server.route(
+        "/cardmarket/productList/products_singles_3.json",
+        200,
+        &read(&files.singles),
+    );
+    server.route(
+        "/cardmarket/productList/products_nonsingles_3.json",
+        200,
+        &read(&files.sealed),
+    );
+    let base = &server.base;
+    let upstream = Upstream {
+        cards_url: format!("{base}/cardinfo"),
+        sets_url: format!("{base}/cardsets"),
+        translation_url: format!("{base}/translations/{{file}}.json"),
+        translations_url: format!("{base}/translations/all.json"),
+        images_url: format!("{base}/img/"),
+        prices_url: format!("{base}/cardmarket/"),
+    };
+    let core = Core::open_with(Home::at(dir.join("home")).unwrap(), upstream).unwrap();
+    database(&core);
+    (server, core)
+}
+
+fn wait(core: &Core, id: &str) -> ImportJob {
+    for _ in 0..500 {
+        let job = core
+            .imports
+            .jobs
+            .list(None)
+            .into_iter()
+            .find(|j| j.id == id)
+            .unwrap();
+        if !matches!(job.status, ImportStatus::PENDING | ImportStatus::RUNNING) {
+            std::thread::sleep(Duration::from_millis(20));
+            return job;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panic!("price download did not finish");
+}
+
+fn snapshots(core: &Core) -> i64 {
+    core.db()
+        .read(|c| Ok(c.query_row("select count(*) from price_snapshots", [], |r| r.get(0))?))
+        .unwrap()
+}
+
+fn download_folder(job: &ImportJob) -> PathBuf {
+    std::env::temp_dir().join(format!("ygo-prices-{}", job.id))
+}
+
+#[test]
+fn the_three_files_are_downloaded_then_imported_and_thrown_away() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_server, core) = catalogue(dir.path(), "a");
+    let job = wait(&core, &download::start(&core).unwrap().id);
+    assert_eq!(job.status, ImportStatus::COMPLETED, "{:?}", job.error);
+    assert_eq!(
+        job.stages
+            .iter()
+            .map(|s| (s.stage, s.status))
+            .collect::<Vec<_>>(),
+        [
+            (ImportStage::DOWNLOAD, ImportStatus::COMPLETED),
+            (ImportStage::EXPANSIONS, ImportStatus::COMPLETED),
+            (ImportStage::PRODUCTS, ImportStatus::COMPLETED),
+            (ImportStage::PRICES, ImportStatus::COMPLETED),
+        ]
+    );
+    assert_eq!(
+        counts(&job, ImportStage::DOWNLOAD),
+        [("files".into(), 3), ("megabytes".into(), 0)]
+    );
+    assert_eq!(
+        counts(&job, ImportStage::PRICES),
+        [("unpriced".into(), 0), ("written".into(), 4)]
+    );
+    assert_eq!(snapshots(&core), 1);
+    assert_eq!(
+        cards::summary(core.db())
+            .unwrap()
+            .prices_updated_at
+            .as_deref(),
+        Some("2026-10-14T00:53:33.000000Z")
+    );
+    assert!(!download_folder(&job).exists(), "the downloads are removed");
+}
+
+#[test]
+fn a_missing_file_fails_the_download_and_keeps_the_prices() {
+    let dir = tempfile::tempdir().unwrap();
+    let (server, core) = catalogue(dir.path(), "a");
+    server.route("/cardmarket/priceGuide/price_guide_3.json", 404, "gone");
+    let job = wait(&core, &download::start(&core).unwrap().id);
+    assert_eq!(job.status, ImportStatus::FAILED);
+    assert!(
+        job.error.as_deref().unwrap_or_default().contains("404"),
+        "{:?}",
+        job.error
+    );
+    assert_eq!(job.stages[0].status, ImportStatus::FAILED);
+    assert!(
+        job.stages[1..]
+            .iter()
+            .all(|s| s.status == ImportStatus::SKIPPED)
+    );
+    assert_eq!(snapshots(&core), 0);
+    assert!(!download_folder(&job).exists());
+}
+
+#[test]
+fn a_download_can_be_stopped_and_nothing_is_written() {
+    let dir = tempfile::tempdir().unwrap();
+    let (server, core) = catalogue(dir.path(), "a");
+    let guide = std::fs::read_to_string(export(dir.path(), "b", 2.5).guide).unwrap();
+    server.slow(
+        "/cardmarket/priceGuide/price_guide_3.json",
+        Duration::from_millis(600),
+        &guide,
+    );
+    let id = download::start(&core).unwrap().id;
+    std::thread::sleep(Duration::from_millis(200));
+    database_import::cancel(&core, &id).unwrap();
+    let job = wait(&core, &id);
+    assert_eq!(job.status, ImportStatus::CANCELLED);
+    assert_eq!(snapshots(&core), 0);
+    assert!(!download_folder(&job).exists());
+
+    let second = wait(&core, &download::start(&core).unwrap().id);
+    assert_eq!(
+        second.status,
+        ImportStatus::COMPLETED,
+        "the lock is released: {:?}",
+        second.error
+    );
+}
+
+#[test]
+fn the_export_already_imported_writes_no_second_snapshot() {
+    let (dir, core) = setup();
+    let first = export(dir.path(), "a", 2.5);
+    run(&core, &first);
+    let again = run(&core, &first);
+    assert_eq!(again.status, ImportStatus::COMPLETED);
+    assert_eq!(
+        counts(&again, ImportStage::PRICES),
+        [("alreadyImported".into(), 4)]
+    );
+    let kept: i64 = core
+        .db()
+        .read(|c| Ok(c.query_row("select count(*) from price_snapshots", [], |r| r.get(0))?))
+        .unwrap();
+    assert_eq!(kept, 1);
 }
 
 #[test]

@@ -3,14 +3,14 @@
 //! across imports; the last [`SNAPSHOTS_KEPT`] are kept.
 //!
 //! Everything unmatched is counted and dropped, never guessed at. The new snapshot is written in
-//! one transaction: until it commits, the previous prices are the current ones. Stopping it is
-//! refused anyway: there is nothing worth stopping in a few seconds of work.
+//! one transaction: until it commits, the previous prices are the current ones. A stop is honoured
+//! until the writing starts (see [`crate::database::import::cancel`]).
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use rusqlite::params;
+use rusqlite::{OptionalExtension, params};
 use serde::Deserialize;
 use specta::Type;
 
@@ -76,8 +76,17 @@ struct Matched {
     exact: bool,
 }
 
-fn run(db: &Db, job: &Job, guide: &Path, singles: &Path, sealed: &Path) -> Result<(), Stop> {
+/// The three passes over files on disk, then the snapshot. Stoppable at every stage boundary until
+/// the snapshot is written; the write itself is one transaction and runs to its end.
+pub(crate) fn run(
+    db: &Db,
+    job: &Job,
+    guide: &Path,
+    singles: &Path,
+    sealed: &Path,
+) -> Result<(), Stop> {
     // 1. Expansions → sets, from the names of each expansion's sealed products.
+    job.checkpoint()?;
     job.begin(ImportStage::EXPANSIONS);
     let set_names: BTreeMap<String, String> = db.read(|conn| {
         let mut statement = conn.prepare("select code, name from sets")?;
@@ -106,6 +115,7 @@ fn run(db: &Db, job: &Job, guide: &Path, singles: &Path, sealed: &Path) -> Resul
     }
 
     // 2. Singles → cards, each against the cards printed in its set only.
+    job.checkpoint()?;
     job.begin(ImportStage::PRODUCTS);
     let mut singles_by_expansion: HashMap<u32, Vec<(u64, String)>> = HashMap::new();
     let mut total = 0u32;
@@ -169,6 +179,7 @@ fn run(db: &Db, job: &Job, guide: &Path, singles: &Path, sealed: &Path) -> Resul
     }
 
     // 3. The price guide, joined on the product id, written as one new snapshot.
+    job.checkpoint()?;
     job.begin(ImportStage::PRICES);
     job.total(ImportStage::PRICES, matched.len() as u32);
     let mut rows: Vec<(PriceRow, &Matched)> = Vec::with_capacity(matched.len());
@@ -191,6 +202,27 @@ fn run(db: &Db, job: &Job, guide: &Path, singles: &Path, sealed: &Path) -> Resul
         .and_then(|s| s.counts.get("unmatched").copied())
         .unwrap_or(0);
 
+    // The same export again (Cardmarket publishes once a day): the prices it holds are already
+    // the current ones, and a second snapshot would only push an older one out.
+    if let Some(at) = &export_created_at {
+        let latest: Option<String> = db.read(|conn| {
+            Ok(conn
+                .query_row(
+                    "select export_created_at from price_snapshots order by id desc limit 1",
+                    [],
+                    |row| row.get(0),
+                )
+                .optional()?
+                .flatten())
+        })?;
+        if latest.as_deref() == Some(at.as_str()) {
+            job.count(ImportStage::PRICES, "alreadyImported", written);
+            job.advance(ImportStage::PRICES, written);
+            return Ok(());
+        }
+    }
+
+    job.checkpoint()?;
     db.write(|tx| {
         tx.execute(
             "insert into price_snapshots (imported_at, export_created_at, matched, unmatched, sets_resolved)

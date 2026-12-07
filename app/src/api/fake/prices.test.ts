@@ -51,7 +51,6 @@ describe("simulated prices", () => {
       nonSinglesPath: "products_nonsingles.json",
     });
     expect(job.stages.map((s) => s.stage)).toEqual(["EXPANSIONS", "PRODUCTS", "PRICES"]);
-    await expect(core.cancelImport(job.id)).rejects.toMatchObject({ code: "IMPORT_NOT_CANCELLABLE" });
     const done = await new Promise<ImportJob>((resolve) => {
       void core.onImportJobUpdated(
         (update) => update.id === job.id && update.status !== "RUNNING" && resolve(update),
@@ -59,5 +58,29 @@ describe("simulated prices", () => {
     });
     expect(done.status).toBe("COMPLETED");
     expect((await core.getCardPrices(46986414))[0]?.history).toHaveLength(4);
+  });
+
+  it("downloads the three files, imports them, and can be stopped until the prices are written", async () => {
+    const core = createFakeCore({ importStep: 1 });
+    const finished = (id: string) =>
+      new Promise<ImportJob>((resolve) => {
+        void core.onImportJobUpdated(
+          (update) => update.id === id && update.status !== "RUNNING" && resolve(update),
+        );
+      });
+
+    const stopped = await core.downloadPrices();
+    expect(stopped.stages.map((s) => s.stage)).toEqual(["DOWNLOAD", "EXPANSIONS", "PRODUCTS", "PRICES"]);
+    const cancelled = finished(stopped.id);
+    await core.cancelImport(stopped.id);
+    expect((await cancelled).status).toBe("CANCELLED");
+
+    const before = (await core.getCollectionSummary()).pricesUpdatedAt;
+    const job = await core.downloadPrices();
+    await expect(core.downloadPrices()).rejects.toMatchObject({ code: "IMPORT_RUNNING" });
+    const done = await finished(job.id);
+    expect(done.status).toBe("COMPLETED");
+    expect(done.stages[0]?.counts).toEqual({ files: 3 });
+    expect((await core.getCollectionSummary()).pricesUpdatedAt).not.toBe(before);
   });
 });

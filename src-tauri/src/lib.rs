@@ -74,6 +74,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             database::list_import_jobs,
             prices::inspect_price_file,
             prices::import_prices,
+            prices::download_prices,
             prices::get_card_prices,
             prices::get_best_prices,
             update::check_update,
@@ -185,6 +186,7 @@ fn upstream() -> Upstream {
                 translation_url: format!("{base}/translations/{{file}}.json"),
                 translations_url: format!("{base}/translations/all.json"),
                 images_url: format!("{base}/img/"),
+                prices_url: format!("{base}/cardmarket"),
             }
         }
         _ => Upstream::default(),

@@ -348,6 +348,15 @@ export class FakeDatabase {
     return structuredClone(job);
   }
 
+  /** Cardmarket's three files downloaded, then imported (D17). */
+  downloadPrices({ fail: failing = false } = {}): ImportJob {
+    if (this.running.PRICES) throw fail("IMPORT_RUNNING", "An import of this kind is already running");
+    const job = this.newJob("PRICES", null, ["DOWNLOAD", "EXPANSIONS", "PRODUCTS", "PRICES"]);
+    this.running.PRICES = job;
+    this.advance(job, 0, 0, failing);
+    return structuredClone(job);
+  }
+
   private newJob(kind: ImportKind, scope: ImportJob["scope"], stages: ImportStage[]): ImportJob {
     const job: ImportJob = {
       id: `job-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
@@ -380,7 +389,11 @@ export class FakeDatabase {
   cancel(jobId: string): ImportJob {
     const job = this.jobs.find((j) => j.id === jobId);
     if (!job) throw fail("NOT_FOUND", "This import is no longer listed");
-    if (job.kind !== "DATABASE") throw fail("IMPORT_NOT_CANCELLABLE", "This import cannot be stopped");
+    if (job.stages.some((s) => s.stage === "PRICES" && s.status === "RUNNING"))
+      throw fail(
+        "IMPORT_NOT_CANCELLABLE",
+        "The prices are being written; this import can no longer be stopped",
+      );
     if (job.status === "RUNNING") job.cancelRequested = true;
     this.publish(job);
     return structuredClone(job);
@@ -395,10 +408,22 @@ export class FakeDatabase {
     if (tick === 0) {
       stage.status = "RUNNING";
       stage.startedAt = now;
-      stage.total = stage.stage === "SETS" ? this.sets.length || SAMPLE_SETS.length : SAMPLE_DATABASE.length;
+      stage.total =
+        stage.stage === "SETS"
+          ? this.sets.length || SAMPLE_SETS.length
+          : stage.stage === "DOWNLOAD"
+            ? 3
+            : SAMPLE_DATABASE.length;
     }
     if (failing && stage.stage === "TRANSLATIONS") {
       return this.finish(job, "FAILED", "Translation database fetch failed: connection reset");
+    }
+    if (failing && stage.stage === "DOWNLOAD") {
+      return this.finish(
+        job,
+        "FAILED",
+        "Upstream returned 503 Service Unavailable for https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_3.json",
+      );
     }
     stage.done = Math.min(stage.total, Math.round(((tick + 1) / 4) * stage.total));
     const outcome =
@@ -408,6 +433,7 @@ export class FakeDatabase {
         TRANSLATIONS: "translated",
         IMAGES: "downloaded",
         BANLIST: "unchanged",
+        DOWNLOAD: "files",
         EXPANSIONS: "resolved",
         PRODUCTS: "matched",
         PRICES: "written",

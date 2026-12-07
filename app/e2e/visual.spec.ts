@@ -69,6 +69,15 @@ test.describe("screens look like they did", () => {
     await expect(page).toHaveScreenshot("settings-data.png");
   });
 
+  test("settings, price import", async ({ page }) => {
+    await openApp(page, { path: "/settings/data" });
+    const prices = page.getByRole("region", { name: "Import des prix Cardmarket" });
+    await prices.getByRole("button", { name: "Depuis des fichiers déjà téléchargés" }).click();
+    await expect(prices.getByText("Déposez les trois fichiers ici")).toBeVisible();
+    await expect(prices).toHaveScreenshot("settings-prices.png");
+    await expectAccessible(page, "settings prices");
+  });
+
   test("preferences, theme cards", async ({ page }) => {
     await openApp(page, { path: "/settings/preferences" });
     await expect(page.getByRole("button", { name: "Écarlate", exact: true })).toBeVisible();

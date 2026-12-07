@@ -23,6 +23,7 @@ Ce document décrit comment l'application est construite et pourquoi. Il complè
 | D14 | Sauvegarde | **Automatique, en CSV, dans un dossier choisi** (`backup.rs`) : `ygo-collection.csv` réécrit quand le contenu change (empreinte du CSV, vérifiée toutes les 30 s par un fil du cœur et à la fermeture), plus une copie datée par jour (`ygo-collection-AAAA-MM-JJ.csv`, 7 gardées). Pas de réseau ni de compte : un dossier synchronisé (Google Drive, OneDrive…) met la copie en ligne. La base elle-même n'y est jamais copiée (un client de synchronisation qui envoie un SQLite en cours d'écriture peut le corrompre) |
 | D15 | Évolution de la valeur | **Les lignes d'aujourd'hui, au prix de chaque instantané gardé** (`collection/value.rs`) : un point par instantané (D11), daté de l'export, calculé comme D10 (tendance de l'impression de base, sinon le prix saisi) sur les lignes que la recherche et les filtres trouvent. La courbe montre ce que le marché a fait de ce que l'on possède, pas les ajouts ni les retraits ; elle ne remonte pas plus loin que les 12 instantanés gardés. Rien n'est enregistré : tout se déduit de `card_prices` |
 | D16 | Complétion des sets | **Une carte d'un set est possédée dès qu'un exemplaire trouvé porte ce set et ce passcode**, quelles que soient la rareté et le numéro (`collection/completion.rs`). Les cartes d'un set sont les passcodes distincts de `set_cards` ; seuls les sets dont on possède au moins une carte sont listés, les plus avancés d'abord, puis les plus récents. Les exemplaires comptés sont ceux que la recherche et les filtres trouvent (« complet en FR », « en 1re édition »…) ; un exemplaire sous un code de set inconnu, ou d'une carte que la Database n'imprime pas dans ce set, ne compte pas. Coût pour compléter : Σ, sur les cartes manquantes, de la tendance la plus basse de leurs impressions dans le set (dernier instantané) ; les cartes sans prix sont comptées à part |
+| D17 | Prix téléchargés | **Les trois fichiers du catalogue public de Cardmarket** (`downloads.s3.cardmarket.com/productCatalog`, jeu 3) sont téléchargés par le cœur (`prices/download.rs`, étape `DOWNLOAD`, ≈ 30 Mo, délai et taille plafonnés comme pour la Database), dans un dossier à eux du répertoire temporaire du système, supprimé quand la tâche se termine ; puis importés comme des fichiers choisis. Rien n'est écrit dans `~/.ygo` hors l'instantané. L'import de fichiers choisis reste possible. `YGO_UPSTREAM_BASE` sert le catalogue sous `{base}/cardmarket` |
 
 Choix de comportement à connaître :
 
@@ -260,13 +261,18 @@ version plus récente de l'application refuse de s'ouvrir avec `DATABASE_TOO_NEW
   sans ATK/DEF (magies, pièges).
 - **Imports** : un verrou par type d'import, pris par la commande, libéré par un garde `Drop` dans
   la tâche, quoi qui la termine. Tâches en mémoire (20 dernières). Un import de la Database arrêté
-  garde ce qu'il a écrit.
+  garde ce qu'il a écrit. Un import de prix s'arrête entre deux téléchargements et entre deux
+  étapes, sans rien écrire ; une fois l'étape `PRICES` commencée (l'écriture), l'arrêt est refusé
+  (`IMPORT_NOT_CANCELLABLE`).
 - **Prix** : rien dans un export Cardmarket ne porte un passcode ni un code de set ; la seule
   jointure est le nom anglais. Deux passes : les extensions Cardmarket sont rapprochées des sets
   (par les noms de leurs produits), puis chaque produit d'une carte de ce set. Les trois fichiers
   sont lus **en place** et en flux ; chaque emplacement est vérifié avant de démarrer ; le nouvel
   instantané est écrit en **une transaction** : tant qu'il n'est pas validé, les prix précédents
-  restent les prix courants. Ce qui n'est pas rapproché est compté, jamais deviné.
+  restent les prix courants. Ce qui n'est pas rapproché est compté, jamais deviné. Un export dont
+  la date de création est celle du dernier instantané n'en écrit pas un second (compté
+  `alreadyImported`) : Cardmarket ne publie qu'une fois par jour, et un doublon pousserait un
+  instantané plus ancien hors des 12 gardés.
 
 - **Sauvegarde automatique** : l'état (dossier, empreinte, dernière réussite, dernier échec) est
   rangé dans `settings` sous la clé `backup`, hors journal. Un dossier refusé au choix s'il

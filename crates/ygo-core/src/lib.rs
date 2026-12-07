@@ -17,6 +17,8 @@ mod search_syntax;
 pub mod settings;
 pub mod settings_file;
 pub mod storage;
+#[cfg(test)]
+mod test_server;
 pub mod text;
 pub mod themes;
 pub mod vocabulary;

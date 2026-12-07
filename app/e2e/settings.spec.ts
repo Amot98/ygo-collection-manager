@@ -49,7 +49,8 @@ test.describe("Paramètres", () => {
 
   test("a price file in the wrong slot is named, and import waits for three good ones", async ({ page }) => {
     await openApp(page, { path: "/settings/data" });
-    const importPrices = page.getByRole("button", { name: "Importer les prix" });
+    await page.getByRole("button", { name: "Depuis des fichiers déjà téléchargés" }).click();
+    const importPrices = page.getByRole("button", { name: "Importer les prix", exact: true });
     answerFileDialog(page, "C:/dl/products_nonsingles_3.json");
     await page
       .getByRole("group", { name: "Cartes à l'unité" })
@@ -76,8 +77,36 @@ test.describe("Paramètres", () => {
     await expectAccessible(page, "settings data");
   });
 
+  test("prices are downloaded and imported in one click, and the download can be stopped", async ({
+    page,
+  }) => {
+    await openApp(page, { path: "/settings/data", scenario: "slow" });
+    const download = page.getByRole("button", { name: "Télécharger et importer les prix" });
+    await download.click();
+    const task = page.getByRole("article", { name: "Prix Cardmarket" });
+    await expect(task).toContainText("Téléchargement");
+    await expectAccessible(page, "settings data, prices downloading");
+    await task.getByRole("button", { name: "Interrompre" }).click();
+    await expect(task).toContainText("Interrompu", { timeout: 15_000 });
+    await expect(task).toContainText("Rien n'a été écrit");
+    await task.getByRole("button", { name: "Relancer" }).click();
+    await expect(page.getByRole("article", { name: "Prix Cardmarket" }).first()).toContainText("Terminé", {
+      timeout: 30_000,
+    });
+  });
+
+  test("a failed price download explains itself", async ({ page }) => {
+    await openApp(page, { path: "/settings/data", scenario: "import-failing" });
+    await page.getByRole("button", { name: "Télécharger et importer les prix" }).click();
+    const task = page.getByRole("article", { name: "Prix Cardmarket" });
+    await expect(task).toContainText("Échec", { timeout: 15_000 });
+    await expect(task.getByRole("alert")).toContainText("503");
+    await expect(task.getByRole("button", { name: "Relancer" })).toBeVisible();
+  });
+
   test("three price files chosen together are filed by kind and imported at once", async ({ page }) => {
     await openApp(page, { path: "/settings/data" });
+    await page.getByRole("button", { name: "Depuis des fichiers déjà téléchargés" }).click();
     answerFileDialog(
       page,
       "C:/dl/products_nonsingles_3.json;C:/dl/notes.json;C:/dl/price_guide_3.json;C:/dl/products_singles_3.json",

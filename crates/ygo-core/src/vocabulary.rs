@@ -313,6 +313,7 @@ vocabulary!(ImportStage {
     TRANSLATIONS,
     IMAGES,
     BANLIST,
+    DOWNLOAD,
     EXPANSIONS,
     PRODUCTS,
     PRICES

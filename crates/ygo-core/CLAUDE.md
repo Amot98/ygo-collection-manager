@@ -13,7 +13,7 @@ is the boundary that lets every rule here run in `cargo test`, and `ygo-cli` reu
 | `collection/` | rows (`cards.rs`: add with merge, update with optimistic version, bulk, delete), search (`search.rs`: FTS5 + filters + multi-key sort + pagination + totals), CSV both ways (`csv.rs`), saved filters |
 | `history/` | the state-based journal: every change stores the rows before and after; undo, redo, rewind, revert; 100 changes kept |
 | `database/` | the import pipeline `SETS → CARDS → TRANSLATIONS → IMAGES` (+ `BANLIST`) from `upstream.rs`, search in every card language, sets, archetypes |
-| `prices/` | Cardmarket exports read in place (`files.rs`), the ported resolvers (`names.rs`, `resolvers.rs`), snapshots (12 kept), per-card and best prices (`query.rs`) |
+| `prices/` | Cardmarket exports read in place (`files.rs`) or downloaded first (`download.rs`), the ported resolvers (`names.rs`, `resolvers.rs`), snapshots (12 kept), per-card and best prices (`query.rs`) |
 | `imports/` | the job registry: one import per kind, stages with progress, cancellation, the sink that pushes each state to the window |
 | `images.rs` | artwork on demand: served from `~/.ygo/images`, downloaded once when missing |
 | `settings.rs`, `settings_file.rs`, `home.rs`, `error.rs`, `vocabulary.rs`, `text.rs` | preferences and their JSON export/import, the data folder (`YGO_HOME`), `AppError` + `ErrorCode`, the wire enums, `fold` |
@@ -37,7 +37,7 @@ is the boundary that lets every rule here run in `cargo test`, and `ygo-cli` reu
   model to rebuild.
 - **Imports run on their own thread** (blocking `reqwest`, streamed JSON, size caps) and report
   through the job registry; they are resumable — a stopped Database import keeps what it wrote.
-- **Behaviour decided by the owner is written down.** Decisions (D1–D16) and deliberate choices
+- **Behaviour decided by the owner is written down.** Decisions (D1–D17) and deliberate choices
   (one-letter words ignored, absent values sorted last, Overframe rarities folded…) are in
   `docs/ARCHITECTURE.md`. Do not "fix" one silently: change the document with it.
 

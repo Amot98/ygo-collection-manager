@@ -611,6 +611,21 @@ export function useImportPrices(options?: Silent) {
   });
 }
 
+/** Cardmarket's three files, downloaded by the core and imported (D17). */
+export function useDownloadPrices() {
+  const core = useCore();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => core.downloadPrices(),
+    onSuccess: (job) =>
+      queryClient.setQueryData<ImportJob[]>(queryKeys.importJobs, (jobs = []) => [
+        job,
+        ...jobs.filter((j) => j.id !== job.id),
+      ]),
+    onError: notifyError,
+  });
+}
+
 export function useInspectPriceFile() {
   const core = useCore();
   return useMutation({ mutationFn: (path: string) => core.inspectPriceFile(path) });

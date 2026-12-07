@@ -1,9 +1,6 @@
 //! The Database import and search, end to end, against a local stand-in for upstream.
 
-use std::collections::HashMap;
-use std::io::{BufRead, BufReader, Write};
-use std::net::TcpListener;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::collection::cards;
@@ -21,86 +18,18 @@ use crate::vocabulary::{
 };
 use crate::{Core, Home};
 
-type Route = Box<dyn Fn() -> (u16, Vec<u8>) + Send + Sync>;
+use crate::test_server::Server;
 
-/// A minimal HTTP/1.1 server: one canned answer per path and query.
-struct Server {
-    base: String,
-    routes: Arc<Mutex<HashMap<String, Route>>>,
-}
-
-impl Server {
-    fn start() -> Self {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let base = format!("http://{}", listener.local_addr().unwrap());
-        let routes: Arc<Mutex<HashMap<String, Route>>> = Arc::default();
-        let served = Arc::clone(&routes);
-        std::thread::spawn(move || {
-            for stream in listener.incoming().flatten() {
-                let routes = Arc::clone(&served);
-                std::thread::spawn(move || {
-                    let mut reader = BufReader::new(stream.try_clone().unwrap());
-                    let mut request_line = String::new();
-                    reader.read_line(&mut request_line).ok();
-                    loop {
-                        let mut header = String::new();
-                        if reader.read_line(&mut header).unwrap_or(0) <= 2 {
-                            break;
-                        }
-                    }
-                    let target = request_line
-                        .split_whitespace()
-                        .nth(1)
-                        .unwrap_or("/")
-                        .to_owned();
-                    let target = target
-                        .replace("%20", " ")
-                        .replace("+", " ")
-                        .replace("%3A", ":");
-                    let (status, body) = match routes.lock().unwrap().get(&target) {
-                        Some(route) => route(),
-                        None => (404, b"not found".to_vec()),
-                    };
-                    let mut stream = stream;
-                    let _ = write!(
-                        stream,
-                        "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                        body.len()
-                    );
-                    let _ = stream.write_all(&body);
-                });
-            }
-        });
-        Self { base, routes }
-    }
-
-    fn route(&self, target: &str, status: u16, body: &str) {
-        let body = body.as_bytes().to_vec();
-        self.routes
-            .lock()
-            .unwrap()
-            .insert(target.to_owned(), Box::new(move || (status, body.clone())));
-    }
-
-    fn slow(&self, target: &str, delay: Duration, body: &str) {
-        let body = body.as_bytes().to_vec();
-        self.routes.lock().unwrap().insert(
-            target.to_owned(),
-            Box::new(move || {
-                std::thread::sleep(delay);
-                (200, body.clone())
-            }),
-        );
-    }
-
-    fn upstream(&self) -> Upstream {
-        Upstream {
-            cards_url: format!("{}/cardinfo", self.base),
-            sets_url: format!("{}/cardsets", self.base),
-            translation_url: format!("{}/translations/{{file}}.json", self.base),
-            translations_url: format!("{}/translations/all.json", self.base),
-            images_url: format!("{}/img/", self.base),
-        }
+/// The Database upstream, served by `server`.
+fn upstream_of(server: &Server) -> Upstream {
+    let base = &server.base;
+    Upstream {
+        cards_url: format!("{base}/cardinfo"),
+        sets_url: format!("{base}/cardsets"),
+        translation_url: format!("{base}/translations/{{file}}.json"),
+        translations_url: format!("{base}/translations/all.json"),
+        images_url: format!("{base}/img/"),
+        prices_url: format!("{base}/cardmarket"),
     }
 }
 
@@ -172,7 +101,7 @@ fn core(server: &Server) -> (tempfile::TempDir, Core) {
     let dir = tempfile::tempdir().unwrap();
     let core = Core::open_with(
         Home::at(dir.path().to_path_buf()).unwrap(),
-        server.upstream(),
+        upstream_of(server),
     )
     .unwrap();
     (dir, core)

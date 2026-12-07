@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use tauri::State;
 use ygo_core::Core;
 use ygo_core::imports::job::ImportJob;
+use ygo_core::prices::download;
 use ygo_core::prices::files::{self, PriceFileInfo};
 use ygo_core::prices::import::{self, PriceImportRequest};
 use ygo_core::prices::query::{self, PrintingPrice};
@@ -27,6 +28,14 @@ pub async fn import_prices(
     request: PriceImportRequest,
 ) -> CommandResult<ImportJob> {
     import::start(&core, request)
+}
+
+/// Downloads Cardmarket's three files and imports them, on its own thread; progress arrives as
+/// `importJobUpdated` events.
+#[tauri::command]
+#[specta::specta]
+pub async fn download_prices(core: State<'_, Core>) -> CommandResult<ImportJob> {
+    download::start(&core)
 }
 
 /// Every priced printing of a card, with its trend across imports.

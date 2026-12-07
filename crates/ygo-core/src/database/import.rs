@@ -23,7 +23,7 @@ use crate::error::{AppError, AppResult, ErrorCode, FieldError};
 use crate::images;
 use crate::imports::job::{self, ImportJob, Job, Stop};
 use crate::storage::Db;
-use crate::vocabulary::{ImportKind, ImportScope, ImportStage};
+use crate::vocabulary::{ImportKind, ImportScope, ImportStage, ImportStatus};
 use crate::{Core, timestamp};
 
 const CARD_BATCH: usize = 500;
@@ -91,15 +91,22 @@ pub fn start(core: &Core, request: DatabaseImportRequest) -> AppResult<ImportJob
     Ok(job.snapshot())
 }
 
-/// Asks a running Database import to stop at its next checkpoint (between sets, card batches,
-/// printings of a set, single downloads). A price import cannot be stopped: it would leave the
-/// price table half-written.
+/// Asks a running import to stop at its next checkpoint. A Database import stops between sets,
+/// card batches, printings of a set and single downloads, and keeps what it wrote. A price import
+/// stops between downloads and between stages, the current prices untouched; once it has begun
+/// writing its prices (the `PRICES` stage), the stop is refused: the write is one transaction.
 pub fn cancel(core: &Core, id: &str) -> AppResult<ImportJob> {
     let job = core.imports.jobs.find(id)?;
-    if job.kind() != ImportKind::DATABASE {
+    let writing_prices = job.kind() == ImportKind::PRICES
+        && job
+            .snapshot()
+            .stages
+            .iter()
+            .any(|s| s.stage == ImportStage::PRICES && s.status == ImportStatus::RUNNING);
+    if writing_prices {
         return Err(AppError::new(
             ErrorCode::ImportNotCancellable,
-            "This import cannot be stopped",
+            "The prices are being written; this import can no longer be stopped",
         ));
     }
     if !job.is_finished() {
