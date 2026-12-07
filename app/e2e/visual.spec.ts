@@ -41,7 +41,7 @@ test.describe("screens look like they did", () => {
 
   test("settings, data tab", async ({ page }) => {
     await openApp(page, { path: "/settings/data" });
-    await expect(page.getByRole("heading", { name: "Import du catalogue" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Import de la Database" })).toBeVisible();
     await expect(page).toHaveScreenshot("settings-data.png");
   });
 

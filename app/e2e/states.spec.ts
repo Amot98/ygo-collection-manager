@@ -2,13 +2,13 @@ import { expect, test } from "@playwright/test";
 import { expectAccessible, openApp } from "./helpers";
 
 test.describe("states", () => {
-  test("first launch: welcome, then the empty catalogue and its steps", async ({ page }) => {
+  test("first launch: welcome, then the empty Database and its steps", async ({ page }) => {
     await openApp(page, { scenario: "first-launch" });
     const welcome = page.getByRole("dialog", { name: "Bienvenue dans ygo" });
     await expect(welcome).toBeVisible();
     await expectAccessible(page, "welcome");
     await welcome.getByRole("button", { name: "Plus tard" }).click();
-    await expect(page.getByRole("heading", { name: "Le catalogue est vide" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "La Database est vide" })).toBeVisible();
     await expect(page.getByRole("searchbox")).toBeEnabled();
     await page.getByRole("link", { name: /Database/ }).click();
     await expect(page.getByRole("searchbox")).toBeDisabled();

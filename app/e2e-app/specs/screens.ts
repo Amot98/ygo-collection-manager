@@ -6,9 +6,9 @@ import { $, browser, expect } from "@wdio/globals";
  */
 describe("the screens on the real application", () => {
   it("imports the catalogue from the welcome dialog and follows it on the Data tab", async () => {
-    await $("[role=dialog]").$("button*=Importer le catalogue").click();
+    await $("[role=dialog]").$("button*=Importer la Database").click();
     await expect($("h1=Paramètres")).toBeDisplayed();
-    const task = $("article[aria-label=Catalogue]");
+    const task = $("article[aria-label=Database]");
     await task.waitForDisplayed();
     await browser.waitUntil(async () => (await task.getText()).includes("Terminé"), {
       timeout: 30_000,

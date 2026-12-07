@@ -68,7 +68,7 @@ export function WelcomeDialog() {
               }
             >
               <Download aria-hidden className="size-5" />
-              {t("welcome.importCatalogue")}
+              {t("welcome.importDatabase")}
             </Button>
           </>
         }

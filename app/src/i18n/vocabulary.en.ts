@@ -169,8 +169,8 @@ const vocabulary: typeof vocabularyFr = {
         changed_other: "{{formatted}} cards updated",
         unchanged_one: "{{formatted}} unchanged",
         unchanged_other: "{{formatted}} unchanged",
-        unknown_one: "{{formatted}} not in the catalogue yet",
-        unknown_other: "{{formatted}} not in the catalogue yet",
+        unknown_one: "{{formatted}} not in the Database yet",
+        unknown_other: "{{formatted}} not in the Database yet",
       },
     },
     EXPANSIONS: {

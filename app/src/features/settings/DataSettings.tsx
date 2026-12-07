@@ -16,7 +16,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   ImportJob_Serialize as ImportJob,
-  ImportScope,
   ImportStatus,
   PriceFileInfo_Serialize as PriceFileInfo,
   PriceFileKind,
@@ -25,154 +24,28 @@ import type {
 import {
   isRunning,
   useCancelImport,
-  useCatalogueStatus,
   useImportJobs,
   useImportPrices,
   useInspectPriceFile,
   useStartCatalogueImport,
 } from "@/api/queries";
-import { StatCard } from "@/components/domain/layout";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Field, Input } from "@/components/ui/field";
 import { Alert, Progress } from "@/components/ui/misc";
-import { SegmentedGroup } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/cn";
 import { openExternal } from "@/lib/external";
 import { pickFileToOpen } from "@/lib/files";
+import { DatabaseImport } from "@/features/settings/DatabaseImport";
 import { jobPercent } from "@/features/settings/progress";
 import { useFormat } from "@/lib/format";
 
-/** Paramètres › Données: what the catalogue holds, imports, and their tasks. */
+/** Paramètres › Données: the Database import, the price import, and their tasks. */
 export function DataSettings() {
   return (
     <div className="flex flex-col gap-6">
-      <CatalogueStats />
-      <CatalogueImport />
+      <DatabaseImport />
       <PriceImport />
       <Jobs />
     </div>
-  );
-}
-
-function CatalogueStats() {
-  const { t } = useTranslation();
-  const format = useFormat();
-  const status = useCatalogueStatus().data;
-  const dash = t("common.none");
-  return (
-    <section aria-label={t("data.stats")} className="grid grid-cols-3 gap-4">
-      <StatCard label={t("data.sets")} value={status ? format.number(status.sets) : dash} />
-      <StatCard label={t("data.cards")} value={status ? format.number(status.cards) : dash} />
-      <StatCard
-        label={t("data.lastImport")}
-        value={status?.lastFullImportAt ? format.date(status.lastFullImportAt) : t("data.never")}
-        hint={
-          status?.lastFullImportDurationMs != null
-            ? t("data.duration", { value: format.duration(status.lastFullImportDurationMs) })
-            : undefined
-        }
-      />
-    </section>
-  );
-}
-
-function CatalogueImport() {
-  const { t } = useTranslation();
-  const jobs = useImportJobs();
-  const start = useStartCatalogueImport();
-  const [scope, setScope] = useState<ImportScope>("CATALOGUE");
-  const [setCode, setSetCode] = useState("");
-  const [passcode, setPasscode] = useState("");
-  const [force, setForce] = useState(false);
-  const running = Boolean(jobs.data?.some((j) => j.kind === "CATALOGUE" && isRunning(j)));
-  const setInvalid = scope === "SET" && !/^[A-Za-z0-9]{2,8}$/.test(setCode.trim());
-  const passcodeInvalid = scope === "CARD" && !/^\d{1,10}$/.test(passcode.trim());
-
-  return (
-    <section
-      aria-labelledby="catalogue-import"
-      className="flex flex-col gap-4 rounded-md border border-border bg-paper p-5"
-    >
-      <div className="flex flex-col gap-1">
-        <h2 id="catalogue-import" className="text-h3 font-semibold">
-          {t("data.catalogueTitle")}
-        </h2>
-        <p className="text-caption text-fg-secondary">{t("data.catalogueSources")}</p>
-      </div>
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="flex flex-col gap-1.5">
-          <span className="text-body-strong">{t("data.scope")}</span>
-          <SegmentedGroup<ImportScope>
-            label={t("data.scope")}
-            value={scope}
-            onValueChange={setScope}
-            options={(["CATALOGUE", "SET", "CARD", "BANLIST"] as const).map((s) => ({
-              value: s,
-              label: t(`data.scopes.${s}`),
-            }))}
-          />
-        </div>
-        {scope === "SET" && (
-          <Field label={t("data.setCode")} required>
-            {({ id, describedBy }) => (
-              <Input
-                id={id}
-                aria-describedby={describedBy}
-                value={setCode}
-                maxLength={8}
-                className="w-36 font-mono uppercase"
-                onChange={(e) => setSetCode(e.target.value)}
-              />
-            )}
-          </Field>
-        )}
-        {scope === "CARD" && (
-          <Field label={t("data.passcode")} required>
-            {({ id, describedBy }) => (
-              <Input
-                id={id}
-                aria-describedby={describedBy}
-                value={passcode}
-                inputMode="numeric"
-                className="w-40 font-mono"
-                onChange={(e) => setPasscode(e.target.value)}
-              />
-            )}
-          </Field>
-        )}
-      </div>
-      {(scope === "SET" || scope === "CARD") && (
-        <label className="flex items-start gap-2">
-          <Checkbox
-            checked={force}
-            onCheckedChange={(checked) => setForce(checked === true)}
-            className="mt-0.5"
-          />
-          <span className="flex flex-col">
-            <span className="text-body-strong">{t("data.force")}</span>
-            <span className="text-caption text-fg-secondary">{t("data.forceHint")}</span>
-          </span>
-        </label>
-      )}
-      <div>
-        <Button
-          loading={start.isPending}
-          disabled={running || setInvalid || passcodeInvalid}
-          onClick={() =>
-            start.mutate({
-              scope,
-              setCode: scope === "SET" ? setCode.trim().toUpperCase() : null,
-              passcode: scope === "CARD" ? Number(passcode.trim()) : null,
-              force: (scope === "SET" || scope === "CARD") && force,
-            })
-          }
-        >
-          <Download aria-hidden className="size-4" />
-          {running ? t("data.running") : t("data.start")}
-        </Button>
-      </div>
-    </section>
   );
 }
 

@@ -15,7 +15,7 @@ export function FirstLaunch() {
     <EmptyState
       tone="accent"
       icon={Sparkles}
-      title={t("states.emptyCatalogue")}
+      title={t("states.emptyDatabase")}
       actions={
         <>
           <Button
@@ -29,7 +29,7 @@ export function FirstLaunch() {
             }
           >
             <Download aria-hidden className="size-5" />
-            {t("welcome.importCatalogue")}
+            {t("welcome.importDatabase")}
           </Button>
           <Button
             size="lg"
@@ -42,7 +42,7 @@ export function FirstLaunch() {
         </>
       }
     >
-      <p>{t("states.emptyCatalogueBody")}</p>
+      <p>{t("states.emptyDatabaseBody")}</p>
       <ol className="mt-2 flex justify-center gap-6">
         {steps.map((step, i) => (
           <li key={step} className="flex items-center gap-2 text-body-strong text-fg">

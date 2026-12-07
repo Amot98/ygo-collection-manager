@@ -36,8 +36,8 @@ test.describe("closing the window", () => {
   test("asks first while an import runs; staying keeps it running, quitting stops it", async ({ page }) => {
     // Steps of 3 s: the import is still running when « Quitter quand même » is clicked.
     await page.goto(`/?scenario=default&importStep=3000&path=${encodeURIComponent("/settings/data")}`);
-    await page.getByRole("button", { name: "Lancer l'import" }).click();
-    await expect(page.getByRole("article", { name: "Catalogue" })).toContainText("En cours");
+    await page.getByRole("button", { name: "Importer toute la Database" }).click();
+    await expect(page.getByRole("article", { name: "Database" })).toContainText("En cours");
 
     expect(await requestClose(page)).toBe(false);
     const ask = page.getByRole("alertdialog", { name: "Un import est en cours" });
@@ -45,13 +45,13 @@ test.describe("closing the window", () => {
     await expectAccessible(page, "close guard");
     await ask.getByRole("button", { name: "Continuer l'import" }).click();
     await expect(ask).toBeHidden();
-    await expect(page.getByRole("article", { name: "Catalogue" })).toContainText("En cours");
+    await expect(page.getByRole("article", { name: "Database" })).toContainText("En cours");
 
     expect(await requestClose(page)).toBe(false);
     await ask.getByRole("button", { name: "Quitter quand même" }).click();
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { __ygoClosed?: boolean }).__ygoClosed))
       .toBe(true);
-    await expect(page.getByRole("article", { name: "Catalogue" })).toContainText(/Arrêt demandé|Interrompu/);
+    await expect(page.getByRole("article", { name: "Database" })).toContainText(/Arrêt demandé|Interrompu/);
   });
 });

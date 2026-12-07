@@ -76,10 +76,46 @@ test.describe("Paramètres", () => {
     await expectAccessible(page, "settings data");
   });
 
-  test("a catalogue import shows its stages and can be stopped", async ({ page }) => {
+  test("the Database import names what each scope will import", async ({ page }) => {
+    await openApp(page, { path: "/settings/data" });
+    const scopes = page.getByRole("radiogroup", { name: "Que voulez-vous importer ?" });
+    await expect(page.getByRole("button", { name: "Importer toute la Database" })).toBeEnabled();
+
+    await scopes.getByRole("radio", { name: "Un set" }).click();
+    await expect(page.getByRole("button", { name: "Importer le set" })).toBeDisabled();
+    await page.getByLabel("Code du set").fill("lo");
+    await page.getByRole("option", { name: /Legend of Blue Eyes/ }).click();
+    await expect(page.getByLabel("Code du set")).toHaveValue("LOB");
+    await expect(page.getByText("Legend of Blue Eyes White Dragon", { exact: false }).first()).toBeVisible();
+    await page.getByRole("checkbox", { name: /Forcer la mise à jour/ }).click();
+    await expect(page.getByText(/Forcé : impressions/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Importer le set LOB" })).toBeEnabled();
+    await expectAccessible(page, "database import, set");
+
+    await scopes.getByRole("radio", { name: "Une carte" }).click();
+    await page.getByLabel("Passcode").fill("8963113");
+    await expect(page.getByRole("alert")).toHaveText("Le passcode compte 8 chiffres (7 saisis).");
+    await expect(page.getByRole("button", { name: "Importer la carte" })).toBeDisabled();
+    await page.getByLabel("Passcode").fill("89631139");
+    await expect(page.getByText(/Déjà dans la Database · \d+ impression/)).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Mettre à jour Dragon Blanc aux Yeux Bleus" }),
+    ).toBeEnabled();
+    await page.getByLabel("Passcode").fill("12345678");
+    await expect(page.getByText("Pas encore dans la Database : elle sera cherchée en ligne.")).toBeVisible();
+    await expectAccessible(page, "database import, card");
+
+    await scopes.getByRole("radio", { name: "Banlist seule" }).click();
+    await expect(page.getByText(/Banlist actuelle · TCG/)).toBeVisible();
+    await page.getByRole("button", { name: "Mettre à jour la banlist" }).click();
+    await expect(page.getByRole("article", { name: "Database" })).toContainText("Banlist seule");
+    await expectAccessible(page, "database import, banlist");
+  });
+
+  test("a Database import shows its stages and can be stopped", async ({ page }) => {
     await openApp(page, { path: "/settings/data", scenario: "slow" });
-    await page.getByRole("button", { name: "Lancer l'import" }).click();
-    const task = page.getByRole("article", { name: "Catalogue" });
+    await page.getByRole("button", { name: "Importer toute la Database" }).click();
+    const task = page.getByRole("article", { name: "Database" });
     await expect(task).toContainText("En cours");
     await expect(page.getByRole("link", { name: /Import en cours/ })).toBeVisible();
     await task.getByRole("button", { name: "Interrompre" }).click();
@@ -89,8 +125,8 @@ test.describe("Paramètres", () => {
 
   test("a failed import explains itself and can be relaunched", async ({ page }) => {
     await openApp(page, { path: "/settings/data", scenario: "import-failing" });
-    await page.getByRole("button", { name: "Lancer l'import" }).click();
-    const task = page.getByRole("article", { name: "Catalogue" });
+    await page.getByRole("button", { name: "Importer toute la Database" }).click();
+    const task = page.getByRole("article", { name: "Database" });
     await expect(task).toContainText("Échec", { timeout: 15_000 });
     await expect(task.getByRole("alert")).toBeVisible();
     await expect(task.getByRole("button", { name: "Relancer" })).toBeVisible();

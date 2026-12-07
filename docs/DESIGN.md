@@ -161,18 +161,20 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   §8 —, mises à jour) ; Collection (import CSV
   annulable, export, sauvegarde automatique — dossier choisi, dernière sauvegarde, échec
   signalé en alerte, « Sauvegarder maintenant », « Changer de dossier… », « Désactiver » —,
-  dossier des données) ; Données (contenu du catalogue, import du catalogue par
-  portée, import des prix Cardmarket en trois fichiers avec liens de téléchargement, tâches
+  dossier des données) ; Données (import de la Database : état — à jour du, sets et cartes —, une carte par
+  portée — toute la Database, un set avec ses suggestions, une carte par passcode à 8 chiffres
+  reconnue ou non, banlist seule avec ses comptes —, « Forcer la mise à jour », ce qui va se
+  passer, un bouton qui nomme ce qu'il lance et dit pourquoi il est désactivé ; import des prix Cardmarket en trois fichiers avec liens de téléchargement, tâches
   récentes) ; Nouveautés (les notes de la version installée et des précédentes, la plus récente
   en tête, marquée « Installée »).
 - **Accueil** : au premier lancement et depuis l'Aide — ce qu'est ygo, où sont les données, et
-  « Importer le catalogue ».
+  « Importer la Database ».
 
 ## 7. États
 
 | État | Règle |
 |---|---|
-| Premier lancement | guide vers l'import du catalogue (étapes 1-2-3) ; recherche et ajout désactivés |
+| Premier lancement | guide vers l'import de la Database (étapes 1-2-3) ; recherche et ajout désactivés |
 | Collection vide | « Parcourir la Database », « Importer un CSV », astuce de saisie en série |
 | Chargement | squelettes **à la forme** de la mise en page finale ; jamais sans fin : erreur après le délai |
 | Aucun résultat | en-tête conservé ; message citant la recherche et les filtres ; « Retirer les filtres », « Effacer la recherche », « Chercher dans la Database » |

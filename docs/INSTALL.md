@@ -24,7 +24,7 @@ Si WebView2 manque (rare sur Windows 10/11), l'installeur le télécharge.
 
 ## 3. Premier lancement
 
-L'accueil propose d'**importer le catalogue** des cartes : quelques minutes, une seule fois, avec
+L'accueil propose d'**importer la Database** des cartes : quelques minutes, une seule fois, avec
 une connexion internet. Les cartes et illustrations viennent de YGOPRODeck, les traductions de
 YAML Yugi ; rien de tout cela n'est livré dans l'installeur.
 

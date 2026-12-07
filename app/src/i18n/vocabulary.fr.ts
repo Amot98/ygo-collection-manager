@@ -167,8 +167,8 @@ const vocabulary = {
         changed_other: "{{formatted}} cartes mises à jour",
         unchanged_one: "{{formatted}} inchangée",
         unchanged_other: "{{formatted}} inchangées",
-        unknown_one: "{{formatted}} pas encore dans le catalogue",
-        unknown_other: "{{formatted}} pas encore dans le catalogue",
+        unknown_one: "{{formatted}} pas encore dans la Database",
+        unknown_other: "{{formatted}} pas encore dans la Database",
       },
     },
     EXPANSIONS: {
