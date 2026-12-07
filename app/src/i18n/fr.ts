@@ -562,7 +562,6 @@ const fr = {
         untouched: "Cartes, traductions et illustrations ne sont pas touchées",
         filter: "Le filtre Banlist de la Database utilise aussitôt la nouvelle liste",
       },
-      sources: "Sources : YGOPRODeck (cartes, sets, illustrations) · YAML Yugi (traductions, CC BY-SA 4.0)",
       start: {
         DATABASE: "Importer toute la Database",
         SET: "Importer le set {{code}}",

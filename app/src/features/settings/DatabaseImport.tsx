@@ -309,7 +309,6 @@ export function DatabaseImport() {
       </div>
 
       <footer className="flex flex-wrap items-center gap-4 rounded-b-md border-t border-border bg-surface-sunken px-5 py-3">
-        <p className="text-caption text-fg-secondary">{t("data.database.sources")}</p>
         <div className="ml-auto flex items-center gap-4">
           {(running || missing) && (
             <span className="flex items-center gap-1.5 text-caption text-fg-secondary">

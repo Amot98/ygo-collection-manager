@@ -556,7 +556,6 @@ const en: Messages = {
         untouched: "Cards, translations and artwork are not touched",
         filter: "The Database's Banlist filter uses the new list at once",
       },
-      sources: "Sources: YGOPRODeck (cards, sets, artwork) · YAML Yugi (translations, CC BY-SA 4.0)",
       start: {
         DATABASE: "Import the whole Database",
         SET: "Import set {{code}}",
