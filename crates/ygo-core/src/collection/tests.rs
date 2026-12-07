@@ -668,7 +668,7 @@ fn saved_filters_are_replaced_by_name_per_scope() {
     let first = saved_filters::save(
         core.db(),
         SaveFilter {
-            scope: FilterScope::MINE,
+            scope: FilterScope::COLLECTION,
             name: " Rares ".into(),
             state: "{\"rarity\":[\"RARE\"]}".into(),
         },
@@ -677,7 +677,7 @@ fn saved_filters_are_replaced_by_name_per_scope() {
     let again = saved_filters::save(
         core.db(),
         SaveFilter {
-            scope: FilterScope::MINE,
+            scope: FilterScope::COLLECTION,
             name: "rares".into(),
             state: "{}".into(),
         },
@@ -690,14 +690,14 @@ fn saved_filters_are_replaced_by_name_per_scope() {
     saved_filters::save(
         core.db(),
         SaveFilter {
-            scope: FilterScope::CATALOGUE,
+            scope: FilterScope::DATABASE,
             name: "Rares".into(),
             state: "{}".into(),
         },
     )
     .unwrap();
     assert_eq!(
-        saved_filters::list(core.db(), FilterScope::MINE)
+        saved_filters::list(core.db(), FilterScope::COLLECTION)
             .unwrap()
             .len(),
         1
@@ -706,7 +706,7 @@ fn saved_filters_are_replaced_by_name_per_scope() {
     let invalid = saved_filters::save(
         core.db(),
         SaveFilter {
-            scope: FilterScope::MINE,
+            scope: FilterScope::COLLECTION,
             name: "x".into(),
             state: "not json".into(),
         },
@@ -716,7 +716,7 @@ fn saved_filters_are_replaced_by_name_per_scope() {
     let deleted = saved_filters::delete(core.db(), &first.id).unwrap();
     assert_eq!(deleted.name, "rares");
     assert!(
-        saved_filters::list(core.db(), FilterScope::MINE)
+        saved_filters::list(core.db(), FilterScope::COLLECTION)
             .unwrap()
             .is_empty()
     );

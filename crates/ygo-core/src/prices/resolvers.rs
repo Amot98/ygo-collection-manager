@@ -6,7 +6,7 @@
 //!    set: same words, else the smallest set name containing them, else one edit away — always
 //!    with identical numbers, and an ambiguous match is no match.
 //! 2. A single is matched against the cards printed in *that set only* — a couple of hundred
-//!    names, where tolerance is safe; across the whole catalogue it would be a coin toss between
+//!    names, where tolerance is safe; across the whole Database it would be a coin toss between
 //!    `Cyber Dragon`, `Cyber Dragon Core` and `Cyber Dragon Zwei`.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};

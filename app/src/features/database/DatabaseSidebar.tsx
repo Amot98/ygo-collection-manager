@@ -2,7 +2,7 @@ import { useSearch } from "@tanstack/react-router";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import type { Attribute, Frame } from "@/bindings";
-import { useCatalogueArchetypes, useCatalogueSearch, useSets, useSettings } from "@/api/queries";
+import { useDatabaseArchetypes, useDatabaseSearch, useSets, useSettings } from "@/api/queries";
 import { ATTRIBUTE_ICON } from "@/components/domain/assets";
 import { FilterGroup, RangeField } from "@/components/domain/layout";
 import { SearchField } from "@/components/layout/SearchField";
@@ -18,7 +18,7 @@ import {
   hasMonsterFrame,
   parseDatabaseSearch,
   typesForFrames,
-  toCatalogueQuery,
+  toDatabaseQuery,
   type DatabaseSearch,
 } from "@/features/database/search";
 import { cn } from "@/lib/cn";
@@ -30,7 +30,7 @@ export function DatabaseSearchField({ disabled }: { disabled: boolean }) {
   const search = useSearch({ from: "/database" });
   const lang = useSettings().data?.cardLanguage ?? "fr";
   const go = useDatabaseNavigation();
-  const results = useCatalogueSearch(toCatalogueQuery(search, lang), !disabled);
+  const results = useDatabaseSearch(toDatabaseQuery(search, lang), !disabled);
   const onSearch = useCallback((q: string) => go((s) => ({ ...s, q: q || undefined })), [go]);
   return (
     <SearchField
@@ -48,7 +48,7 @@ export function DatabaseSidebar() {
   const search = useSearch({ from: "/database" });
   const go = useDatabaseNavigation();
   const sets = useSets();
-  const archetypes = useCatalogueArchetypes();
+  const archetypes = useDatabaseArchetypes();
   const set = <K extends keyof DatabaseSearch>(key: K, value: DatabaseSearch[K]) =>
     go((s) => ({ ...s, [key]: Array.isArray(value) && value.length === 0 ? undefined : value }));
   const monsters = hasMonsterFrame(search);
@@ -60,7 +60,7 @@ export function DatabaseSidebar() {
       onReset={() => go((s) => withoutFilters(s, DATABASE_FILTER_KEYS))}
       saved={
         <SavedFilters
-          scope="CATALOGUE"
+          scope="DATABASE"
           search={search}
           parse={parseDatabaseSearch}
           onApply={(state) => go(() => state)}

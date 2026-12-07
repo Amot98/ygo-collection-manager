@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { CollectionRow_Serialize as CollectionRow } from "@/bindings";
 import { toCoreError } from "@/api/core";
-import { useCatalogueStatus, useCollectionSearch, useCollectionSummary } from "@/api/queries";
+import { useDatabaseStatus, useCollectionSearch, useCollectionSummary } from "@/api/queries";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { ActiveFilterChip } from "@/components/domain/layout";
 import { resultsHint } from "@/components/layout/resultsHint";
@@ -57,7 +57,7 @@ export function CollectionPage() {
   const query = toCollectionQuery(search);
   const results = useCollectionSearch(query);
   const summary = useCollectionSummary();
-  const status = useCatalogueStatus();
+  const status = useDatabaseStatus();
   const [selected, setSelected] = useState<Map<string, CollectionRow>>(new Map());
   const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);
 

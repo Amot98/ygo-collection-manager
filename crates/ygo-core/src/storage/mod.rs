@@ -22,6 +22,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/V1__schema.sql"),
     include_str!("migrations/V2__change_fields.sql"),
     include_str!("migrations/V3__drop_placeholder_and_overframe.sql"),
+    include_str!("migrations/V4__rename_catalogue_to_database.sql"),
 ];
 
 pub struct Db {
@@ -151,6 +152,41 @@ mod tests {
             .read(|c| Ok(c.query_row("select count(*) from sqlite_master where type = 'table' and name = 'collection_cards'", [], |r| r.get(0))?))
             .unwrap();
         assert_eq!(tables, 1);
+    }
+
+    #[test]
+    fn v4_renames_the_catalogue_to_the_database() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        Migrations::new(MIGRATIONS[..3].iter().map(|sql| M::up(sql)).collect())
+            .to_latest(&mut connection)
+            .unwrap();
+        connection
+            .execute_batch(
+                "insert into collections values ('c', 'now', 'now');
+                 insert into catalogue_imports values ('CATALOGUE', 'then', 42);
+                 insert into saved_filters values ('a', 'c', 'MINE', 'Mine', '{}', 'now');
+                 insert into saved_filters values ('b', 'c', 'CATALOGUE', 'Db', '{}', 'now');",
+            )
+            .unwrap();
+
+        migrate(&mut connection).unwrap();
+
+        let source: (String, i64) = connection
+            .query_row(
+                "select source, duration_ms from database_imports",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(source, ("DATABASE".to_owned(), 42));
+        let scopes: Vec<String> = connection
+            .prepare("select scope from saved_filters order by id")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(scopes, ["COLLECTION", "DATABASE"]);
     }
 
     #[test]

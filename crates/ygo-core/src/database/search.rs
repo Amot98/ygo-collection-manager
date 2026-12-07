@@ -1,4 +1,4 @@
-//! Reading the catalogue: search, autocompletion, one card in detail, sets, archetypes.
+//! Reading the Database: search, autocompletion, one card in detail, sets, archetypes.
 //!
 //! Text rules are the collection's (passcode first, every word a prefix, accents ignored), over
 //! the English name **and** the requested language's, the latter weighing double; `"Dark
@@ -14,22 +14,22 @@ use rusqlite::{Connection, OptionalExtension, Row, params_from_iter};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-use crate::catalogue::model::Card;
 use crate::collection::cards::CardOwnership;
 use crate::collection::search::{Sort, SortDirection, prefix_terms};
 use crate::collection::{cards, store as collection_store};
+use crate::database::model::Card;
 use crate::error::{AppError, AppResult, FieldError};
 use crate::prices::query::{PrintingPrice, best_prices_in};
 use crate::settings::CardLanguage;
 use crate::storage::Db;
-use crate::vocabulary::{Attribute, CardType, CatalogueRarity, Frame, Subtype};
+use crate::vocabulary::{Attribute, CardType, DatabaseRarity, Frame, Subtype};
 
 pub const PAGE_SIZE_MAX: u32 = 100;
 pub const SUGGESTIONS_MAX: u32 = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum CatalogueSortField {
+pub enum DatabaseSortField {
     Name,
     Archetype,
     Level,
@@ -47,11 +47,11 @@ pub enum Ownership {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase", default)]
-pub struct CatalogueFilters {
+pub struct DatabaseFilters {
     /// A set code: results become that set's printings.
     pub set: Option<String>,
     /// Requires `set`.
-    pub rarity: Vec<CatalogueRarity>,
+    pub rarity: Vec<DatabaseRarity>,
     /// Requires `set`; counts the copies of that set only.
     pub ownership: Option<Ownership>,
     /// 0 forbidden, 1 limited, 2 semi-limited, 3 unlimited.
@@ -73,15 +73,15 @@ pub struct CatalogueFilters {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
-pub struct CatalogueQuery {
+pub struct DatabaseQuery {
     pub q: Option<String>,
     pub lang: CardLanguage,
     pub page: u32,
     pub page_size: u32,
     #[serde(default)]
-    pub sort: Vec<Sort<CatalogueSortField>>,
+    pub sort: Vec<Sort<DatabaseSortField>>,
     #[serde(default)]
-    pub filters: CatalogueFilters,
+    pub filters: DatabaseFilters,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
@@ -89,12 +89,12 @@ pub struct CatalogueQuery {
 pub struct SetPrinting {
     pub set: String,
     pub number: String,
-    pub rarities: Vec<CatalogueRarity>,
+    pub rarities: Vec<DatabaseRarity>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
-pub struct CatalogueItem {
+pub struct DatabaseItem {
     pub card: Card,
     /// Printings across every set.
     pub printings_count: u32,
@@ -109,8 +109,8 @@ pub struct CatalogueItem {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
-pub struct CataloguePage {
-    pub items: Vec<CatalogueItem>,
+pub struct DatabaseResults {
+    pub items: Vec<DatabaseItem>,
     pub total_count: u32,
     pub page: u32,
     pub page_size: u32,
@@ -136,7 +136,7 @@ pub struct CardPrinting {
     pub set_name: String,
     pub release_date: Option<String>,
     pub number: String,
-    pub rarity: CatalogueRarity,
+    pub rarity: DatabaseRarity,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
@@ -191,7 +191,7 @@ fn read_card(row: &Row<'_>) -> rusqlite::Result<(Card, u32)> {
     ))
 }
 
-pub fn search(db: &Db, query: CatalogueQuery) -> AppResult<CataloguePage> {
+pub fn search(db: &Db, query: DatabaseQuery) -> AppResult<DatabaseResults> {
     if query.page_size == 0 || query.page_size > PAGE_SIZE_MAX {
         return Err(AppError::validation(format!(
             "pageSize must be between 1 and {PAGE_SIZE_MAX}"
@@ -219,7 +219,7 @@ pub fn search(db: &Db, query: CatalogueQuery) -> AppResult<CataloguePage> {
             && let Some(item) = by_passcode(conn, &collection_id, passcode, lang)?
         {
             let items = with_prices(conn, vec![item], None)?;
-            return Ok(CataloguePage { items, total_count: 1, page: 0, page_size: 1, total_pages: 1 });
+            return Ok(DatabaseResults { items, total_count: 1, page: 0, page_size: 1, total_pages: 1 });
         }
 
         let mut args: Vec<Value> = vec![Value::Text(lang.into()), Value::Text(collection_id.clone())];
@@ -338,7 +338,7 @@ pub fn search(db: &Db, query: CatalogueQuery) -> AppResult<CataloguePage> {
                 let (card, printings_count) = read_card(row)?;
                 let number: Option<String> = row.get(16)?;
                 let rarities: Option<String> = row.get(17)?;
-                Ok(CatalogueItem {
+                Ok(DatabaseItem {
                     card,
                     printings_count,
                     owned: row.get(15)?,
@@ -353,7 +353,7 @@ pub fn search(db: &Db, query: CatalogueQuery) -> AppResult<CataloguePage> {
             .collect::<Result<Vec<_>, _>>()?;
         let items = with_prices(conn, items, set.as_deref())?;
 
-        Ok(CataloguePage {
+        Ok(DatabaseResults {
             items,
             total_count,
             page: query.page,
@@ -368,7 +368,7 @@ fn by_passcode(
     collection_id: &str,
     passcode: u32,
     lang: &str,
-) -> AppResult<Option<CatalogueItem>> {
+) -> AppResult<Option<DatabaseItem>> {
     Ok(conn
         .query_row(
             &format!(
@@ -380,7 +380,7 @@ fn by_passcode(
             rusqlite::params![lang, collection_id, passcode],
             |row| {
                 let (card, printings_count) = read_card(row)?;
-                Ok(CatalogueItem { card, printings_count, owned: row.get(15)?, printing: None, price: None })
+                Ok(DatabaseItem { card, printings_count, owned: row.get(15)?, printing: None, price: None })
             },
         )
         .optional()?)
@@ -388,9 +388,9 @@ fn by_passcode(
 
 fn with_prices(
     conn: &Connection,
-    mut items: Vec<CatalogueItem>,
+    mut items: Vec<DatabaseItem>,
     set: Option<&str>,
-) -> AppResult<Vec<CatalogueItem>> {
+) -> AppResult<Vec<DatabaseItem>> {
     if items.is_empty() {
         return Ok(items);
     }
@@ -410,7 +410,7 @@ fn exact_name(q: &str) -> Option<&str> {
     (q.len() > 2 && q.starts_with('"') && q.ends_with('"')).then(|| &q[1..q.len() - 1])
 }
 
-fn order_by(sort: &[Sort<CatalogueSortField>], ranked: bool, in_set: bool) -> String {
+fn order_by(sort: &[Sort<DatabaseSortField>], ranked: bool, in_set: bool) -> String {
     let mut keys = Vec::new();
     if sort.is_empty() {
         keys.push(if ranked {
@@ -423,15 +423,15 @@ fn order_by(sort: &[Sort<CatalogueSortField>], ranked: bool, in_set: bool) -> St
     }
     for Sort { field, direction } in sort {
         let column = match field {
-            CatalogueSortField::Name => "coalesce(t.name_sort, c.name_sort)",
-            CatalogueSortField::Archetype => "c.archetype",
-            CatalogueSortField::Level => "c.level",
-            CatalogueSortField::Atk => "c.atk",
-            CatalogueSortField::Def => "c.def",
+            DatabaseSortField::Name => "coalesce(t.name_sort, c.name_sort)",
+            DatabaseSortField::Archetype => "c.archetype",
+            DatabaseSortField::Level => "c.level",
+            DatabaseSortField::Atk => "c.atk",
+            DatabaseSortField::Def => "c.def",
         };
         // Absent values sort last either way; an ATK or DEF of « ? » (stored -1) just before them.
         keys.push(format!("({column} is null) asc"));
-        if matches!(field, CatalogueSortField::Atk | CatalogueSortField::Def) {
+        if matches!(field, DatabaseSortField::Atk | DatabaseSortField::Def) {
             keys.push(format!("({column} < 0) asc"));
         }
         keys.push(format!(
@@ -459,19 +459,19 @@ fn placeholders(args: &mut Vec<Value>, values: impl Iterator<Item = Value>) -> S
     list.join(", ")
 }
 
-fn rarity_list(text: Option<&str>) -> Vec<CatalogueRarity> {
-    let mut list: Vec<CatalogueRarity> = text
+fn rarity_list(text: Option<&str>) -> Vec<DatabaseRarity> {
+    let mut list: Vec<DatabaseRarity> = text
         .iter()
         .flat_map(|t| t.split(','))
-        .filter_map(CatalogueRarity::parse)
+        .filter_map(DatabaseRarity::parse)
         .collect();
     list.sort();
     list.dedup();
     list
 }
 
-fn empty(query: &CatalogueQuery) -> CataloguePage {
-    CataloguePage {
+fn empty(query: &DatabaseQuery) -> DatabaseResults {
+    DatabaseResults {
         items: Vec::new(),
         total_count: 0,
         page: query.page,
@@ -494,13 +494,13 @@ pub fn autocomplete(
     }
     let page = search(
         db,
-        CatalogueQuery {
+        DatabaseQuery {
             q: Some(q.to_owned()),
             lang,
             page: 0,
             page_size: limit,
             sort: Vec::new(),
-            filters: CatalogueFilters::default(),
+            filters: DatabaseFilters::default(),
         },
     )?;
     Ok(page
@@ -531,7 +531,7 @@ pub fn card(db: &Db, passcode: u32, lang: CardLanguage) -> AppResult<CardDetail>
                 read_card,
             )
             .optional()?
-            .ok_or_else(|| AppError::not_found("This card is not in the catalogue"))?
+            .ok_or_else(|| AppError::not_found("This card is not in the database"))?
             .0;
         let mut statement = conn.prepare(
             "select sc.set_code, s.name, s.release_date, sc.number, sc.rarity from set_cards sc

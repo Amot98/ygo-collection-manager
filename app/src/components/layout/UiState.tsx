@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import type { CollectionCard_Serialize as CollectionCard } from "@/bindings";
 
-/** What opens the card form: nothing (blank), a catalogue card to pre-fill, or a row to edit. */
+/** What opens the card form: nothing (blank), a Database card to pre-fill, or a row to edit. */
 export type CardFormTarget =
   | { mode: "add"; passcode?: number; name?: string; set?: string; archetype?: string | null }
   | { mode: "edit"; card: CollectionCard };

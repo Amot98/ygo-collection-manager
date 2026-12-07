@@ -2,7 +2,7 @@ import {
   consistent,
   hasMonsterFrame,
   parseDatabaseSearch,
-  toCatalogueQuery,
+  toDatabaseQuery,
   typesForFrames,
 } from "@/features/database/search";
 
@@ -47,7 +47,7 @@ describe("Database search params", () => {
   });
 
   it("builds the core query in the card language, page size 20", () => {
-    const query = toCatalogueQuery(
+    const query = toDatabaseQuery(
       { q: " magicien ", type: ["SPELLCASTER"], frame: ["NORMAL"], page: 2 },
       "fr",
     );

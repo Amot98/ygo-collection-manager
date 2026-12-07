@@ -1,4 +1,4 @@
-//! The catalogue import and search, end to end, against a local stand-in for upstream.
+//! The Database import and search, end to end, against a local stand-in for upstream.
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
@@ -6,19 +6,17 @@ use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use crate::catalogue::import::{self, CatalogueImportRequest};
-use crate::catalogue::search::{
-    self, CatalogueFilters, CatalogueQuery, CatalogueSortField, Ownership,
-};
-use crate::catalogue::upstream::Upstream;
 use crate::collection::cards;
 use crate::collection::model::UpsertCard;
 use crate::collection::search::{Sort, SortDirection};
+use crate::database::import::{self, DatabaseImportRequest};
+use crate::database::search::{self, DatabaseFilters, DatabaseQuery, DatabaseSortField, Ownership};
+use crate::database::upstream::Upstream;
 use crate::error::ErrorCode;
 use crate::imports::job::ImportJob;
 use crate::settings::CardLanguage;
 use crate::vocabulary::{
-    Attribute, CardType, CatalogueRarity, CollectionRarity, Condition, Frame, ImportScope,
+    Attribute, CardType, CollectionRarity, Condition, DatabaseRarity, Frame, ImportScope,
     ImportStage, ImportStatus, Language,
 };
 use crate::{Core, Home};
@@ -100,7 +98,7 @@ impl Server {
             cards_url: format!("{}/cardinfo", self.base),
             sets_url: format!("{}/cardsets", self.base),
             translation_url: format!("{}/translations/{{file}}.json", self.base),
-            translations_catalogue_url: format!("{}/translations/all.json", self.base),
+            translations_url: format!("{}/translations/all.json", self.base),
             images_url: format!("{}/img/", self.base),
         }
     }
@@ -180,8 +178,8 @@ fn core(server: &Server) -> (tempfile::TempDir, Core) {
     (dir, core)
 }
 
-fn request(scope: ImportScope) -> CatalogueImportRequest {
-    CatalogueImportRequest {
+fn request(scope: ImportScope) -> DatabaseImportRequest {
+    DatabaseImportRequest {
         scope,
         set_code: None,
         passcode: None,
@@ -189,7 +187,7 @@ fn request(scope: ImportScope) -> CatalogueImportRequest {
     }
 }
 
-fn run(core: &Core, request: CatalogueImportRequest) -> ImportJob {
+fn run(core: &Core, request: DatabaseImportRequest) -> ImportJob {
     let id = import::start(core, request).unwrap().id;
     for _ in 0..500 {
         let job = import::jobs(core, None)
@@ -218,18 +216,18 @@ fn counts(job: &ImportJob, stage: ImportStage) -> Vec<(String, u32)> {
         .collect()
 }
 
-fn query(lang: CardLanguage) -> CatalogueQuery {
-    CatalogueQuery {
+fn query(lang: CardLanguage) -> DatabaseQuery {
+    DatabaseQuery {
         q: None,
         lang,
         page: 0,
         page_size: 50,
         sort: vec![],
-        filters: CatalogueFilters::default(),
+        filters: DatabaseFilters::default(),
     }
 }
 
-fn names(core: &Core, query: CatalogueQuery) -> Vec<String> {
+fn names(core: &Core, query: DatabaseQuery) -> Vec<String> {
     search::search(core.db(), query)
         .unwrap()
         .items
@@ -239,10 +237,10 @@ fn names(core: &Core, query: CatalogueQuery) -> Vec<String> {
 }
 
 #[test]
-fn a_whole_catalogue_import_fills_every_stage() {
+fn a_whole_database_import_fills_every_stage() {
     let server = upstream_server();
     let (dir, core) = core(&server);
-    let job = run(&core, request(ImportScope::CATALOGUE));
+    let job = run(&core, request(ImportScope::DATABASE));
     assert_eq!(job.status, ImportStatus::COMPLETED, "{:?}", job.error);
     assert!(
         job.stages
@@ -276,7 +274,7 @@ fn a_whole_catalogue_import_fills_every_stage() {
     assert!(status.last_full_import_at.is_some());
 
     // Running it again changes nothing and loses nothing.
-    let again = run(&core, request(ImportScope::CATALOGUE));
+    let again = run(&core, request(ImportScope::DATABASE));
     assert_eq!(counts(&again, ImportStage::SETS), [("unchanged".into(), 3)]);
     assert_eq!(
         counts(&again, ImportStage::CARDS),
@@ -303,7 +301,7 @@ fn a_whole_catalogue_import_fills_every_stage() {
 fn the_unrevealed_placeholder_card_is_never_imported() {
     let server = upstream_server();
     let (_dir, core) = core(&server);
-    run(&core, request(ImportScope::CATALOGUE));
+    run(&core, request(ImportScope::DATABASE));
     let all = names(&core, query(CardLanguage::En));
     assert!(!all.is_empty());
     assert!(!all.iter().any(|name| name == "???"), "{all:?}");
@@ -318,12 +316,12 @@ fn the_unrevealed_placeholder_card_is_never_imported() {
 fn search_in_every_language_with_filters_sets_and_ownership() {
     let server = upstream_server();
     let (_dir, core) = core(&server);
-    run(&core, request(ImportScope::CATALOGUE));
+    run(&core, request(ImportScope::DATABASE));
 
     let fr = |q: &str| {
         names(
             &core,
-            CatalogueQuery {
+            DatabaseQuery {
                 q: Some(q.into()),
                 ..query(CardLanguage::Fr)
             },
@@ -356,24 +354,24 @@ fn search_in_every_language_with_filters_sets_and_ownership() {
     );
     assert!(fr("m").is_empty());
 
-    let filtered = |filters: CatalogueFilters| {
+    let filtered = |filters: DatabaseFilters| {
         names(
             &core,
-            CatalogueQuery {
+            DatabaseQuery {
                 filters,
                 ..query(CardLanguage::En)
             },
         )
     };
     assert_eq!(
-        filtered(CatalogueFilters {
+        filtered(DatabaseFilters {
             frame: vec![Frame::SPELL],
             ..Default::default()
         }),
         ["Pot of Greed"]
     );
     assert_eq!(
-        filtered(CatalogueFilters {
+        filtered(DatabaseFilters {
             attribute: vec![Attribute::DARK],
             min_atk: Some(2200),
             ..Default::default()
@@ -381,21 +379,21 @@ fn search_in_every_language_with_filters_sets_and_ownership() {
         ["Dark Magician"]
     );
     assert_eq!(
-        filtered(CatalogueFilters {
+        filtered(DatabaseFilters {
             card_type: vec![CardType::DRAGON],
             ..Default::default()
         }),
         ["Blue-Eyes White Dragon"]
     );
     assert_eq!(
-        filtered(CatalogueFilters {
+        filtered(DatabaseFilters {
             limit: vec![0],
             ..Default::default()
         }),
         ["Pot of Greed"]
     );
     assert_eq!(
-        filtered(CatalogueFilters {
+        filtered(DatabaseFilters {
             archetype: vec!["Dark Magician".into()],
             ..Default::default()
         })
@@ -405,9 +403,9 @@ fn search_in_every_language_with_filters_sets_and_ownership() {
 
     let sorted = names(
         &core,
-        CatalogueQuery {
+        DatabaseQuery {
             sort: vec![Sort {
-                field: CatalogueSortField::Atk,
+                field: DatabaseSortField::Atk,
                 direction: SortDirection::Desc,
             }],
             ..query(CardLanguage::En)
@@ -434,7 +432,7 @@ fn search_in_every_language_with_filters_sets_and_ownership() {
         })
         .unwrap();
     assert_eq!(
-        filtered(CatalogueFilters {
+        filtered(DatabaseFilters {
             max_atk: Some(3000),
             max_def: Some(3000),
             ..Default::default()
@@ -443,10 +441,10 @@ fn search_in_every_language_with_filters_sets_and_ownership() {
         "« ? » is in no ATK or DEF range"
     );
     for direction in [SortDirection::Asc, SortDirection::Desc] {
-        for field in [CatalogueSortField::Atk, CatalogueSortField::Def] {
+        for field in [DatabaseSortField::Atk, DatabaseSortField::Def] {
             let sorted = names(
                 &core,
-                CatalogueQuery {
+                DatabaseQuery {
                     sort: vec![Sort { field, direction }],
                     ..query(CardLanguage::En)
                 },
@@ -479,8 +477,8 @@ fn search_in_every_language_with_filters_sets_and_ownership() {
     .unwrap();
     let sdy = search::search(
         core.db(),
-        CatalogueQuery {
-            filters: CatalogueFilters {
+        DatabaseQuery {
+            filters: DatabaseFilters {
                 set: Some("sdy".into()),
                 ..Default::default()
             },
@@ -508,14 +506,14 @@ fn search_in_every_language_with_filters_sets_and_ownership() {
     );
     assert_eq!(
         sdy.items[1].printing.as_ref().unwrap().rarities,
-        [CatalogueRarity::COMMON, CatalogueRarity::ULTRA_RARE]
+        [DatabaseRarity::COMMON, DatabaseRarity::ULTRA_RARE]
     );
 
-    let in_lob = |filters: CatalogueFilters| {
+    let in_lob = |filters: DatabaseFilters| {
         names(
             &core,
-            CatalogueQuery {
-                filters: CatalogueFilters {
+            DatabaseQuery {
+                filters: DatabaseFilters {
                     set: Some("LOB".into()),
                     ..filters
                 },
@@ -524,7 +522,7 @@ fn search_in_every_language_with_filters_sets_and_ownership() {
         )
     };
     assert_eq!(
-        in_lob(CatalogueFilters {
+        in_lob(DatabaseFilters {
             ownership: Some(Ownership::Owned),
             ..Default::default()
         }),
@@ -532,8 +530,8 @@ fn search_in_every_language_with_filters_sets_and_ownership() {
         "owned in SDY, not in LOB"
     );
     assert_eq!(
-        in_lob(CatalogueFilters {
-            rarity: vec![CatalogueRarity::RARE],
+        in_lob(DatabaseFilters {
+            rarity: vec![DatabaseRarity::RARE],
             ..Default::default()
         }),
         ["Pot of Greed"]
@@ -541,9 +539,9 @@ fn search_in_every_language_with_filters_sets_and_ownership() {
 
     let refused = search::search(
         core.db(),
-        CatalogueQuery {
-            filters: CatalogueFilters {
-                rarity: vec![CatalogueRarity::RARE],
+        DatabaseQuery {
+            filters: DatabaseFilters {
+                rarity: vec![DatabaseRarity::RARE],
                 ..Default::default()
             },
             ..query(CardLanguage::En)
@@ -596,7 +594,7 @@ fn set_and_card_scopes_and_forced_runs() {
 
     let set = run(
         &core,
-        CatalogueImportRequest {
+        DatabaseImportRequest {
             set_code: Some(" lob ".into()),
             ..request(ImportScope::SET)
         },
@@ -613,7 +611,7 @@ fn set_and_card_scopes_and_forced_runs() {
     // A forced card run replaces that card's printings and translations.
     let card = run(
         &core,
-        CatalogueImportRequest {
+        DatabaseImportRequest {
             passcode: Some(46986414),
             force: true,
             ..request(ImportScope::CARD)
@@ -631,7 +629,7 @@ fn set_and_card_scopes_and_forced_runs() {
 
     let unknown = run(
         &core,
-        CatalogueImportRequest {
+        DatabaseImportRequest {
             set_code: Some("XYZ".into()),
             ..request(ImportScope::SET)
         },
@@ -647,7 +645,7 @@ fn set_and_card_scopes_and_forced_runs() {
 
     let missing_card = run(
         &core,
-        CatalogueImportRequest {
+        DatabaseImportRequest {
             passcode: Some(1),
             ..request(ImportScope::CARD)
         },
@@ -659,14 +657,14 @@ fn set_and_card_scopes_and_forced_runs() {
 
     for invalid in [
         request(ImportScope::SET),
-        CatalogueImportRequest {
+        DatabaseImportRequest {
             set_code: Some("L!".into()),
             ..request(ImportScope::SET)
         },
         request(ImportScope::CARD),
-        CatalogueImportRequest {
+        DatabaseImportRequest {
             force: true,
-            ..request(ImportScope::CATALOGUE)
+            ..request(ImportScope::DATABASE)
         },
     ] {
         assert_eq!(
@@ -680,7 +678,7 @@ fn set_and_card_scopes_and_forced_runs() {
 fn the_banlist_refresh_updates_listed_cards_and_releases_the_others() {
     let server = upstream_server();
     let (_dir, core) = core(&server);
-    run(&core, request(ImportScope::CATALOGUE));
+    run(&core, request(ImportScope::DATABASE));
     let job = run(&core, request(ImportScope::BANLIST));
     assert_eq!(job.status, ImportStatus::COMPLETED, "{:?}", job.error);
     assert_eq!(job.stages.len(), 1);
@@ -711,8 +709,8 @@ fn one_import_at_a_time_and_a_stop_ends_it_cancelled() {
     server.slow("/cardsets", Duration::from_millis(300), SETS);
     let (_dir, core) = core(&server);
 
-    let first = import::start(&core, request(ImportScope::CATALOGUE)).unwrap();
-    let second = import::start(&core, request(ImportScope::CATALOGUE)).unwrap_err();
+    let first = import::start(&core, request(ImportScope::DATABASE)).unwrap();
+    let second = import::start(&core, request(ImportScope::DATABASE)).unwrap_err();
     assert_eq!(second.code, ErrorCode::ImportRunning);
 
     let stopped = import::cancel(&core, &first.id).unwrap();
@@ -747,7 +745,7 @@ fn an_unreachable_upstream_fails_the_job_with_a_sentence() {
     let server = upstream_server();
     server.route("/cardsets", 500, "oops");
     let (_dir, core) = core(&server);
-    let job = run(&core, request(ImportScope::CATALOGUE));
+    let job = run(&core, request(ImportScope::DATABASE));
     assert_eq!(job.status, ImportStatus::FAILED);
     assert!(
         job.error

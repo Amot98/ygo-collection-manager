@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   CardLanguage,
-  CatalogueRarity,
+  DatabaseRarity,
   CollectionRarity,
   Condition,
   FormPreset_Deserialize as FormPreset,
@@ -167,7 +167,7 @@ function CardForm({ target, onClose }: { target: CardFormTarget; onClose: () => 
   }
 
   const printingSets = useMemo(() => {
-    const sets = new Map<string, { name: string; numbers: string[]; rarities: CatalogueRarity[] }>();
+    const sets = new Map<string, { name: string; numbers: string[]; rarities: DatabaseRarity[] }>();
     for (const p of detail.data?.printings ?? []) {
       const entry = sets.get(p.set) ?? { name: p.setName, numbers: [], rarities: [] };
       if (!entry.numbers.includes(p.number)) entry.numbers.push(p.number);

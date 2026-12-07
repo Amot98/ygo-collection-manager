@@ -34,7 +34,7 @@ Les prix viennent des trois fichiers que Cardmarket publie chaque jour : dans Pa
 ## Vos données
 
 Tout est dans le dossier **`.ygo`** de votre dossier utilisateur (`C:\Users\<vous>\.ygo`) :
-collection, catalogue, illustrations, journal. **Désinstaller ygo ne supprime pas ce dossier.**
+collection, Database, illustrations, journal. **Désinstaller ygo ne supprime pas ce dossier.**
 Pour sauvegarder votre collection : Paramètres › Collection › Exporter en CSV.
 
 ## Mises à jour

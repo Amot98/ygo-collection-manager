@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectAccessible, openApp } from "./helpers";
 
 test.describe("La Database", () => {
-  test("searches the catalogue in the card language", async ({ page }) => {
+  test("searches the database in the card language", async ({ page }) => {
     await openApp(page, { path: "/database" });
     const count = page.getByRole("main").getByText(/^\d+ cartes?$/);
     await expect(count).toHaveText("24 cartes");

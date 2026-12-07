@@ -1,4 +1,4 @@
-//! Upstream sources of the catalogue and how they are read: YGOPRODeck (sets, cards, banlist,
+//! Upstream sources of the Database and how they are read: YGOPRODeck (sets, cards, banlist,
 //! artwork) and YAML Yugi (translations). Wire models mirror only what is used.
 //!
 //! Every call has an explicit timeout and every body a size cap: a
@@ -13,14 +13,14 @@ use reqwest::blocking::Client;
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, SeqAccess, Visitor};
 
-/// Where the catalogue comes from. Overridable so tests can point at a local server.
+/// Where the Database comes from. Overridable so tests can point at a local server.
 #[derive(Debug, Clone)]
 pub struct Upstream {
     pub cards_url: String,
     pub sets_url: String,
     /// `{file}` is replaced by the zero-padded passcode.
     pub translation_url: String,
-    pub translations_catalogue_url: String,
+    pub translations_url: String,
     /// `{passcode}.jpg` is appended.
     pub images_url: String,
 }
@@ -32,8 +32,7 @@ impl Default for Upstream {
             sets_url: "https://db.ygoprodeck.com/api/v7/cardsets.php".into(),
             translation_url:
                 "https://cdn.jsdelivr.net/gh/DawnbrandBots/yaml-yugi/data/cards/{file}.json".into(),
-            translations_catalogue_url: "https://dawnbrandbots.github.io/yaml-yugi/cards.json"
-                .into(),
+            translations_url: "https://dawnbrandbots.github.io/yaml-yugi/cards.json".into(),
             images_url: "https://images.ygoprodeck.com/images/cards/".into(),
         }
     }
@@ -137,11 +136,11 @@ impl Http {
         Ok(sets)
     }
 
-    /// The whole catalogue (~50 MB).
+    /// The whole Database (~50 MB).
     pub fn all_cards(&self) -> UpstreamResult<Vec<UpstreamCard>> {
         let cards = self.cards(&[], BULK_TIMEOUT, MAX_BULK_BYTES)?;
         if cards.is_empty() {
-            return Err("Upstream catalogue returned no data".into());
+            return Err("Upstream database returned no data".into());
         }
         Ok(cards)
     }
@@ -179,7 +178,7 @@ impl Http {
             Ok(response) => {
                 let response = ok(response)?;
                 let payload: CardsPayload = serde_json::from_reader(buffered(response, max))
-                    .map_err(|e| format!("Upstream catalogue unreadable: {e}"))?;
+                    .map_err(|e| format!("Upstream database unreadable: {e}"))?;
                 Ok(payload.data)
             }
             Err(e) => Err(e),
@@ -191,11 +190,10 @@ impl Http {
         &self,
         mut each: impl FnMut(UpstreamTranslation) -> bool,
     ) -> UpstreamResult<()> {
-        let response =
-            ok(self.get(&self.upstream.translations_catalogue_url, &[], BULK_TIMEOUT)?)?;
+        let response = ok(self.get(&self.upstream.translations_url, &[], BULK_TIMEOUT)?)?;
         let mut reader = serde_json::Deserializer::from_reader(buffered(response, MAX_BULK_BYTES));
         serde::Deserializer::deserialize_seq(&mut reader, Each(&mut each))
-            .map_err(|e| format!("Translation catalogue unreadable: {e}"))
+            .map_err(|e| format!("Translation database unreadable: {e}"))
     }
 
     /// One card's translations; `None` when YAML Yugi does not carry it. Retried with back-off.

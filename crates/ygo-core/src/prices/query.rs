@@ -28,7 +28,7 @@ pub struct PrintingPrice {
     pub id_product: u32,
     pub passcode: u32,
     pub set_code: String,
-    /// `None` when the catalogue does not know the set.
+    /// `None` when the Database does not know the set.
     pub set_name: Option<String>,
     pub product_name: String,
     /// Artwork version within the set, when Cardmarket numbers it.

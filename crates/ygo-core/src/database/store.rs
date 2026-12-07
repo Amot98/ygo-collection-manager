@@ -1,4 +1,4 @@
-//! Writes of the catalogue import. Each function runs in the transaction it is given; the import
+//! Writes of the Database import. Each function runs in the transaction it is given; the import
 //! decides the unit of work (one set, one batch of cards), so one bad row never rolls back
 //! minutes of work.
 
@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 
-use crate::catalogue::model::{CardRow, PrintingKey, Translation, UNLIMITED};
+use crate::database::model::{CardRow, PrintingKey, Translation, UNLIMITED};
 use crate::error::AppResult;
 use crate::now;
 use crate::text::fold;
@@ -127,7 +127,7 @@ pub fn card_exists(conn: &Connection, passcode: u32) -> AppResult<bool> {
 }
 
 /// Lays `translations` over the card's existing ones, language by language (an ordinary run never
-/// removes a language). `false` when the catalogue does not hold the card.
+/// removes a language). `false` when the Database does not hold the card.
 pub fn merge_translations(
     tx: &Transaction<'_>,
     passcode: u32,
@@ -267,10 +267,10 @@ pub fn set_limit(tx: &Transaction<'_>, passcode: u32, limit: u8) -> AppResult<()
     Ok(())
 }
 
-/// Stamps a whole-catalogue run that reached its end; a failed or stopped run leaves it alone.
+/// Stamps a whole-Database run that reached its end; a failed or stopped run leaves it alone.
 pub fn record_completion(tx: &Transaction<'_>, duration_ms: u32) -> AppResult<()> {
     tx.execute(
-        "insert into catalogue_imports (source, completed_at, duration_ms) values ('CATALOGUE', ?1, ?2)
+        "insert into database_imports (source, completed_at, duration_ms) values ('DATABASE', ?1, ?2)
          on conflict (source) do update set completed_at = excluded.completed_at, duration_ms = excluded.duration_ms",
         params![now(), duration_ms],
     )?;

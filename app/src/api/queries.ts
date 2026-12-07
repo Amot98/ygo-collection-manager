@@ -16,8 +16,8 @@ import { useEffect } from "react";
 import type {
   BulkUpdate,
   CardLanguage,
-  CatalogueImportRequest,
-  CatalogueQuery_Deserialize as CatalogueQuery,
+  DatabaseImportRequest,
+  DatabaseQuery_Deserialize as DatabaseQuery,
   CollectionQuery_Deserialize as CollectionQuery,
   CustomTheme_Serialize as CustomTheme,
   FilterScope,
@@ -49,12 +49,12 @@ export const queryKeys = {
   ownership: (passcodes: number[]) => ["collection", "ownership", passcodes] as const,
   savedFilters: (scope: FilterScope) => ["saved-filters", scope] as const,
   history: ["collection", "history"] as const,
-  catalogue: (query: CatalogueQuery) => ["catalogue", "search", query] as const,
-  autocomplete: (q: string, lang: CardLanguage) => ["catalogue", "autocomplete", q, lang] as const,
-  card: (passcode: number, lang: CardLanguage) => ["catalogue", "card", passcode, lang] as const,
-  catalogueStatus: ["catalogue", "status"] as const,
-  sets: ["catalogue", "sets"] as const,
-  catalogueArchetypes: ["catalogue", "archetypes"] as const,
+  database: (query: DatabaseQuery) => ["database", "search", query] as const,
+  autocomplete: (q: string, lang: CardLanguage) => ["database", "autocomplete", q, lang] as const,
+  card: (passcode: number, lang: CardLanguage) => ["database", "card", passcode, lang] as const,
+  databaseStatus: ["database", "status"] as const,
+  sets: ["database", "sets"] as const,
+  databaseArchetypes: ["database", "archetypes"] as const,
   cardPrices: (passcode: number) => ["prices", "card", passcode] as const,
   importJobs: ["imports"] as const,
 };
@@ -64,9 +64,9 @@ export function invalidateCollection(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: ["collection"] }),
     // The Database shows ownership and the form shows « possédée ×n ».
-    queryClient.invalidateQueries({ queryKey: ["catalogue", "search"] }),
-    queryClient.invalidateQueries({ queryKey: ["catalogue", "card"] }),
-    queryClient.invalidateQueries({ queryKey: ["catalogue", "autocomplete"] }),
+    queryClient.invalidateQueries({ queryKey: ["database", "search"] }),
+    queryClient.invalidateQueries({ queryKey: ["database", "card"] }),
+    queryClient.invalidateQueries({ queryKey: ["database", "autocomplete"] }),
   ]);
 }
 
@@ -421,13 +421,13 @@ export function useRevert() {
   return useCollectionMutation((changeId: string) => core.revertChange(changeId));
 }
 
-// ── catalogue ───────────────────────────────────────────────────────────────────────────────
+// ── Database ───────────────────────────────────────────────────────────────────────────────
 
-export function useCatalogueSearch(query: CatalogueQuery, enabled = true) {
+export function useDatabaseSearch(query: DatabaseQuery, enabled = true) {
   const core = useCore();
   return useQuery({
-    queryKey: queryKeys.catalogue(query),
-    queryFn: () => core.searchCatalogue(query),
+    queryKey: queryKeys.database(query),
+    queryFn: () => core.searchDatabase(query),
     placeholderData: keepPreviousData,
     enabled,
   });
@@ -453,9 +453,9 @@ export function useCard(passcode: number | null, lang: CardLanguage) {
   });
 }
 
-export function useCatalogueStatus() {
+export function useDatabaseStatus() {
   const core = useCore();
-  return useQuery({ queryKey: queryKeys.catalogueStatus, queryFn: () => core.getCatalogueStatus() });
+  return useQuery({ queryKey: queryKeys.databaseStatus, queryFn: () => core.getDatabaseStatus() });
 }
 
 export function useSets() {
@@ -463,11 +463,11 @@ export function useSets() {
   return useQuery({ queryKey: queryKeys.sets, queryFn: () => core.listSets(), staleTime: 5 * 60_000 });
 }
 
-export function useCatalogueArchetypes() {
+export function useDatabaseArchetypes() {
   const core = useCore();
   return useQuery({
-    queryKey: queryKeys.catalogueArchetypes,
-    queryFn: () => core.listCatalogueArchetypes(),
+    queryKey: queryKeys.databaseArchetypes,
+    queryFn: () => core.listDatabaseArchetypes(),
     staleTime: 5 * 60_000,
   });
 }
@@ -504,7 +504,7 @@ export function useImportJobs() {
           ...previous.filter((j) => j.id !== job.id),
         ]);
         if (before?.status !== job.status && !["PENDING", "RUNNING"].includes(job.status)) {
-          void queryClient.invalidateQueries({ queryKey: ["catalogue"] });
+          void queryClient.invalidateQueries({ queryKey: ["database"] });
           void queryClient.invalidateQueries({ queryKey: ["prices"] });
           void queryClient.invalidateQueries({ queryKey: ["collection"] });
         }
@@ -524,11 +524,11 @@ export function useImportJobs() {
 
 export const isRunning = (job: ImportJob) => job.status === "PENDING" || job.status === "RUNNING";
 
-export function useStartCatalogueImport(options?: Silent) {
+export function useStartDatabaseImport(options?: Silent) {
   const core = useCore();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (request: CatalogueImportRequest) => core.startCatalogueImport(request),
+    mutationFn: (request: DatabaseImportRequest) => core.startDatabaseImport(request),
     onSuccess: (job) =>
       queryClient.setQueryData<ImportJob[]>(queryKeys.importJobs, (jobs = []) => [
         job,

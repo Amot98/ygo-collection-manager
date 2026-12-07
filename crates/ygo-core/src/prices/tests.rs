@@ -1,19 +1,19 @@
-//! The price import end to end: a small catalogue, a small Cardmarket export, and what comes out.
+//! The price import end to end: a small Database, a small Cardmarket export, and what comes out.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use crate::catalogue::model::{CardRow, PrintingKey};
-use crate::catalogue::store;
 use crate::collection::cards;
 use crate::collection::model::UpsertCard;
 use crate::collection::search::{self, CollectionFilters, CollectionQuery};
+use crate::database::model::{CardRow, PrintingKey};
+use crate::database::store;
 use crate::error::ErrorCode;
 use crate::imports::job::ImportJob;
 use crate::prices::import::{self, PriceImportRequest, SNAPSHOTS_KEPT};
 use crate::prices::query;
 use crate::vocabulary::{
-    CatalogueRarity, CollectionRarity, Condition, Frame, ImportStage, ImportStatus, Language,
+    CollectionRarity, Condition, DatabaseRarity, Frame, ImportStage, ImportStatus, Language,
 };
 use crate::{Core, Home};
 
@@ -38,7 +38,7 @@ fn card(passcode: u32, name: &str) -> CardRow {
 
 /// LOB holds Dark Magician and Cyber Dragon (and Cyber Dragon Core, for near misses); SDY holds
 /// Dark Magician too.
-fn catalogue(core: &Core) {
+fn database(core: &Core) {
     core.db()
         .write(|tx| {
             store::upsert_set(
@@ -66,7 +66,7 @@ fn catalogue(core: &Core) {
             let printing = |passcode, number: &str| PrintingKey {
                 passcode,
                 number: number.into(),
-                rarity: CatalogueRarity::ULTRA_RARE,
+                rarity: DatabaseRarity::ULTRA_RARE,
             };
             store::insert_printings(
                 tx,
@@ -179,7 +179,7 @@ fn counts(job: &ImportJob, stage: ImportStage) -> Vec<(String, u32)> {
 fn setup() -> (tempfile::TempDir, Core) {
     let dir = tempfile::tempdir().unwrap();
     let core = Core::open(Home::at(dir.path().join("home")).unwrap()).unwrap();
-    catalogue(&core);
+    database(&core);
     (dir, core)
 }
 

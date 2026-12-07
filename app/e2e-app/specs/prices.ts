@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 /**
- * The price import through the real application: catalogue from the upstream stand-in, then a
+ * The price import through the real application: Database from the upstream stand-in, then a
  * tiny Cardmarket export written here, then the market value of an owned card.
  */
 async function invoke<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -67,10 +67,10 @@ function exportFiles() {
 
 describe("prices through the real core", () => {
   it("imports a Cardmarket export and values the collection at market", async () => {
-    const catalogue = await invoke<Job>("start_catalogue_import", {
-      request: { scope: "CATALOGUE", setCode: null, passcode: null, force: false },
+    const database = await invoke<Job>("start_database_import", {
+      request: { scope: "DATABASE", setCode: null, passcode: null, force: false },
     });
-    expect((await finished(catalogue.id)).status).toBe("COMPLETED");
+    expect((await finished(database.id)).status).toBe("COMPLETED");
 
     const files = exportFiles();
     expect(await invoke("inspect_price_file", { path: files.singlesPath })).toMatchObject({

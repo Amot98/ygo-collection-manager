@@ -1,10 +1,10 @@
-//! The catalogue: search, cards, sets, and its import.
+//! The Database: search, cards, sets, and its import.
 
 use tauri::State;
 use ygo_core::Core;
-use ygo_core::catalogue::import::{self, CatalogueImportRequest, CatalogueStatus};
-use ygo_core::catalogue::search::{
-    self, CardDetail, CardSuggestion, CataloguePage, CatalogueQuery, SetSummary,
+use ygo_core::database::import::{self, DatabaseImportRequest, DatabaseStatus};
+use ygo_core::database::search::{
+    self, CardDetail, CardSuggestion, DatabaseQuery, DatabaseResults, SetSummary,
 };
 use ygo_core::imports::job::ImportJob;
 use ygo_core::settings::CardLanguage;
@@ -14,10 +14,10 @@ use super::CommandResult;
 
 #[tauri::command]
 #[specta::specta]
-pub async fn search_catalogue(
+pub async fn search_database(
     core: State<'_, Core>,
-    query: CatalogueQuery,
-) -> CommandResult<CataloguePage> {
+    query: DatabaseQuery,
+) -> CommandResult<DatabaseResults> {
     search::search(core.db(), query)
 }
 
@@ -50,13 +50,13 @@ pub async fn list_sets(core: State<'_, Core>) -> CommandResult<Vec<SetSummary>> 
 
 #[tauri::command]
 #[specta::specta]
-pub async fn list_catalogue_archetypes(core: State<'_, Core>) -> CommandResult<Vec<String>> {
+pub async fn list_database_archetypes(core: State<'_, Core>) -> CommandResult<Vec<String>> {
     search::archetypes(core.db())
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn get_catalogue_status(core: State<'_, Core>) -> CommandResult<CatalogueStatus> {
+pub async fn get_database_status(core: State<'_, Core>) -> CommandResult<DatabaseStatus> {
     import::status(core.db())
 }
 
@@ -64,9 +64,9 @@ pub async fn get_catalogue_status(core: State<'_, Core>) -> CommandResult<Catalo
 /// `importJobUpdated` events.
 #[tauri::command]
 #[specta::specta]
-pub async fn start_catalogue_import(
+pub async fn start_database_import(
     core: State<'_, Core>,
-    request: CatalogueImportRequest,
+    request: DatabaseImportRequest,
 ) -> CommandResult<ImportJob> {
     import::start(&core, request)
 }

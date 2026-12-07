@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Download, HardDrive, Library, Sparkles } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { useAppInfo, useSettings, useStartCatalogueImport, useUpdateSettings } from "@/api/queries";
+import { useAppInfo, useSettings, useStartDatabaseImport, useUpdateSettings } from "@/api/queries";
 import { Logo } from "@/components/layout/Logo";
 import { useUiState } from "@/components/layout/UiState";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 
 /**
  * Shown at the first launch and from « Aide et bienvenue »: what ygo is, where the
- * data lives, and the first step — importing the catalogue — one click away.
+ * data lives, and the first step — importing the Database — one click away.
  */
 export function WelcomeDialog() {
   const { t } = useTranslation();
@@ -19,7 +19,7 @@ export function WelcomeDialog() {
   const settings = useSettings();
   const info = useAppInfo();
   const update = useUpdateSettings();
-  const start = useStartCatalogueImport();
+  const start = useStartDatabaseImport();
 
   useEffect(() => {
     if (settings.data && !settings.data.welcomeSeen) setWelcomeOpen(true);
@@ -57,7 +57,7 @@ export function WelcomeDialog() {
               loading={start.isPending}
               onClick={() =>
                 start.mutate(
-                  { scope: "CATALOGUE", setCode: null, passcode: null, force: false },
+                  { scope: "DATABASE", setCode: null, passcode: null, force: false },
                   {
                     onSettled: () => {
                       close();

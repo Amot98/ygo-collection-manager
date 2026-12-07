@@ -4,14 +4,14 @@ import { ChevronDown, ExternalLink, Eye, LayoutGrid, Plus, SearchX, ServerCrash,
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
-  CatalogueItem_Serialize as CatalogueItem,
+  DatabaseItem_Serialize as DatabaseItem,
   CollectionCard_Serialize as CollectionCard,
 } from "@/bindings";
 import { toCoreError } from "@/api/core";
 import {
   useCardPrices,
-  useCatalogueSearch,
-  useCatalogueStatus,
+  useDatabaseSearch,
+  useDatabaseStatus,
   useOwnership,
   useSettings,
 } from "@/api/queries";
@@ -42,7 +42,7 @@ import { splitQuoted } from "@/features/database/quoted";
 import {
   DATABASE_FILTER_KEYS,
   DATABASE_PAGE_SIZE,
-  toCatalogueQuery,
+  toDatabaseQuery,
   type DatabaseSearch,
   type DatabaseSortKey,
 } from "@/features/database/search";
@@ -55,16 +55,16 @@ import { useFormat } from "@/lib/format";
 
 const SORT_FIELDS: readonly DatabaseSortKey["field"][] = ["NAME", "ARCHETYPE", "LEVEL", "ATK", "DEF"];
 
-/** La Database: the catalogue, searched and filtered, one card per row. */
+/** La Database: the Database, searched and filtered, one card per row. */
 export function DatabasePage() {
   const { t } = useTranslation();
   const search = useSearch({ from: "/database" });
   const go = useDatabaseNavigation();
   const lang = useSettings().data?.cardLanguage ?? "fr";
-  const status = useCatalogueStatus();
+  const status = useDatabaseStatus();
   const empty = status.data?.cards === 0;
-  const query = toCatalogueQuery(search, lang);
-  const results = useCatalogueSearch(query, !empty);
+  const query = toDatabaseQuery(search, lang);
+  const results = useDatabaseSearch(query, !empty);
   const filterCount = activeFilterCount(search, DATABASE_FILTER_KEYS);
 
   if (empty) return <FirstLaunch />;
@@ -116,12 +116,12 @@ export function DatabasePage() {
         </EmptyState>
       )}
 
-      {items.length > 0 && search.view === "gallery" && <CatalogueGallery items={items} />}
+      {items.length > 0 && search.view === "gallery" && <DatabaseGallery items={items} />}
       {items.length > 0 && search.view !== "gallery" && (
         <ul aria-label={t("nav.database")} className="flex flex-col gap-3">
           {items.map((item) => (
             <li key={`${item.card.passcode}-${item.printing?.set ?? ""}`}>
-              <CatalogueCard
+              <DatabaseCard
                 item={item}
                 onArchetype={(archetype) => go((s) => ({ ...s, archetype: [archetype] }))}
               />
@@ -237,10 +237,10 @@ function Toolbar({ search, total }: { search: DatabaseSearch; total: number | nu
   );
 }
 
-/** Opens the form on a catalogue card: the set is pre-filled when the list is filtered by one. */
-function useAddFromCatalogue() {
+/** Opens the form on a Database card: the set is pre-filled when the list is filtered by one. */
+function useAddFromDatabase() {
   const { openCardForm } = useUiState();
-  return (item: CatalogueItem) =>
+  return (item: DatabaseItem) =>
     openCardForm({
       mode: "add",
       passcode: item.card.passcode,
@@ -250,16 +250,16 @@ function useAddFromCatalogue() {
     });
 }
 
-/** One catalogue card: artwork, identity, text, rarities; possession and price aside. */
-export function CatalogueCard({
+/** One Database card: artwork, identity, text, rarities; possession and price aside. */
+export function DatabaseCard({
   item,
   onArchetype,
 }: {
-  item: CatalogueItem;
+  item: DatabaseItem;
   onArchetype: (archetype: string) => void;
 }) {
   const { t } = useTranslation();
-  const add = useAddFromCatalogue();
+  const add = useAddFromDatabase();
   const [copiesOpen, setCopiesOpen] = useState(false);
   const [pricesOpen, setPricesOpen] = useState(false);
   const { card, printing, price, owned, printingsCount } = item;
@@ -338,7 +338,7 @@ export function CatalogueCard({
             </div>
           </div>
 
-          <div className="flex w-catalogue-aside shrink-0 flex-col items-start gap-2 border-l border-border pl-4">
+          <div className="flex w-database-aside shrink-0 flex-col items-start gap-2 border-l border-border pl-4">
             <OwnershipBadge owned={owned} />
             <MarketPrice item={item} />
             <div className="mt-auto flex flex-col items-start gap-1.5">
@@ -453,9 +453,9 @@ function CardText({ id, text }: { id: string; text: string }) {
 }
 
 /** The gallery view: artwork first, price and add. */
-function CatalogueGallery({ items }: { items: CatalogueItem[] }) {
+function DatabaseGallery({ items }: { items: DatabaseItem[] }) {
   const { t } = useTranslation();
-  const add = useAddFromCatalogue();
+  const add = useAddFromDatabase();
   return (
     <ul aria-label={t("nav.database")} className="grid grid-cols-gallery gap-4">
       {items.map((item) => (
@@ -494,7 +494,7 @@ function CatalogueGallery({ items }: { items: CatalogueItem[] }) {
   );
 }
 
-function MarketPrice({ item, compact = false }: { item: CatalogueItem; compact?: boolean }) {
+function MarketPrice({ item, compact = false }: { item: DatabaseItem; compact?: boolean }) {
   const { t } = useTranslation();
   const format = useFormat();
   const { price, printing } = item;
@@ -639,7 +639,7 @@ function ListSkeleton() {
             <Skeleton className="h-4 w-96" />
             <Skeleton className="h-4 w-full" />
           </div>
-          <Skeleton className="h-24 w-catalogue-aside" />
+          <Skeleton className="h-24 w-database-aside" />
         </div>
       ))}
     </div>

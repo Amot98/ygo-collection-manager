@@ -1,5 +1,5 @@
 /**
- * The simulated catalogue: search with the core's visible rules (passcode, word prefixes over the
+ * The simulated Database: search with the core's visible rules (passcode, word prefixes over the
  * English and requested-language names, exact quoted names, filters, set printings, ownership,
  * sort), card detail, sets, and imports that progress over time and report through the same
  * listener the real core's events feed.
@@ -9,11 +9,11 @@ import type {
   CardLanguage,
   CardSuggestion_Serialize as CardSuggestion,
   Card_Serialize as Card,
-  CatalogueImportRequest,
+  DatabaseImportRequest,
   PriceImportRequest,
-  CataloguePage_Serialize as CataloguePage,
-  CatalogueQuery_Deserialize as CatalogueQuery,
-  CatalogueStatus_Serialize as CatalogueStatus,
+  DatabaseResults_Serialize as DatabaseResults,
+  DatabaseQuery_Deserialize as DatabaseQuery,
+  DatabaseStatus_Serialize as DatabaseStatus,
   ImportJob_Serialize as ImportJob,
   ImportKind,
   ImportStage,
@@ -21,7 +21,7 @@ import type {
 } from "@/bindings";
 import { CoreError } from "@/api/core";
 import type { FakeCollection } from "@/api/fake/collection";
-import { SAMPLE_CATALOGUE, SAMPLE_SETS, type FakeCatalogueCard } from "@/api/fake/catalogueFixtures";
+import { SAMPLE_DATABASE, SAMPLE_SETS, type FakeDatabaseCard } from "@/api/fake/databaseFixtures";
 import { FakePrices } from "@/api/fake/prices";
 
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -33,8 +33,8 @@ const fail = (code: CoreError["code"], message: string) => new CoreError({ code,
 
 type Listener = (job: ImportJob) => void;
 
-export class FakeCatalogue {
-  private cards: FakeCatalogueCard[];
+export class FakeDatabase {
+  private cards: FakeDatabaseCard[];
   private sets: SetSummary[];
   private jobs: ImportJob[] = [];
   private listeners = new Set<Listener>();
@@ -48,7 +48,7 @@ export class FakeCatalogue {
     /** Milliseconds per simulated import step. */
     private readonly step = 400,
   ) {
-    this.cards = empty ? [] : SAMPLE_CATALOGUE;
+    this.cards = empty ? [] : SAMPLE_DATABASE;
     this.sets = empty ? [] : SAMPLE_SETS;
     this.lastFullImport = empty ? null : "2026-11-28T20:14:00.000000Z";
     this.prices = new FakePrices(
@@ -62,7 +62,7 @@ export class FakeCatalogue {
 
   // ── reading ──────────────────────────────────────────────────────────────────────────────
 
-  status(): CatalogueStatus {
+  status(): DatabaseStatus {
     return {
       sets: this.sets.length,
       cards: this.cards.length,
@@ -79,7 +79,7 @@ export class FakeCatalogue {
     return [...new Set(this.cards.flatMap((c) => (c.archetype ? [c.archetype] : [])))].sort();
   }
 
-  search(query: CatalogueQuery): CataloguePage {
+  search(query: DatabaseQuery): DatabaseResults {
     if (query.pageSize < 1 || query.pageSize > 100)
       throw fail("VALIDATION", "pageSize must be between 1 and 100");
     const f = query.filters ?? {};
@@ -104,8 +104,8 @@ export class FakeCatalogue {
     if (q && !exact && terms.length === 0)
       return { items: [], totalCount: 0, page: query.page, pageSize: query.pageSize, totalPages: 0 };
 
-    const names = (c: FakeCatalogueCard) => [c.name, ...(query.lang === "fr" && c.nameFr ? [c.nameFr] : [])];
-    const textMatches = (c: FakeCatalogueCard) =>
+    const names = (c: FakeDatabaseCard) => [c.name, ...(query.lang === "fr" && c.nameFr ? [c.nameFr] : [])];
+    const textMatches = (c: FakeDatabaseCard) =>
       !q ||
       (exact
         ? names(c).some((n) => fold(n) === exact)
@@ -116,7 +116,7 @@ export class FakeCatalogue {
       (value != null && (min == null || value >= min) && (max == null || value <= max));
 
     type Hit = {
-      card: FakeCatalogueCard;
+      card: FakeDatabaseCard;
       printing: { set: string; number: string; rarities: string[] } | null;
     };
     let hits: Hit[] = this.cards
@@ -155,11 +155,11 @@ export class FakeCatalogue {
       if (f.ownership === "missing") hits = hits.filter((h) => this.owned(h.card.passcode, set) === 0);
     }
 
-    const displayName = (c: FakeCatalogueCard) => fold(query.lang === "fr" && c.nameFr ? c.nameFr : c.name);
+    const displayName = (c: FakeDatabaseCard) => fold(query.lang === "fr" && c.nameFr ? c.nameFr : c.name);
     const keys = query.sort ?? [];
     hits.sort((a, b) => {
       for (const { field, direction } of keys) {
-        const value = (c: FakeCatalogueCard) =>
+        const value = (c: FakeDatabaseCard) =>
           ({ NAME: displayName(c), ARCHETYPE: c.archetype, LEVEL: c.level, ATK: c.atk, DEF: c.def })[field];
         const [x, y] = [value(a.card), value(b.card)];
         if (x === y) continue;
@@ -201,7 +201,7 @@ export class FakeCatalogue {
 
   card(passcode: number, lang: CardLanguage): CardDetail {
     const card = this.cards.find((c) => c.passcode === passcode);
-    if (!card) throw fail("NOT_FOUND", "This card is not in the catalogue");
+    if (!card) throw fail("NOT_FOUND", "This card is not in the database");
     const release = (code: string) => this.sets.find((s) => s.code === code)?.releaseDate ?? null;
     return {
       card: this.toCard(card, lang),
@@ -223,7 +223,7 @@ export class FakeCatalogue {
     return (ownership?.copies ?? []).filter((c) => !set || c.set === set).reduce((s, c) => s + c.quantity, 0);
   }
 
-  private toCard(c: FakeCatalogueCard, lang: CardLanguage): Card {
+  private toCard(c: FakeDatabaseCard, lang: CardLanguage): Card {
     return {
       passcode: c.passcode,
       name: lang === "fr" && c.nameFr ? c.nameFr : c.name,
@@ -243,9 +243,9 @@ export class FakeCatalogue {
   }
 
   private item(
-    c: FakeCatalogueCard,
+    c: FakeDatabaseCard,
     lang: CardLanguage,
-    printing: CataloguePage["items"][number]["printing"],
+    printing: DatabaseResults["items"][number]["printing"],
     set: string | null = null,
   ) {
     return {
@@ -268,15 +268,15 @@ export class FakeCatalogue {
     return this.jobs.filter((j) => !kind || j.kind === kind).map((j) => structuredClone(j));
   }
 
-  startImport(request: CatalogueImportRequest, { fail: failing = false } = {}): ImportJob {
-    if (this.running.CATALOGUE) throw fail("IMPORT_RUNNING", "An import of this kind is already running");
+  startImport(request: DatabaseImportRequest, { fail: failing = false } = {}): ImportJob {
+    if (this.running.DATABASE) throw fail("IMPORT_RUNNING", "An import of this kind is already running");
     if (request.scope === "SET" && !request.setCode?.trim()) throw fail("VALIDATION", "setCode: required");
     if (request.scope === "CARD" && !request.passcode) throw fail("VALIDATION", "passcode: required");
     const stages: ImportStage[] =
       request.scope === "BANLIST" ? ["BANLIST"] : ["SETS", "CARDS", "TRANSLATIONS", "IMAGES"];
     const job: ImportJob = {
       id: `job-${Date.now().toString(36)}`,
-      kind: "CATALOGUE",
+      kind: "DATABASE",
       status: "RUNNING",
       scope: request.scope,
       setCode: request.setCode?.trim().toUpperCase() ?? null,
@@ -299,7 +299,7 @@ export class FakeCatalogue {
     };
     this.jobs.unshift(job);
     this.jobs = this.jobs.slice(0, 20);
-    this.running.CATALOGUE = job;
+    this.running.DATABASE = job;
     this.advance(job, 0, 0, failing);
     return structuredClone(job);
   }
@@ -359,7 +359,7 @@ export class FakeCatalogue {
   cancel(jobId: string): ImportJob {
     const job = this.jobs.find((j) => j.id === jobId);
     if (!job) throw fail("NOT_FOUND", "This import is no longer listed");
-    if (job.kind !== "CATALOGUE") throw fail("IMPORT_NOT_CANCELLABLE", "This import cannot be stopped");
+    if (job.kind !== "DATABASE") throw fail("IMPORT_NOT_CANCELLABLE", "This import cannot be stopped");
     if (job.status === "RUNNING") job.cancelRequested = true;
     this.publish(job);
     return structuredClone(job);
@@ -374,10 +374,10 @@ export class FakeCatalogue {
     if (tick === 0) {
       stage.status = "RUNNING";
       stage.startedAt = now;
-      stage.total = stage.stage === "SETS" ? this.sets.length || SAMPLE_SETS.length : SAMPLE_CATALOGUE.length;
+      stage.total = stage.stage === "SETS" ? this.sets.length || SAMPLE_SETS.length : SAMPLE_DATABASE.length;
     }
     if (failing && stage.stage === "TRANSLATIONS") {
-      return this.finish(job, "FAILED", "Translation catalogue fetch failed: connection reset");
+      return this.finish(job, "FAILED", "Translation database fetch failed: connection reset");
     }
     stage.done = Math.min(stage.total, Math.round(((tick + 1) / 4) * stage.total));
     const outcome =
@@ -419,8 +419,8 @@ export class FakeCatalogue {
       durationMs: Date.now() - Date.parse(job.startedAt),
     });
     if (status === "COMPLETED" && job.kind === "PRICES") this.prices.addSnapshot(now.replace("Z", "000Z"));
-    if (status === "COMPLETED" && job.scope === "CATALOGUE") {
-      this.cards = SAMPLE_CATALOGUE;
+    if (status === "COMPLETED" && job.scope === "DATABASE") {
+      this.cards = SAMPLE_DATABASE;
       this.sets = SAMPLE_SETS;
       this.lastFullImport = now.replace("Z", "000Z");
     }

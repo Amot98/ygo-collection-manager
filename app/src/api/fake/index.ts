@@ -15,7 +15,7 @@ import type {
   SettingsPatch_Deserialize as SettingsPatch,
 } from "@/bindings";
 import { CoreError, type CoreApi } from "@/api/core";
-import { FakeCatalogue } from "@/api/fake/catalogue";
+import { FakeDatabase } from "@/api/fake/database";
 import { FakeCollection } from "@/api/fake/collection";
 import { SAMPLE_COLLECTION } from "@/api/fake/fixtures";
 import { FakeThemes, SAMPLE_THEMES } from "@/api/fake/themes";
@@ -64,7 +64,7 @@ export const DEFAULT_SETTINGS: Settings = {
   backupDir: null,
 };
 
-export type FakeCore = CoreApi & { readonly collection: FakeCollection; readonly catalogue: FakeCatalogue };
+export type FakeCore = CoreApi & { readonly collection: FakeCollection; readonly database: FakeDatabase };
 
 export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
   const scenario = options.scenario ?? "default";
@@ -81,7 +81,7 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     options.files,
   );
 
-  const catalogue = new FakeCatalogue(collection, fresh, options.importStep);
+  const database = new FakeDatabase(collection, fresh, options.importStep);
   const themes = new FakeThemes(options.themes ?? (fresh ? [] : SAMPLE_THEMES), () =>
     new Date().toISOString().replace("Z", "000Z"),
   );
@@ -146,7 +146,7 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
 
   return {
     collection,
-    catalogue,
+    database,
     getAppInfo: () => call(() => appInfo),
     getSettings: () => call(() => settings),
     updateSettings: (patch: SettingsPatch) =>
@@ -220,22 +220,22 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     rewindTo: (changeId) => call(() => collection.rewindTo(changeId), write),
     revertChange: (changeId) => call(() => collection.revertChange(changeId), write),
 
-    searchCatalogue: (query) => call(() => catalogue.search(query)),
-    autocompleteCards: (q, lang, limit) => call(() => catalogue.autocomplete(q, lang, limit)),
-    getCard: (passcode, lang) => call(() => catalogue.card(passcode, lang)),
-    listSets: () => call(() => catalogue.listSets()),
-    listCatalogueArchetypes: () => call(() => catalogue.archetypes()),
-    getCatalogueStatus: () => call(() => catalogue.status()),
-    startCatalogueImport: (request) =>
-      call(() => catalogue.startImport(request, { fail: scenario === "import-failing" }), write),
-    cancelImport: (jobId) => call(() => catalogue.cancel(jobId)),
-    listImportJobs: (kind) => call(() => catalogue.listJobs(kind ?? null)),
-    onImportJobUpdated: async (listener) => catalogue.onJob(listener),
+    searchDatabase: (query) => call(() => database.search(query)),
+    autocompleteCards: (q, lang, limit) => call(() => database.autocomplete(q, lang, limit)),
+    getCard: (passcode, lang) => call(() => database.card(passcode, lang)),
+    listSets: () => call(() => database.listSets()),
+    listDatabaseArchetypes: () => call(() => database.archetypes()),
+    getDatabaseStatus: () => call(() => database.status()),
+    startDatabaseImport: (request) =>
+      call(() => database.startImport(request, { fail: scenario === "import-failing" }), write),
+    cancelImport: (jobId) => call(() => database.cancel(jobId)),
+    listImportJobs: (kind) => call(() => database.listJobs(kind ?? null)),
+    onImportJobUpdated: async (listener) => database.onJob(listener),
 
-    inspectPriceFile: (path) => call(() => catalogue.prices.inspect(path)),
-    importPrices: (request) => call(() => catalogue.importPrices(request), write),
-    getCardPrices: (passcode) => call(() => catalogue.prices.cardPrices(passcode)),
-    getBestPrices: (passcodes, setCode) => call(() => catalogue.prices.best(passcodes, setCode)),
+    inspectPriceFile: (path) => call(() => database.prices.inspect(path)),
+    importPrices: (request) => call(() => database.importPrices(request), write),
+    getCardPrices: (passcode) => call(() => database.prices.cardPrices(passcode)),
+    getBestPrices: (passcodes, setCode) => call(() => database.prices.best(passcodes, setCode)),
 
     // `update-available` offers 1.1.0; installing downloads in four steps, then « restarts »
     // (sets `window.__ygoUpdated`, which the browser tests read).

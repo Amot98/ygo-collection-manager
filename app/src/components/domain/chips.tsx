@@ -4,7 +4,7 @@
  */
 import { Check, Minus, Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { Attribute, CatalogueRarity, CollectionRarity, Condition, Frame, Language } from "@/bindings";
+import type { Attribute, DatabaseRarity, CollectionRarity, Condition, Frame, Language } from "@/bindings";
 import { Tooltip } from "@/components/ui/tooltip";
 import { ATTRIBUTE_ICON, FLAG } from "@/components/domain/assets";
 import { CONDITION_DOT, CONDITION_TINT, FRAME_COLOR, RARITY_CODE, rarityTier } from "@/domain/vocabulary";
@@ -38,7 +38,7 @@ const TIER = [
   "border-transparent bg-surface text-fg",
 ] as const;
 
-export function RarityBadge({ rarity }: { rarity: CollectionRarity | CatalogueRarity }) {
+export function RarityBadge({ rarity }: { rarity: CollectionRarity | DatabaseRarity }) {
   const { t } = useTranslation();
   const tier = rarityTier(rarity);
   const label = t(`rarities.${rarity}`);
@@ -136,7 +136,7 @@ export function AttributeIcon({
 export function LevelIndicator({ frame, level }: { frame: Frame; level: number | null }) {
   const { t } = useTranslation();
   if (level == null) return null;
-  // There is no LINK-0: a catalogue imported before 1.0.1 stored 0 for some Link monsters.
+  // There is no LINK-0: a Database imported before 1.0.1 stored 0 for some Link monsters.
   if (frame === "LINK")
     return level < 1 ? null : <span className="font-mono text-code">{t("card.link", { n: level })}</span>;
   return (

@@ -81,8 +81,8 @@ vocabulary!(
 );
 
 vocabulary!(
-    /// The collection's rarity vocabulary. Independent from the catalogue's on purpose: the
-    /// catalogue's is upstream's, this one is the user's.
+    /// The collection's rarity vocabulary. Independent from the Database's on purpose: the
+    /// Database's is upstream's, this one is the user's.
     CollectionRarity {
         COMMON,
         FOIL_RARE,
@@ -121,13 +121,16 @@ vocabulary!(
 
 vocabulary!(
     /// Which space a saved filter belongs to.
-    FilterScope { MINE, CATALOGUE }
+    FilterScope {
+        COLLECTION,
+        DATABASE
+    }
 );
 
 vocabulary!(
-    /// The catalogue's rarity vocabulary: upstream's, mapped from its labels by
-    /// [`CatalogueRarity::from_label`]. Independent from [`CollectionRarity`] on purpose.
-    CatalogueRarity {
+    /// The Database's rarity vocabulary: upstream's, mapped from its labels by
+    /// [`DatabaseRarity::from_label`]. Independent from [`CollectionRarity`] on purpose.
+    DatabaseRarity {
         COMMON,
         FOIL_RARE,
         RARE,
@@ -150,47 +153,47 @@ vocabulary!(
 );
 
 /// Upstream labels that do not spell their rarity's name.
-const RARITY_LABELS: &[(&str, CatalogueRarity)] = &[
-    ("Short Print", CatalogueRarity::COMMON),
-    ("Starfoil", CatalogueRarity::FOIL_RARE),
-    ("Starfoil Rare", CatalogueRarity::FOIL_RARE),
-    ("Shatterfoil Rare", CatalogueRarity::FOIL_RARE),
-    ("Mosaic Rare", CatalogueRarity::FOIL_RARE),
-    ("Normal Parallel Rare", CatalogueRarity::FOIL_RARE),
+const RARITY_LABELS: &[(&str, DatabaseRarity)] = &[
+    ("Short Print", DatabaseRarity::COMMON),
+    ("Starfoil", DatabaseRarity::FOIL_RARE),
+    ("Starfoil Rare", DatabaseRarity::FOIL_RARE),
+    ("Shatterfoil Rare", DatabaseRarity::FOIL_RARE),
+    ("Mosaic Rare", DatabaseRarity::FOIL_RARE),
+    ("Normal Parallel Rare", DatabaseRarity::FOIL_RARE),
     (
         "Duel Terminal Normal Parallel Rare",
-        CatalogueRarity::FOIL_RARE,
+        DatabaseRarity::FOIL_RARE,
     ),
     (
         "Duel Terminal Normal Rare Parallel Rare",
-        CatalogueRarity::FOIL_RARE,
+        DatabaseRarity::FOIL_RARE,
     ),
-    ("Duel Terminal Rare Parallel Rare", CatalogueRarity::RARE),
-    ("Super Short Print", CatalogueRarity::SUPER_RARE),
-    ("Super Parallel Rare", CatalogueRarity::SUPER_RARE),
+    ("Duel Terminal Rare Parallel Rare", DatabaseRarity::RARE),
+    ("Super Short Print", DatabaseRarity::SUPER_RARE),
+    ("Super Parallel Rare", DatabaseRarity::SUPER_RARE),
     (
         "Duel Terminal Super Parallel Rare",
-        CatalogueRarity::SUPER_RARE,
+        DatabaseRarity::SUPER_RARE,
     ),
-    ("Ultra Rare (Pharaoh's Rare)", CatalogueRarity::ULTRA_RARE),
-    ("Ultra Parallel Rare", CatalogueRarity::ULTRA_RARE),
+    ("Ultra Rare (Pharaoh's Rare)", DatabaseRarity::ULTRA_RARE),
+    ("Ultra Parallel Rare", DatabaseRarity::ULTRA_RARE),
     // Overframe printings are not rarities of their own (owner's decision, migration V3).
-    ("Overframe Ultra Rare", CatalogueRarity::ULTRA_RARE),
-    ("Overframe Starlight Rare", CatalogueRarity::STARLIGHT_RARE),
+    ("Overframe Ultra Rare", DatabaseRarity::ULTRA_RARE),
+    ("Overframe Starlight Rare", DatabaseRarity::STARLIGHT_RARE),
     (
         "Duel Terminal Ultra Parallel Rare",
-        CatalogueRarity::ULTRA_RARE,
+        DatabaseRarity::ULTRA_RARE,
     ),
-    ("Extra Secret", CatalogueRarity::SECRET_RARE),
-    ("Extra Secret Rare", CatalogueRarity::SECRET_RARE),
-    ("Ultra Secret Rare", CatalogueRarity::SECRET_RARE),
-    ("Collector's Rare", CatalogueRarity::COLLECTOR_RARE),
-    ("CR", CatalogueRarity::COLLECTOR_RARE),
-    ("Premium Gold Rare", CatalogueRarity::GOLD_RARE),
-    ("Ghost/Gold Rare", CatalogueRarity::GOLD_GHOST_RARE),
+    ("Extra Secret", DatabaseRarity::SECRET_RARE),
+    ("Extra Secret Rare", DatabaseRarity::SECRET_RARE),
+    ("Ultra Secret Rare", DatabaseRarity::SECRET_RARE),
+    ("Collector's Rare", DatabaseRarity::COLLECTOR_RARE),
+    ("CR", DatabaseRarity::COLLECTOR_RARE),
+    ("Premium Gold Rare", DatabaseRarity::GOLD_RARE),
+    ("Ghost/Gold Rare", DatabaseRarity::GOLD_GHOST_RARE),
 ];
 
-impl CatalogueRarity {
+impl DatabaseRarity {
     /// Maps an upstream label: a known alias, else the constant whose name spells the label
     /// (`Gold Secret Rare` → `GOLD_SECRET_RARE`), so a rarity added here maps itself
     /// without an alias. Anything else is `UNKNOWN`.
@@ -295,10 +298,10 @@ vocabulary!(Subtype {
     UNION
 });
 
-vocabulary!(ImportKind { CATALOGUE, PRICES });
+vocabulary!(ImportKind { DATABASE, PRICES });
 
 vocabulary!(ImportScope {
-    CATALOGUE,
+    DATABASE,
     SET,
     CARD,
     BANLIST

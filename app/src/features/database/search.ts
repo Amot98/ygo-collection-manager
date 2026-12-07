@@ -1,6 +1,6 @@
 /** The Database screen's state in the route's search params, as for the collection. */
 import { z } from "zod";
-import type { CatalogueQuery_Deserialize as CatalogueQuery, CardLanguage, CardType } from "@/bindings";
+import type { DatabaseQuery_Deserialize as DatabaseQuery, CardLanguage, CardType } from "@/bindings";
 import { ATTRIBUTES, FRAMES, MONSTER_FRAMES, RARITIES } from "@/domain/vocabulary";
 
 export const DATABASE_PAGE_SIZE = 20;
@@ -146,7 +146,7 @@ export const DATABASE_FILTER_KEYS = [
   "archetype",
 ] as const;
 
-export function toCatalogueQuery(search: DatabaseSearch, lang: CardLanguage): CatalogueQuery {
+export function toDatabaseQuery(search: DatabaseSearch, lang: CardLanguage): DatabaseQuery {
   const s = consistent(search);
   return {
     q: s.q?.trim() || null,

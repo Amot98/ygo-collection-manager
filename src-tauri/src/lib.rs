@@ -10,7 +10,7 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 
 use tauri_specta::{Builder, Event, collect_commands, collect_events};
-use ygo_core::catalogue::upstream::Upstream;
+use ygo_core::database::upstream::Upstream;
 use ygo_core::{Core, Home};
 
 /// Where the generated TypeScript contract is written, relative to this crate.
@@ -19,7 +19,7 @@ pub const BINDINGS_PATH: &str = "../app/src/bindings.ts";
 /// Every command and event the front can use. The TypeScript contract is generated from this
 /// list, so a command missing here is a command the front cannot call.
 pub fn specta_builder() -> Builder<tauri::Wry> {
-    use commands::{app, catalogue, collection, history, prices, update};
+    use commands::{app, collection, database, history, prices, update};
     Builder::<tauri::Wry>::new()
         .events(collect_events![
             events::ImportJobUpdated,
@@ -59,15 +59,15 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             history::redo,
             history::rewind_to,
             history::revert_change,
-            catalogue::search_catalogue,
-            catalogue::autocomplete_cards,
-            catalogue::get_card,
-            catalogue::list_sets,
-            catalogue::list_catalogue_archetypes,
-            catalogue::get_catalogue_status,
-            catalogue::start_catalogue_import,
-            catalogue::cancel_import,
-            catalogue::list_import_jobs,
+            database::search_database,
+            database::autocomplete_cards,
+            database::get_card,
+            database::list_sets,
+            database::list_database_archetypes,
+            database::get_database_status,
+            database::start_database_import,
+            database::cancel_import,
+            database::list_import_jobs,
             prices::inspect_price_file,
             prices::import_prices,
             prices::get_card_prices,
@@ -170,7 +170,7 @@ pub fn run() {
 }
 
 /// The real upstream, unless `YGO_UPSTREAM_BASE` points somewhere else: the smoke tests serve
-/// canned catalogue files from a local server laid out like `catalogue/tests.rs`'s.
+/// canned Database files from a local server laid out like `Database/tests.rs`'s.
 fn upstream() -> Upstream {
     match std::env::var("YGO_UPSTREAM_BASE") {
         Ok(base) if !base.trim().is_empty() => {
@@ -179,7 +179,7 @@ fn upstream() -> Upstream {
                 cards_url: format!("{base}/cardinfo"),
                 sets_url: format!("{base}/cardsets"),
                 translation_url: format!("{base}/translations/{{file}}.json"),
-                translations_catalogue_url: format!("{base}/translations/all.json"),
+                translations_url: format!("{base}/translations/all.json"),
                 images_url: format!("{base}/img/"),
             }
         }

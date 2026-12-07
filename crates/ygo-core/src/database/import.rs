@@ -1,4 +1,4 @@
-//! The catalogue import: `SETS → CARDS → TRANSLATIONS → IMAGES` over what the scope selects, or
+//! The Database import: `SETS → CARDS → TRANSLATIONS → IMAGES` over what the scope selects, or
 //! `BANLIST` alone. One pipeline rather than one import per source, because the sources depend
 //! on each other: a printing is filed under a set, a translation merges into a card, artwork is
 //! fetched for the cards placed.
@@ -16,9 +16,9 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-use crate::catalogue::model::{CardRow, PrintingKey, limit, printings_by_set, translations};
-use crate::catalogue::store::{self, SET_CODE_MAX};
-use crate::catalogue::upstream::{Http, Upstream, UpstreamCard, UpstreamSet};
+use crate::database::model::{CardRow, PrintingKey, limit, printings_by_set, translations};
+use crate::database::store::{self, SET_CODE_MAX};
+use crate::database::upstream::{Http, Upstream, UpstreamCard, UpstreamSet};
 use crate::error::{AppError, AppResult, ErrorCode, FieldError};
 use crate::images;
 use crate::imports::job::{self, ImportJob, Job, Stop};
@@ -33,7 +33,7 @@ const IMAGE_THREADS: usize = 6;
 
 #[derive(Debug, Clone, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
-pub struct CatalogueImportRequest {
+pub struct DatabaseImportRequest {
     pub scope: ImportScope,
     /// Required for `SET`: 2–8 letters or digits.
     pub set_code: Option<String>,
@@ -46,15 +46,15 @@ pub struct CatalogueImportRequest {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
-pub struct CatalogueStatus {
+pub struct DatabaseStatus {
     pub sets: u32,
     pub cards: u32,
-    /// The last whole-catalogue run that reached its end.
+    /// The last whole-Database run that reached its end.
     pub last_full_import_at: Option<String>,
     pub last_full_import_duration_ms: Option<u32>,
 }
 
-pub fn start(core: &Core, request: CatalogueImportRequest) -> AppResult<ImportJob> {
+pub fn start(core: &Core, request: DatabaseImportRequest) -> AppResult<ImportJob> {
     let request = validate(request)?;
     let stages: &[ImportStage] = if request.scope == ImportScope::BANLIST {
         &[ImportStage::BANLIST]
@@ -67,7 +67,7 @@ pub fn start(core: &Core, request: CatalogueImportRequest) -> AppResult<ImportJo
         ]
     };
     let job = Job::new(
-        ImportKind::CATALOGUE,
+        ImportKind::DATABASE,
         Some(request.scope),
         request.set_code.clone(),
         request.passcode,
@@ -83,7 +83,7 @@ pub fn start(core: &Core, request: CatalogueImportRequest) -> AppResult<ImportJo
     };
     job::spawn(
         Arc::clone(&job),
-        Arc::clone(&core.imports.catalogue),
+        Arc::clone(&core.imports.database),
         move |job| run.pipeline(job),
         || {},
     )?;
@@ -91,12 +91,12 @@ pub fn start(core: &Core, request: CatalogueImportRequest) -> AppResult<ImportJo
     Ok(job.snapshot())
 }
 
-/// Asks a running catalogue import to stop at its next checkpoint (between sets, card batches,
+/// Asks a running Database import to stop at its next checkpoint (between sets, card batches,
 /// printings of a set, single downloads). A price import cannot be stopped: it would leave the
 /// price table half-written.
 pub fn cancel(core: &Core, id: &str) -> AppResult<ImportJob> {
     let job = core.imports.jobs.find(id)?;
-    if job.kind() != ImportKind::CATALOGUE {
+    if job.kind() != ImportKind::DATABASE {
         return Err(AppError::new(
             ErrorCode::ImportNotCancellable,
             "This import cannot be stopped",
@@ -112,19 +112,20 @@ pub fn jobs(core: &Core, kind: Option<ImportKind>) -> Vec<ImportJob> {
     core.imports.jobs.list(kind)
 }
 
-pub fn status(db: &Db) -> AppResult<CatalogueStatus> {
+pub fn status(db: &Db) -> AppResult<DatabaseStatus> {
     db.read(|conn| {
         let (sets, cards) = conn.query_row(
             "select (select count(*) from sets), (select count(*) from cards)",
             [],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )?;
-        let last: Option<(String, Option<u32>)> = rusqlite::OptionalExtension::optional(conn.query_row(
-            "select completed_at, duration_ms from catalogue_imports where source = 'CATALOGUE'",
-            [],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        ))?;
-        Ok(CatalogueStatus {
+        let last: Option<(String, Option<u32>)> =
+            rusqlite::OptionalExtension::optional(conn.query_row(
+                "select completed_at, duration_ms from database_imports where source = 'DATABASE'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            ))?;
+        Ok(DatabaseStatus {
             sets,
             cards,
             last_full_import_at: last.as_ref().map(|(at, _)| at.clone()),
@@ -133,7 +134,7 @@ pub fn status(db: &Db) -> AppResult<CatalogueStatus> {
     })
 }
 
-fn validate(mut request: CatalogueImportRequest) -> AppResult<CatalogueImportRequest> {
+fn validate(mut request: DatabaseImportRequest) -> AppResult<DatabaseImportRequest> {
     let mut errors = Vec::new();
     request.set_code = request
         .set_code
@@ -176,7 +177,7 @@ struct Run {
     db: Arc<Db>,
     upstream: Upstream,
     images: PathBuf,
-    request: CatalogueImportRequest,
+    request: DatabaseImportRequest,
 }
 
 impl Run {
@@ -194,7 +195,7 @@ impl Run {
 
         job.begin(ImportStage::CARDS);
         let cards: Vec<UpstreamCard> = match self.request.scope {
-            ImportScope::CATALOGUE => http.all_cards().map_err(Stop::Failed)?,
+            ImportScope::DATABASE => http.all_cards().map_err(Stop::Failed)?,
             ImportScope::SET => self.cards_of_sets(&http, &sets)?,
             _ => chosen_cards,
         };
@@ -209,7 +210,7 @@ impl Run {
         let passcodes: Vec<u32> = rows.iter().map(|c| c.passcode).collect();
 
         job.begin(ImportStage::TRANSLATIONS);
-        if self.request.scope == ImportScope::CATALOGUE {
+        if self.request.scope == ImportScope::DATABASE {
             self.all_translations(job, &http, &passcodes)?;
         } else {
             self.each_translation(job, &http, passcodes.clone())?;
@@ -218,7 +219,7 @@ impl Run {
         job.begin(ImportStage::IMAGES);
         self.artwork(job, &http, passcodes)?;
 
-        if self.request.scope == ImportScope::CATALOGUE {
+        if self.request.scope == ImportScope::DATABASE {
             let duration = started.elapsed().as_millis().min(u128::from(u32::MAX)) as u32;
             self.db.write(|tx| store::record_completion(tx, duration))?;
         }
@@ -397,12 +398,12 @@ impl Run {
         }
     }
 
-    /// The whole-catalogue path: one ~110 MB aggregate, streamed, rather than one request per
-    /// card. Only cards the catalogue holds are written.
+    /// The whole-Database path: one ~110 MB aggregate, streamed, rather than one request per
+    /// card. Only cards the Database holds are written.
     fn all_translations(&self, job: &Job, http: &Http, passcodes: &[u32]) -> Result<(), Stop> {
         job.total(ImportStage::TRANSLATIONS, passcodes.len() as u32);
         let mut untouched: HashSet<u32> = passcodes.iter().copied().collect();
-        let mut batch: Vec<(u32, BTreeMap<String, crate::catalogue::model::Translation>)> =
+        let mut batch: Vec<(u32, BTreeMap<String, crate::database::model::Translation>)> =
             Vec::new();
         let mut failure: Option<Stop> = None;
         let flush = |batch: &mut Vec<_>| self.write_translations(job, std::mem::take(batch));
@@ -442,7 +443,7 @@ impl Run {
     fn write_translations(
         &self,
         job: &Job,
-        batch: Vec<(u32, BTreeMap<String, crate::catalogue::model::Translation>)>,
+        batch: Vec<(u32, BTreeMap<String, crate::database::model::Translation>)>,
     ) {
         if batch.is_empty() {
             return;
@@ -547,7 +548,7 @@ impl Run {
                 let wanted = listed
                     .get(&passcode)
                     .copied()
-                    .unwrap_or(crate::catalogue::model::UNLIMITED);
+                    .unwrap_or(crate::database::model::UNLIMITED);
                 if wanted != current {
                     store::set_limit(tx, passcode, wanted)?;
                     changed += 1;

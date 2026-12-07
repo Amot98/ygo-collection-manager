@@ -1,15 +1,15 @@
 import { useNavigate } from "@tanstack/react-router";
 import { Download, FileUp, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useStartCatalogueImport } from "@/api/queries";
+import { useStartDatabaseImport } from "@/api/queries";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { Button } from "@/components/ui/button";
 
-/** An empty catalogue: the three steps and the way to start. */
+/** An empty Database: the three steps and the way to start. */
 export function FirstLaunch() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const start = useStartCatalogueImport();
+  const start = useStartDatabaseImport();
   const steps = t("states.steps", { returnObjects: true }) as string[];
   return (
     <EmptyState
@@ -23,7 +23,7 @@ export function FirstLaunch() {
             loading={start.isPending}
             onClick={() =>
               start.mutate(
-                { scope: "CATALOGUE", setCode: null, passcode: null, force: false },
+                { scope: "DATABASE", setCode: null, passcode: null, force: false },
                 { onSettled: () => void navigate({ to: "/settings/$tab", params: { tab: "data" } }) },
               )
             }

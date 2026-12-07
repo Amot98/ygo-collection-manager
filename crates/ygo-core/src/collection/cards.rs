@@ -460,11 +460,11 @@ pub fn archetypes(db: &Db) -> AppResult<Vec<String>> {
 #[serde(rename_all = "camelCase")]
 pub struct SetOption {
     pub code: String,
-    /// From the catalogue, when it knows the set.
+    /// From the Database, when it knows the set.
     pub name: Option<String>,
 }
 
-/// Distinct set codes present in the collection (filter options), with the catalogue's name.
+/// Distinct set codes present in the collection (filter options), with the Database's name.
 pub fn sets(db: &Db) -> AppResult<Vec<SetOption>> {
     db.read(|conn| {
         let collection_id = store::collection_id(conn)?;

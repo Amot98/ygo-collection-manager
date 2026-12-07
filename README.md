@@ -2,12 +2,12 @@
 
 A desktop application for managing a Yu-Gi-Oh! card collection, on Windows: one installer, one
 window, one folder of data. No account, no server, nothing leaves your computer except the
-downloads of the card catalogue and of updates.
+downloads of the card Database and of updates.
 
 - Track the cards you own — printing, rarity, language, condition, edition, price, comment — with
   instant search, filters that apply as you click, multi-key sorting, saved filters, bulk edit and
   delete, and a full undo/redo history (Ctrl+Z).
-- Browse the whole catalogue (cards, sets, translations, artwork, banlist) from YGOPRODeck and
+- Browse the whole Database (cards, sets, translations, artwork, banlist) from YGOPRODeck and
   YAML Yugi, in six card languages, and see what you already own.
 - Value the collection with Cardmarket's published price files: market trend per printing, price
   history, estimated value.

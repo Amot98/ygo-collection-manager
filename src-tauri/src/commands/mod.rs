@@ -3,8 +3,8 @@
 //! the main thread — a database call must never freeze the window.
 
 pub mod app;
-pub mod catalogue;
 pub mod collection;
+pub mod database;
 pub mod history;
 pub mod prices;
 pub mod update;

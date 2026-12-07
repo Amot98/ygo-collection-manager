@@ -1,7 +1,7 @@
 /**
- * A stand-in for the catalogue's upstream (YGOPRODeck, YAML Yugi, artwork) for the smoke tests:
+ * A stand-in for the Database's upstream (YGOPRODeck, YAML Yugi, artwork) for the smoke tests:
  * the real application imports from it through `YGO_UPSTREAM_BASE`, laid out like
- * crates/ygo-core/src/catalogue/tests.rs. No test ever reaches the real services.
+ * crates/ygo-core/src/Database/tests.rs. No test ever reaches the real services.
  */
 import { createServer, type Server } from "node:http";
 

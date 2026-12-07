@@ -19,8 +19,8 @@ describe("the window on the real application", () => {
 
   it("asks before closing during an import, and stays open when told to", async () => {
     await slow(6_000);
-    await invoke("start_catalogue_import", {
-      request: { scope: "CATALOGUE", setCode: null, passcode: null, force: false },
+    await invoke("start_database_import", {
+      request: { scope: "DATABASE", setCode: null, passcode: null, force: false },
     });
     // The window's own close button, as the title bar sends it.
     await browser.execute(() => {

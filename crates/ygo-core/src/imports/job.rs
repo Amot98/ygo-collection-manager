@@ -2,8 +2,8 @@
 //! job on its own thread, and the fan-out for thousands of small downloads.
 //!
 //! Jobs live in memory (the last [`JOBS_KEPT`]): progress for someone watching, not a record
-//! anything depends on (Q15). The one fact kept across restarts — when a whole catalogue import
-//! last completed — is written by the catalogue import itself.
+//! anything depends on (Q15). The one fact kept across restarts — when a whole Database import
+//! last completed — is written by the Database import itself.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -418,7 +418,7 @@ mod tests {
 
     fn job(sink: Option<JobSink>) -> Arc<Job> {
         Job::new(
-            ImportKind::CATALOGUE,
+            ImportKind::DATABASE,
             Some(ImportScope::SET),
             Some("LOB".into()),
             None,

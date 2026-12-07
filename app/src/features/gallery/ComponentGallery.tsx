@@ -29,9 +29,9 @@ const HISTORY = [1210, 1180, 1305, 1290, 1420, 1388].map((trendCents, i) => ({
 
 const JOB: ImportJob = {
   id: "gallery",
-  kind: "CATALOGUE",
+  kind: "DATABASE",
   status: "RUNNING",
-  scope: "CATALOGUE",
+  scope: "DATABASE",
   setCode: null,
   passcode: null,
   force: false,

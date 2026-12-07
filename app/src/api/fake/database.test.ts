@@ -1,4 +1,4 @@
-/** The simulated catalogue follows the core's visible rules (crates/ygo-core catalogue tests). */
+/** The simulated Database follows the core's visible rules (crates/ygo-core Database tests). */
 import type { ImportJob_Serialize as ImportJob } from "@/bindings";
 import { createFakeCore } from "@/api/fake";
 
@@ -11,11 +11,11 @@ const finished = (core: ReturnType<typeof createFakeCore>, id: string) =>
     });
   });
 
-describe("simulated catalogue", () => {
+describe("simulated database", () => {
   it("searches French and English names, exact names and passcodes", async () => {
     const core = createFakeCore();
     const names = async (q: string, lang: "fr" | "en" = "fr") =>
-      (await core.searchCatalogue({ ...page, q, lang })).items.map((i) => i.card.name);
+      (await core.searchDatabase({ ...page, q, lang })).items.map((i) => i.card.name);
     expect(await names("magicien")).toEqual(["Magicien Sombre", "Magicienne des Ténèbres"]);
     expect(await names("dark mag")).toEqual(["Magicien Sombre", "Magicienne des Ténèbres"]);
     expect(await names('"dark magician"', "en")).toEqual(["Dark Magician"]);
@@ -36,20 +36,20 @@ describe("simulated catalogue", () => {
       condition: "NM",
       priceCents: 10,
     });
-    const sdy = await core.searchCatalogue({ ...page, lang: "en", filters: { set: "sdy" } });
+    const sdy = await core.searchDatabase({ ...page, lang: "en", filters: { set: "sdy" } });
     expect(sdy.items.map((i) => [i.card.name, i.printing?.number, i.owned])).toEqual([
       ["Dark Magician", "006", 2],
       ["Kuriboh", "016", 0],
     ]);
     expect(sdy.items[0]?.printing?.rarities).toEqual(["ULTRA_RARE", "COMMON"]);
-    const owned = await core.searchCatalogue({
+    const owned = await core.searchDatabase({
       ...page,
       lang: "en",
       filters: { set: "LOB", ownership: "owned" },
     });
     expect(owned.totalCount).toBe(0);
     await expect(
-      core.searchCatalogue({ ...page, lang: "en", filters: { rarity: ["RARE"] } }),
+      core.searchDatabase({ ...page, lang: "en", filters: { rarity: ["RARE"] } }),
     ).rejects.toMatchObject({ code: "VALIDATION" });
   });
 
@@ -63,31 +63,31 @@ describe("simulated catalogue", () => {
 
   it("runs an import through every stage, reporting progress as events", async () => {
     const core = createFakeCore({ scenario: "first-launch", importStep: 1 });
-    expect((await core.getCatalogueStatus()).cards).toBe(0);
+    expect((await core.getDatabaseStatus()).cards).toBe(0);
     const updates: string[] = [];
     await core.onImportJobUpdated((job) =>
       updates.push(job.stages.find((s) => s.status === "RUNNING")?.stage ?? job.status),
     );
-    const job = await core.startCatalogueImport({
-      scope: "CATALOGUE",
+    const job = await core.startDatabaseImport({
+      scope: "DATABASE",
       setCode: null,
       passcode: null,
       force: false,
     });
     await expect(
-      core.startCatalogueImport({ scope: "BANLIST", setCode: null, passcode: null, force: false }),
+      core.startDatabaseImport({ scope: "BANLIST", setCode: null, passcode: null, force: false }),
     ).rejects.toMatchObject({ code: "IMPORT_RUNNING" });
     const done = await finished(core, job.id);
     expect(done.status).toBe("COMPLETED");
     expect(new Set(updates.filter((u) => u !== "RUNNING"))).toEqual(
       new Set(["SETS", "CARDS", "TRANSLATIONS", "IMAGES", "COMPLETED"]),
     );
-    expect((await core.getCatalogueStatus()).cards).toBeGreaterThan(0);
+    expect((await core.getDatabaseStatus()).cards).toBeGreaterThan(0);
   });
 
   it("stops an import on request, and fails one in the failing scenario", async () => {
     const core = createFakeCore({ importStep: 5 });
-    const job = await core.startCatalogueImport({
+    const job = await core.startDatabaseImport({
       scope: "SET",
       setCode: "lob",
       passcode: null,
@@ -98,8 +98,8 @@ describe("simulated catalogue", () => {
     expect((await ended).status).toBe("CANCELLED");
 
     const failing = createFakeCore({ scenario: "import-failing", importStep: 1 });
-    const broken = await failing.startCatalogueImport({
-      scope: "CATALOGUE",
+    const broken = await failing.startDatabaseImport({
+      scope: "DATABASE",
       setCode: null,
       passcode: null,
       force: false,

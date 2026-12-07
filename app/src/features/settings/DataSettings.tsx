@@ -27,7 +27,7 @@ import {
   useImportJobs,
   useImportPrices,
   useInspectPriceFile,
-  useStartCatalogueImport,
+  useStartDatabaseImport,
 } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Alert, Progress } from "@/components/ui/misc";
@@ -279,7 +279,7 @@ export function ImportTaskCard({ job }: { job: ImportJob }) {
   const { t } = useTranslation();
   const format = useFormat();
   const cancel = useCancelImport();
-  const restart = useStartCatalogueImport();
+  const restart = useStartDatabaseImport();
   const running = isRunning(job);
   const target =
     job.scope === "SET"
@@ -303,7 +303,7 @@ export function ImportTaskCard({ job }: { job: ImportJob }) {
           {target && <span className="text-caption text-fg-secondary">{target}</span>}
         </div>
         <div className="ml-auto flex gap-2">
-          {running && job.kind === "CATALOGUE" && (
+          {running && job.kind === "DATABASE" && (
             <Button
               size="sm"
               variant="danger"
@@ -316,7 +316,7 @@ export function ImportTaskCard({ job }: { job: ImportJob }) {
             </Button>
           )}
           {!running &&
-            job.kind === "CATALOGUE" &&
+            job.kind === "DATABASE" &&
             job.scope &&
             (job.status === "FAILED" || job.status === "CANCELLED") && (
               <Button
@@ -325,7 +325,7 @@ export function ImportTaskCard({ job }: { job: ImportJob }) {
                 loading={restart.isPending}
                 onClick={() =>
                   restart.mutate({
-                    scope: job.scope ?? "CATALOGUE",
+                    scope: job.scope ?? "DATABASE",
                     setCode: job.setCode,
                     passcode: job.passcode,
                     force: job.force,
@@ -359,7 +359,7 @@ export function ImportTaskCard({ job }: { job: ImportJob }) {
       )}
       {job.status === "CANCELLED" && (
         <p className="text-caption text-fg-secondary">
-          {job.kind === "CATALOGUE" ? t("data.cancelledNote") : t("data.pricesCancelledNote")}
+          {job.kind === "DATABASE" ? t("data.cancelledNote") : t("data.pricesCancelledNote")}
         </p>
       )}
     </article>

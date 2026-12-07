@@ -29,12 +29,12 @@ import type {
 import {
   isRunning,
   useCard,
-  useCatalogueSearch,
-  useCatalogueStatus,
+  useDatabaseSearch,
+  useDatabaseStatus,
   useImportJobs,
   useSets,
   useSettings,
-  useStartCatalogueImport,
+  useStartDatabaseImport,
 } from "@/api/queries";
 import { BanlistIndicator, OwnershipBadge } from "@/components/domain/chips";
 import { CardThumb } from "@/components/domain/CardThumb";
@@ -42,13 +42,13 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, Input } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/misc";
-import { toCatalogueQuery } from "@/features/database/search";
+import { toDatabaseQuery } from "@/features/database/search";
 import { cn } from "@/lib/cn";
 import { useFormat } from "@/lib/format";
 
-const SCOPES = ["CATALOGUE", "SET", "CARD", "BANLIST"] as const;
+const SCOPES = ["DATABASE", "SET", "CARD", "BANLIST"] as const;
 const SCOPE_ICON: Record<ImportScope, LucideIcon> = {
-  CATALOGUE: LayoutGrid,
+  DATABASE: LayoutGrid,
   SET: Layers,
   CARD: ImageIcon,
   BANLIST: Shield,
@@ -62,18 +62,18 @@ const SET_CODE = /^[A-Za-z0-9]{2,8}$/;
 export function DatabaseImport() {
   const { t } = useTranslation();
   const format = useFormat();
-  const status = useCatalogueStatus().data;
+  const status = useDatabaseStatus().data;
   const jobs = useImportJobs().data ?? [];
-  const start = useStartCatalogueImport();
+  const start = useStartDatabaseImport();
   const lang: CardLanguage = useSettings().data?.cardLanguage ?? "fr";
   const sets = useSets().data ?? [];
 
-  const [scope, setScope] = useState<ImportScope>("CATALOGUE");
+  const [scope, setScope] = useState<ImportScope>("DATABASE");
   const [setCode, setSetCode] = useState("");
   const [passcode, setPasscode] = useState("");
   const [force, setForce] = useState(false);
 
-  const running = jobs.some((j) => j.kind === "CATALOGUE" && isRunning(j));
+  const running = jobs.some((j) => j.kind === "DATABASE" && isRunning(j));
   const code = setCode.trim().toUpperCase();
   const setValid = SET_CODE.test(code);
   const knownSet = sets.find((s) => s.code.toUpperCase() === code) ?? null;
@@ -111,9 +111,9 @@ export function DatabaseImport() {
   const ButtonIcon = scope === "BANLIST" || (scope === "CARD" && knownCard) ? RefreshCw : Download;
 
   const meta: Record<ImportScope, string> = {
-    CATALOGUE: [
+    DATABASE: [
       status?.lastFullImportDurationMs != null
-        ? t("data.database.timing.CATALOGUE", {
+        ? t("data.database.timing.DATABASE", {
             minutes: Math.max(1, Math.round(status.lastFullImportDurationMs / 60_000)),
           })
         : t("data.database.firstTime"),
@@ -181,7 +181,7 @@ export function DatabaseImport() {
         </div>
 
         <div className="grid gap-6 rounded-md border border-border bg-surface p-4 md:grid-cols-2">
-          {scope === "CATALOGUE" && (
+          {scope === "DATABASE" && (
             <>
               <Outcomes title={t("data.database.whatHappens")}>
                 <Outcome icon={CircleCheck}>{t("data.database.all.sets")}</Outcome>
@@ -343,7 +343,7 @@ function lastBanlistDate(fullImportAt: string | null, jobs: ImportJob[]): string
   const dates = [
     fullImportAt,
     ...jobs
-      .filter((j) => j.kind === "CATALOGUE" && j.scope === "BANLIST" && j.status === "COMPLETED")
+      .filter((j) => j.kind === "DATABASE" && j.scope === "BANLIST" && j.status === "COMPLETED")
       .map((j) => j.finishedAt),
   ].filter((d): d is string => Boolean(d));
   return dates.sort().at(-1) ?? null;
@@ -593,7 +593,7 @@ function BanlistNow({ lang, date }: { lang: CardLanguage; date: string | null })
 function BanlistCount({ limit, lang }: { limit: number; lang: CardLanguage }) {
   const { t } = useTranslation();
   const format = useFormat();
-  const result = useCatalogueSearch({ ...toCatalogueQuery({ limit: [limit] }, lang), pageSize: 1 });
+  const result = useDatabaseSearch({ ...toDatabaseQuery({ limit: [limit] }, lang), pageSize: 1 });
   return (
     <li className="flex items-center gap-3">
       <span className="w-32">

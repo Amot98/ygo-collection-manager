@@ -53,17 +53,17 @@ export const commands = {
 	rewindTo: (changeId: string, options?: InvokeOptions) => __TAURI_INVOKE<HistoryOutcome_Serialize>("rewind_to", { changeId }, options),
 	/**  « Annuler ce changement » : puts back what this change replaced, as a new undoable change. */
 	revertChange: (changeId: string, options?: InvokeOptions) => __TAURI_INVOKE<HistoryOutcome_Serialize>("revert_change", { changeId }, options),
-	searchCatalogue: (query: CatalogueQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CataloguePage_Serialize>("search_catalogue", { query }, options),
+	searchDatabase: (query: DatabaseQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<DatabaseResults_Serialize>("search_database", { query }, options),
 	autocompleteCards: (q: string, lang: CardLanguage, limit: number, options?: InvokeOptions) => __TAURI_INVOKE<CardSuggestion_Serialize[]>("autocomplete_cards", { q, lang, limit }, options),
 	getCard: (passcode: number, lang: CardLanguage, options?: InvokeOptions) => __TAURI_INVOKE<CardDetail_Serialize>("get_card", { passcode, lang }, options),
 	listSets: (options?: InvokeOptions) => __TAURI_INVOKE<SetSummary_Serialize[]>("list_sets", undefined, options),
-	listCatalogueArchetypes: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("list_catalogue_archetypes", undefined, options),
-	getCatalogueStatus: (options?: InvokeOptions) => __TAURI_INVOKE<CatalogueStatus_Serialize>("get_catalogue_status", undefined, options),
+	listDatabaseArchetypes: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("list_database_archetypes", undefined, options),
+	getDatabaseStatus: (options?: InvokeOptions) => __TAURI_INVOKE<DatabaseStatus_Serialize>("get_database_status", undefined, options),
 	/**
 	 *  Starts an import on its own thread and returns at once; progress arrives as
 	 *  `importJobUpdated` events.
 	 */
-	startCatalogueImport: (request: CatalogueImportRequest_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ImportJob_Serialize>("start_catalogue_import", { request }, options),
+	startDatabaseImport: (request: DatabaseImportRequest_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ImportJob_Serialize>("start_database_import", { request }, options),
 	cancelImport: (jobId: string, options?: InvokeOptions) => __TAURI_INVOKE<ImportJob_Serialize>("cancel_import", { jobId }, options),
 	/**  The last imports, newest first (what the Data tab shows on opening). */
 	listImportJobs: (kind: ImportKind | null, options?: InvokeOptions) => __TAURI_INVOKE<ImportJob_Serialize[]>("list_import_jobs", { kind }, options),
@@ -205,7 +205,7 @@ export type BulkUpdate = {
 	priceCents: Patch<number>,
 };
 
-/**  A catalogue card in the requested language (falling back to English field by field). */
+/**  A Database card in the requested language (falling back to English field by field). */
 export type Card = Card_Serialize | Card_Deserialize;
 
 export type CardDetail = CardDetail_Serialize | CardDetail_Deserialize;
@@ -252,7 +252,7 @@ export type CardPrinting_Deserialize = {
 	setName: string,
 	releaseDate?: string | null,
 	number: string,
-	rarity: CatalogueRarity,
+	rarity: DatabaseRarity,
 };
 
 export type CardPrinting_Serialize = {
@@ -260,7 +260,7 @@ export type CardPrinting_Serialize = {
 	setName: string,
 	releaseDate: string | null,
 	number: string,
-	rarity: CatalogueRarity,
+	rarity: DatabaseRarity,
 };
 
 export type CardSuggestion = CardSuggestion_Serialize | CardSuggestion_Deserialize;
@@ -288,7 +288,7 @@ export type CardSuggestion_Serialize = {
 /**  Monster type, or spell/trap property. */
 export type CardType = "AQUA" | "BEAST" | "BEAST_WARRIOR" | "CREATOR_GOD" | "CYBERSE" | "DINOSAUR" | "DIVINE_BEAST" | "DRAGON" | "FAIRY" | "FIEND" | "FISH" | "ILLUSION" | "INSECT" | "MACHINE" | "PLANT" | "PSYCHIC" | "PYRO" | "REPTILE" | "ROCK" | "SEA_SERPENT" | "SPELLCASTER" | "THUNDER" | "WARRIOR" | "WINGED_BEAST" | "WYRM" | "ZOMBIE" | "NORMAL" | "CONTINUOUS" | "EQUIP" | "QUICK_PLAY" | "FIELD" | "RITUAL" | "COUNTER";
 
-/**  A catalogue card in the requested language (falling back to English field by field). */
+/**  A Database card in the requested language (falling back to English field by field). */
 export type Card_Deserialize = {
 	passcode: number,
 	name: string,
@@ -308,7 +308,7 @@ export type Card_Deserialize = {
 	archetype?: string | null,
 };
 
-/**  A catalogue card in the requested language (falling back to English field by field). */
+/**  A Database card in the requested language (falling back to English field by field). */
 export type Card_Serialize = {
 	passcode: number,
 	name: string,
@@ -326,174 +326,6 @@ export type Card_Serialize = {
 	limit: number,
 	extra: boolean,
 	archetype: string | null,
-};
-
-export type CatalogueFilters = CatalogueFilters_Serialize | CatalogueFilters_Deserialize;
-
-export type CatalogueFilters_Deserialize = {
-	/**  A set code: results become that set's printings. */
-	set?: string | null,
-	/**  Requires `set`. */
-	rarity?: CatalogueRarity[],
-	/**  Requires `set`; counts the copies of that set only. */
-	ownership?: Ownership | null,
-	/**  0 forbidden, 1 limited, 2 semi-limited, 3 unlimited. */
-	limit?: number[],
-	frame?: Frame[],
-	attribute?: Attribute[],
-	cardType?: CardType[],
-	/**  Any of these. */
-	subtype?: Subtype[],
-	archetype?: string[],
-	extra?: boolean | null,
-	minLevel?: number | null,
-	maxLevel?: number | null,
-	minAtk?: number | null,
-	maxAtk?: number | null,
-	minDef?: number | null,
-	maxDef?: number | null,
-};
-
-export type CatalogueFilters_Serialize = {
-	/**  A set code: results become that set's printings. */
-	set: string | null,
-	/**  Requires `set`. */
-	rarity: CatalogueRarity[],
-	/**  Requires `set`; counts the copies of that set only. */
-	ownership: Ownership | null,
-	/**  0 forbidden, 1 limited, 2 semi-limited, 3 unlimited. */
-	limit: number[],
-	frame: Frame[],
-	attribute: Attribute[],
-	cardType: CardType[],
-	/**  Any of these. */
-	subtype: Subtype[],
-	archetype: string[],
-	extra: boolean | null,
-	minLevel: number | null,
-	maxLevel: number | null,
-	minAtk: number | null,
-	maxAtk: number | null,
-	minDef: number | null,
-	maxDef: number | null,
-};
-
-export type CatalogueImportRequest = CatalogueImportRequest_Serialize | CatalogueImportRequest_Deserialize;
-
-export type CatalogueImportRequest_Deserialize = {
-	scope: ImportScope,
-	/**  Required for `SET`: 2–8 letters or digits. */
-	setCode?: string | null,
-	/**  Required for `CARD`. */
-	passcode?: number | null,
-	/**  Only for `SET` and `CARD`. */
-	force?: boolean,
-};
-
-export type CatalogueImportRequest_Serialize = {
-	scope: ImportScope,
-	/**  Required for `SET`: 2–8 letters or digits. */
-	setCode: string | null,
-	/**  Required for `CARD`. */
-	passcode: number | null,
-	/**  Only for `SET` and `CARD`. */
-	force: boolean,
-};
-
-export type CatalogueItem = CatalogueItem_Serialize | CatalogueItem_Deserialize;
-
-export type CatalogueItem_Deserialize = {
-	card: Card_Deserialize,
-	/**  Printings across every set. */
-	printingsCount: number,
-	/**  With a set filter: the printing this result stands for. */
-	printing?: SetPrinting | null,
-	/**  Copies owned (of this set only, with a set filter). */
-	owned: number,
-	/**
-	 *  The market price shown with the card: the set's base printing with a set filter, the
-	 *  cheapest printing otherwise (« dès X € »). `None` when unpriced.
-	 */
-	price?: PrintingPrice_Deserialize | null,
-};
-
-export type CatalogueItem_Serialize = {
-	card: Card_Serialize,
-	/**  Printings across every set. */
-	printingsCount: number,
-	/**  With a set filter: the printing this result stands for. */
-	printing: SetPrinting | null,
-	/**  Copies owned (of this set only, with a set filter). */
-	owned: number,
-	/**
-	 *  The market price shown with the card: the set's base printing with a set filter, the
-	 *  cheapest printing otherwise (« dès X € »). `None` when unpriced.
-	 */
-	price: PrintingPrice_Serialize | null,
-};
-
-export type CataloguePage = CataloguePage_Serialize | CataloguePage_Deserialize;
-
-export type CataloguePage_Deserialize = {
-	items: CatalogueItem_Deserialize[],
-	totalCount: number,
-	page: number,
-	pageSize: number,
-	totalPages: number,
-};
-
-export type CataloguePage_Serialize = {
-	items: CatalogueItem_Serialize[],
-	totalCount: number,
-	page: number,
-	pageSize: number,
-	totalPages: number,
-};
-
-export type CatalogueQuery = CatalogueQuery_Serialize | CatalogueQuery_Deserialize;
-
-export type CatalogueQuery_Deserialize = {
-	q?: string | null,
-	lang: CardLanguage,
-	page: number,
-	pageSize: number,
-	sort?: Sort<CatalogueSortField>[],
-	filters?: CatalogueFilters_Deserialize,
-};
-
-export type CatalogueQuery_Serialize = {
-	q: string | null,
-	lang: CardLanguage,
-	page: number,
-	pageSize: number,
-	sort: Sort<CatalogueSortField>[],
-	filters: CatalogueFilters_Serialize,
-};
-
-/**
- *  The catalogue's rarity vocabulary: upstream's, mapped from its labels by
- *  [`CatalogueRarity::from_label`]. Independent from [`CollectionRarity`] on purpose.
- */
-export type CatalogueRarity = "COMMON" | "FOIL_RARE" | "RARE" | "SUPER_RARE" | "ULTRA_RARE" | "SECRET_RARE" | "PRISMATIC_SECRET_RARE" | "PLATINUM_SECRET_RARE" | "COLLECTOR_RARE" | "ULTIMATE_RARE" | "GOLD_RARE" | "GOLD_SECRET_RARE" | "GOLD_GHOST_RARE" | "GHOST_RARE" | "QUARTER_CENTURY_SECRET_RARE" | "STARLIGHT_RARE" | "GRAND_MASTER_RARE" | "UNKNOWN";
-
-export type CatalogueSortField = "NAME" | "ARCHETYPE" | "LEVEL" | "ATK" | "DEF";
-
-export type CatalogueStatus = CatalogueStatus_Serialize | CatalogueStatus_Deserialize;
-
-export type CatalogueStatus_Deserialize = {
-	sets: number,
-	cards: number,
-	/**  The last whole-catalogue run that reached its end. */
-	lastFullImportAt?: string | null,
-	lastFullImportDurationMs?: number | null,
-};
-
-export type CatalogueStatus_Serialize = {
-	sets: number,
-	cards: number,
-	/**  The last whole-catalogue run that reached its end. */
-	lastFullImportAt: string | null,
-	lastFullImportDurationMs: number | null,
 };
 
 export type Change = Change_Serialize | Change_Deserialize;
@@ -661,8 +493,8 @@ export type CollectionQuery_Serialize = {
 };
 
 /**
- *  The collection's rarity vocabulary. Independent from the catalogue's on purpose: the
- *  catalogue's is upstream's, this one is the user's.
+ *  The collection's rarity vocabulary. Independent from the Database's on purpose: the
+ *  Database's is upstream's, this one is the user's.
  */
 export type CollectionRarity = "COMMON" | "FOIL_RARE" | "RARE" | "SUPER_RARE" | "ULTRA_RARE" | "SECRET_RARE" | "PRISMATIC_SECRET_RARE" | "PLATINUM_SECRET_RARE" | "COLLECTOR_RARE" | "ULTIMATE_RARE" | "GOLD_RARE" | "GOLD_SECRET_RARE" | "GOLD_GHOST_RARE" | "GHOST_RARE" | "QUARTER_CENTURY_SECRET_RARE" | "STARLIGHT_RARE" | "GRAND_MASTER_RARE" | "UNKNOWN";
 
@@ -749,6 +581,174 @@ export type CustomTheme_Serialize = {
 	updatedAt: string,
 };
 
+export type DatabaseFilters = DatabaseFilters_Serialize | DatabaseFilters_Deserialize;
+
+export type DatabaseFilters_Deserialize = {
+	/**  A set code: results become that set's printings. */
+	set?: string | null,
+	/**  Requires `set`. */
+	rarity?: DatabaseRarity[],
+	/**  Requires `set`; counts the copies of that set only. */
+	ownership?: Ownership | null,
+	/**  0 forbidden, 1 limited, 2 semi-limited, 3 unlimited. */
+	limit?: number[],
+	frame?: Frame[],
+	attribute?: Attribute[],
+	cardType?: CardType[],
+	/**  Any of these. */
+	subtype?: Subtype[],
+	archetype?: string[],
+	extra?: boolean | null,
+	minLevel?: number | null,
+	maxLevel?: number | null,
+	minAtk?: number | null,
+	maxAtk?: number | null,
+	minDef?: number | null,
+	maxDef?: number | null,
+};
+
+export type DatabaseFilters_Serialize = {
+	/**  A set code: results become that set's printings. */
+	set: string | null,
+	/**  Requires `set`. */
+	rarity: DatabaseRarity[],
+	/**  Requires `set`; counts the copies of that set only. */
+	ownership: Ownership | null,
+	/**  0 forbidden, 1 limited, 2 semi-limited, 3 unlimited. */
+	limit: number[],
+	frame: Frame[],
+	attribute: Attribute[],
+	cardType: CardType[],
+	/**  Any of these. */
+	subtype: Subtype[],
+	archetype: string[],
+	extra: boolean | null,
+	minLevel: number | null,
+	maxLevel: number | null,
+	minAtk: number | null,
+	maxAtk: number | null,
+	minDef: number | null,
+	maxDef: number | null,
+};
+
+export type DatabaseImportRequest = DatabaseImportRequest_Serialize | DatabaseImportRequest_Deserialize;
+
+export type DatabaseImportRequest_Deserialize = {
+	scope: ImportScope,
+	/**  Required for `SET`: 2–8 letters or digits. */
+	setCode?: string | null,
+	/**  Required for `CARD`. */
+	passcode?: number | null,
+	/**  Only for `SET` and `CARD`. */
+	force?: boolean,
+};
+
+export type DatabaseImportRequest_Serialize = {
+	scope: ImportScope,
+	/**  Required for `SET`: 2–8 letters or digits. */
+	setCode: string | null,
+	/**  Required for `CARD`. */
+	passcode: number | null,
+	/**  Only for `SET` and `CARD`. */
+	force: boolean,
+};
+
+export type DatabaseItem = DatabaseItem_Serialize | DatabaseItem_Deserialize;
+
+export type DatabaseItem_Deserialize = {
+	card: Card_Deserialize,
+	/**  Printings across every set. */
+	printingsCount: number,
+	/**  With a set filter: the printing this result stands for. */
+	printing?: SetPrinting | null,
+	/**  Copies owned (of this set only, with a set filter). */
+	owned: number,
+	/**
+	 *  The market price shown with the card: the set's base printing with a set filter, the
+	 *  cheapest printing otherwise (« dès X € »). `None` when unpriced.
+	 */
+	price?: PrintingPrice_Deserialize | null,
+};
+
+export type DatabaseItem_Serialize = {
+	card: Card_Serialize,
+	/**  Printings across every set. */
+	printingsCount: number,
+	/**  With a set filter: the printing this result stands for. */
+	printing: SetPrinting | null,
+	/**  Copies owned (of this set only, with a set filter). */
+	owned: number,
+	/**
+	 *  The market price shown with the card: the set's base printing with a set filter, the
+	 *  cheapest printing otherwise (« dès X € »). `None` when unpriced.
+	 */
+	price: PrintingPrice_Serialize | null,
+};
+
+export type DatabaseQuery = DatabaseQuery_Serialize | DatabaseQuery_Deserialize;
+
+export type DatabaseQuery_Deserialize = {
+	q?: string | null,
+	lang: CardLanguage,
+	page: number,
+	pageSize: number,
+	sort?: Sort<DatabaseSortField>[],
+	filters?: DatabaseFilters_Deserialize,
+};
+
+export type DatabaseQuery_Serialize = {
+	q: string | null,
+	lang: CardLanguage,
+	page: number,
+	pageSize: number,
+	sort: Sort<DatabaseSortField>[],
+	filters: DatabaseFilters_Serialize,
+};
+
+/**
+ *  The Database's rarity vocabulary: upstream's, mapped from its labels by
+ *  [`DatabaseRarity::from_label`]. Independent from [`CollectionRarity`] on purpose.
+ */
+export type DatabaseRarity = "COMMON" | "FOIL_RARE" | "RARE" | "SUPER_RARE" | "ULTRA_RARE" | "SECRET_RARE" | "PRISMATIC_SECRET_RARE" | "PLATINUM_SECRET_RARE" | "COLLECTOR_RARE" | "ULTIMATE_RARE" | "GOLD_RARE" | "GOLD_SECRET_RARE" | "GOLD_GHOST_RARE" | "GHOST_RARE" | "QUARTER_CENTURY_SECRET_RARE" | "STARLIGHT_RARE" | "GRAND_MASTER_RARE" | "UNKNOWN";
+
+export type DatabaseResults = DatabaseResults_Serialize | DatabaseResults_Deserialize;
+
+export type DatabaseResults_Deserialize = {
+	items: DatabaseItem_Deserialize[],
+	totalCount: number,
+	page: number,
+	pageSize: number,
+	totalPages: number,
+};
+
+export type DatabaseResults_Serialize = {
+	items: DatabaseItem_Serialize[],
+	totalCount: number,
+	page: number,
+	pageSize: number,
+	totalPages: number,
+};
+
+export type DatabaseSortField = "NAME" | "ARCHETYPE" | "LEVEL" | "ATK" | "DEF";
+
+export type DatabaseStatus = DatabaseStatus_Serialize | DatabaseStatus_Deserialize;
+
+export type DatabaseStatus_Deserialize = {
+	sets: number,
+	cards: number,
+	/**  The last whole-Database run that reached its end. */
+	lastFullImportAt?: string | null,
+	lastFullImportDurationMs?: number | null,
+};
+
+export type DatabaseStatus_Serialize = {
+	sets: number,
+	cards: number,
+	/**  The last whole-Database run that reached its end. */
+	lastFullImportAt: string | null,
+	lastFullImportDurationMs: number | null,
+};
+
 export type ErrorCode = "VALIDATION" | "NOT_FOUND" | "CONFLICT_PRINTING" | "STALE_VERSION" | "NOTHING_TO_UNDO" | "NOTHING_TO_REDO" | "IMPORT_RUNNING" | "IMPORT_NOT_CANCELLABLE" | "CSV_EMPTY" | "CSV_MISSING_COLUMNS" | "CSV_INVALID_ROWS" | "CSV_ENCODING" | "PRICE_FILE_WRONG_KIND" | "PRICE_FILE_UNREADABLE" | "UPSTREAM_UNAVAILABLE" | "UPSTREAM_NOT_FOUND" | "FILE_IO" | "DATABASE_TOO_NEW" | "UPDATE_FAILED" | "INTERNAL";
 
 export type ExportOutcome = {
@@ -787,7 +787,7 @@ export type FieldError_Serialize = {
 };
 
 /**  Which space a saved filter belongs to. */
-export type FilterScope = "MINE" | "CATALOGUE";
+export type FilterScope = "COLLECTION" | "DATABASE";
 
 /**
  *  What the card form remembers between cards: everything but the card itself (`name`
@@ -921,7 +921,7 @@ export type ImportJob_Serialize = {
 	stages: StageProgress_Serialize[],
 };
 
-export type ImportKind = "CATALOGUE" | "PRICES";
+export type ImportKind = "DATABASE" | "PRICES";
 
 export type ImportMode = 
 /**  Quantities add to the rows already held (the default mode). */
@@ -949,7 +949,7 @@ export type ImportOutcome_Serialize = {
 	changeId: string | null,
 };
 
-export type ImportScope = "CATALOGUE" | "SET" | "CARD" | "BANLIST";
+export type ImportScope = "DATABASE" | "SET" | "CARD" | "BANLIST";
 
 export type ImportStage = "SETS" | "CARDS" | "TRANSLATIONS" | "IMAGES" | "BANLIST" | "EXPANSIONS" | "PRODUCTS" | "PRICES";
 
@@ -1024,7 +1024,7 @@ export type PrintingPrice_Deserialize = {
 	idProduct: number,
 	passcode: number,
 	setCode: string,
-	/**  `None` when the catalogue does not know the set. */
+	/**  `None` when the Database does not know the set. */
 	setName?: string | null,
 	productName: string,
 	/**  Artwork version within the set, when Cardmarket numbers it. */
@@ -1046,7 +1046,7 @@ export type PrintingPrice_Serialize = {
 	idProduct: number,
 	passcode: number,
 	setCode: string,
-	/**  `None` when the catalogue does not know the set. */
+	/**  `None` when the Database does not know the set. */
 	setName: string | null,
 	productName: string,
 	/**  Artwork version within the set, when Cardmarket numbers it. */
@@ -1083,20 +1083,20 @@ export type SetOption = SetOption_Serialize | SetOption_Deserialize;
 
 export type SetOption_Deserialize = {
 	code: string,
-	/**  From the catalogue, when it knows the set. */
+	/**  From the Database, when it knows the set. */
 	name?: string | null,
 };
 
 export type SetOption_Serialize = {
 	code: string,
-	/**  From the catalogue, when it knows the set. */
+	/**  From the Database, when it knows the set. */
 	name: string | null,
 };
 
 export type SetPrinting = {
 	set: string,
 	number: string,
-	rarities: CatalogueRarity[],
+	rarities: DatabaseRarity[],
 };
 
 export type SetSummary = SetSummary_Serialize | SetSummary_Deserialize;

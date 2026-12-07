@@ -36,7 +36,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
 }
 
 /**
- * The card name: an autocomplete over the catalogue in which a card **must** be picked (free text
+ * The card name: an autocomplete over the Database in which a card **must** be picked (free text
  * is refused). Options show the artwork, the name with the match highlighted, type ·
  * attribute · printings, and whether it is owned.
  */
@@ -92,7 +92,7 @@ export const CardNameField = forwardRef<
               {value && (
                 <span className="flex items-center gap-1 text-success">
                   <Check aria-hidden className="size-3.5" />
-                  {t("form.inCatalogue")}
+                  {t("form.inDatabase")}
                 </span>
               )}
             </span>

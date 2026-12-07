@@ -1,6 +1,6 @@
 [package]
 name = "ygo-core"
-description = "Everything ygo knows, without a window: storage, collection, catalogue, prices, imports."
+description = "Everything ygo knows, without a window: storage, collection, database, prices, imports."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

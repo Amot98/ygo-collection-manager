@@ -1,4 +1,4 @@
-//! How Cardmarket names are compared with the catalogue's, rule by rule — the matching is the
+//! How Cardmarket names are compared with the Database's, rule by rule — the matching is the
 //! feature (docs/ARCHITECTURE.md, « Prix »).
 
 use std::collections::BTreeSet;

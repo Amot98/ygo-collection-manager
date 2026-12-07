@@ -1,18 +1,18 @@
 /**
- * A small sample catalogue for the simulated core: every frame, attributes, a pendulum, a link, a
+ * A small sample Database for the simulated core: every frame, attributes, a pendulum, a link, a
  * banned card, cards with and without French names, several sets and rarities — what the
  * Database screen and the card form need to show every state.
  */
 import type {
   Attribute,
   CardType,
-  CatalogueRarity,
+  DatabaseRarity,
   Frame,
   SetSummary_Serialize as SetSummary,
   Subtype,
 } from "@/bindings";
 
-export type FakeCatalogueCard = {
+export type FakeDatabaseCard = {
   passcode: number;
   name: string;
   nameFr: string | null;
@@ -29,7 +29,7 @@ export type FakeCatalogueCard = {
   extra: boolean;
   archetype: string | null;
   /** [set, number, rarity] */
-  printings: [string, string, CatalogueRarity][];
+  printings: [string, string, DatabaseRarity][];
 };
 
 type Seed = [
@@ -44,7 +44,7 @@ type Seed = [
   def: number | null,
   limit: number,
   archetype: string | null,
-  printings: [string, string, CatalogueRarity][],
+  printings: [string, string, DatabaseRarity][],
   subtypes?: Subtype[],
 ];
 
@@ -397,7 +397,7 @@ const LONG_TEXT: Record<string, string> = {
     "then a third one adds a condition that only matters during the opponent's turn.",
 };
 
-export const SAMPLE_CATALOGUE: FakeCatalogueCard[] = SEEDS.map(
+export const SAMPLE_DATABASE: FakeDatabaseCard[] = SEEDS.map(
   ([
     passcode,
     name,

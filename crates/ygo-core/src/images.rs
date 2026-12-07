@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex};
 
-use crate::catalogue::upstream::Http;
+use crate::database::upstream::Http;
 
 /// On-demand downloads in flight at once (the import has its own pool).
 const ON_DEMAND_CONCURRENCY: usize = 4;

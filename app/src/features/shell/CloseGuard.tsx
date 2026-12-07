@@ -6,7 +6,7 @@ import { closeWindow, onCloseRequest } from "@/lib/window";
 
 /**
  * Closing the window quits ygo; while an import runs, it asks first.
- * Quitting anyway stops a catalogue import cleanly — what it imported is kept and « Relancer »
+ * Quitting anyway stops a Database import cleanly — what it imported is kept and « Relancer »
  * resumes — and a price import is left to its transaction, which keeps the previous prices.
  */
 export function CloseGuard() {
@@ -32,7 +32,7 @@ export function CloseGuard() {
   );
 
   const quit = async () => {
-    for (const job of runningRef.current.filter((j) => j.kind === "CATALOGUE")) {
+    for (const job of runningRef.current.filter((j) => j.kind === "DATABASE")) {
       await cancel.mutateAsync(job.id).catch(() => undefined);
     }
     setAsking(false);

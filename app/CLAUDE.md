@@ -40,7 +40,7 @@ Window-only features go through small helpers with a web-build stand-in, so scre
 - **Tokens are the only values.** `src/theme/tokens.json` → `scripts/build-tokens.mjs` →
   `src/theme/tokens.css` (generated, never edited, git-ignored) → semantic utilities in
   `src/theme/index.css` (`bg-paper`, `text-fg-secondary`, `border-border-active`, `text-h2`,
-  `shadow-e2`, `w-sidebar`, `w-catalogue-aside`…). Tailwind's own palette, fonts and sizes are
+  `shadow-e2`, `w-sidebar`, `w-database-aside`…). Tailwind's own palette, fonts and sizes are
   reset: `bg-red-500` does not exist.
 - **A background colour is never a text colour**: coloured text uses the `*-text` tokens.
 - **No arbitrary values, inline design styles or `@apply` outside `src/theme/`**:

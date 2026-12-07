@@ -1,7 +1,7 @@
 import { browser, expect } from "@wdio/globals";
 
 /**
- * The catalogue import through the real application, from the local upstream stand-in
+ * The Database import through the real application, from the local upstream stand-in
  * (e2e-app/upstream.ts): job lifecycle, writes, search in French, artwork protocol.
  */
 async function invoke<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -27,10 +27,10 @@ async function invoke<T>(command: string, args: Record<string, unknown> = {}): P
 
 type Job = { id: string; status: string; error: string | null; stages: { stage: string; status: string }[] };
 
-describe("the catalogue through the real core", () => {
-  it("imports the whole catalogue from upstream", async () => {
-    const started = await invoke<Job>("start_catalogue_import", {
-      request: { scope: "CATALOGUE", setCode: null, passcode: null, force: false },
+describe("the database through the real core", () => {
+  it("imports the whole database from upstream", async () => {
+    const started = await invoke<Job>("start_database_import", {
+      request: { scope: "DATABASE", setCode: null, passcode: null, force: false },
     });
     let job = started;
     await browser.waitUntil(
@@ -44,11 +44,11 @@ describe("the catalogue through the real core", () => {
     expect(job.error).toBeNull();
     expect(job.status).toBe("COMPLETED");
     expect(job.stages.map((s) => s.status)).toEqual(["COMPLETED", "COMPLETED", "COMPLETED", "COMPLETED"]);
-    expect(await invoke("get_catalogue_status")).toMatchObject({ sets: 1, cards: 2 });
+    expect(await invoke("get_database_status")).toMatchObject({ sets: 1, cards: 2 });
   });
 
   it("finds a card by its French name", async () => {
-    const page = await invoke<{ items: { card: { name: string } }[] }>("search_catalogue", {
+    const page = await invoke<{ items: { card: { name: string } }[] }>("search_database", {
       query: { q: "magicien", lang: "fr", page: 0, pageSize: 10 },
     });
     expect(page.items.map((i) => i.card.name)).toEqual(["Magicien Sombre"]);

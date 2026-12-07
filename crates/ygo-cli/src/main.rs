@@ -13,8 +13,8 @@ use std::process::ExitCode;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use ygo_core::catalogue::{import as catalogue_import, search as catalogue};
 use ygo_core::collection::{cards, csv, saved_filters, search};
+use ygo_core::database::{import as database_import, search as database};
 use ygo_core::prices::{import as price_import, query as prices};
 use ygo_core::vocabulary::ImportStatus;
 use ygo_core::{AppError, Core, Home, history};
@@ -29,10 +29,10 @@ const USAGE: &str = "usage: ygo-cli <command> [args]
   ownership <number[] json>        archetypes | sets
   import <path> <merge|replace>    export <path>
   history [limit]                  undo | redo | rewind <changeId> | revert <changeId>
-  filters <MINE|CATALOGUE>         save-filter <SaveFilter json>   delete-filter <id>
-  catalogue-import <CatalogueImportRequest json>   (waits for the end; progress on stderr)
-  catalogue-status | catalogue-sets | catalogue-archetypes
-  catalogue-search <CatalogueQuery json>           card <passcode> <en|fr|de|it|es|pt>
+  filters <COLLECTION|DATABASE>    save-filter <SaveFilter json>   delete-filter <id>
+  database-import <DatabaseImportRequest json>    (waits for the end; progress on stderr)
+  database-status | database-sets | database-archetypes
+  database-search <DatabaseQuery json>            card <passcode> <en|fr|de|it|es|pt>
   price-import <PriceImportRequest json>           (waits for the end)
   card-prices <passcode>   best-prices <number[] json> [setCode]   prices-dump   (latest snapshot)";
 
@@ -112,8 +112,8 @@ fn run(core: &Core, command: &str, args: &[String]) -> Outcome {
         "filters" => out(saved_filters::list(db, json(&format!("\"{}\"", arg(0)?))?)),
         "save-filter" => out(saved_filters::save(db, json(&arg(0)?)?)),
         "delete-filter" => out(saved_filters::delete(db, &arg(0)?)),
-        "catalogue-import" => {
-            let started = match catalogue_import::start(core, json(&arg(0)?)?) {
+        "database-import" => {
+            let started = match database_import::start(core, json(&arg(0)?)?) {
                 Ok(job) => job,
                 Err(error) => return Ok(Err(error)),
             };
@@ -138,15 +138,15 @@ fn run(core: &Core, command: &str, args: &[String]) -> Outcome {
                 .collect::<Result<_, _>>()?;
             Ok(rows)
         })),
-        "catalogue-status" => out(catalogue_import::status(db)),
-        "catalogue-sets" => out(catalogue::sets(db)),
-        "catalogue-archetypes" => out(catalogue::archetypes(db)),
-        "catalogue-search" => out(catalogue::search(db, json(&arg(0)?)?)),
+        "database-status" => out(database_import::status(db)),
+        "database-sets" => out(database::sets(db)),
+        "database-archetypes" => out(database::archetypes(db)),
+        "database-search" => out(database::search(db, json(&arg(0)?)?)),
         "card" => {
             let passcode = arg(0)?
                 .parse()
                 .map_err(|_| "card: passcode must be a number".to_owned())?;
-            out(catalogue::card(
+            out(database::card(
                 db,
                 passcode,
                 json(&format!("\"{}\"", arg(1)?))?,
@@ -160,7 +160,7 @@ fn run(core: &Core, command: &str, args: &[String]) -> Outcome {
 fn wait(core: &Core, id: &str) -> Outcome {
     loop {
         std::thread::sleep(std::time::Duration::from_millis(500));
-        let job = catalogue_import::jobs(core, None)
+        let job = database_import::jobs(core, None)
             .into_iter()
             .find(|j| j.id == id)
             .expect("listed");

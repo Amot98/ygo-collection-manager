@@ -1,11 +1,11 @@
 import { $, browser, expect } from "@wdio/globals";
 
 /**
- * The phase-5 screens on the real core, through the interface only: first launch, catalogue
+ * The phase-5 screens on the real core, through the interface only: first launch, Database
  * import from the local upstream stand-in, a search in the Database, a card added with the form.
  */
 describe("the screens on the real application", () => {
-  it("imports the catalogue from the welcome dialog and follows it on the Data tab", async () => {
+  it("imports the database from the welcome dialog and follows it on the Data tab", async () => {
     await $("[role=dialog]").$("button*=Importer la Database").click();
     await expect($("h1=Paramètres")).toBeDisplayed();
     const task = $("article[aria-label=Database]");

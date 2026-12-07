@@ -56,7 +56,7 @@ export function CollectionSidebar() {
       onReset={() => go((s) => withoutFilters(s, COLLECTION_FILTER_KEYS))}
       saved={
         <SavedFilters
-          scope="MINE"
+          scope="COLLECTION"
           search={search}
           parse={parseCollectionSearch}
           onApply={(state) => go(() => state)}

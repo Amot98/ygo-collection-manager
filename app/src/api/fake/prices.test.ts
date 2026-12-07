@@ -24,7 +24,7 @@ describe("simulated prices", () => {
     expect(inLob?.setCode).toBe("LOB");
     const [cheapest] = await core.getBestPrices([46986414], null);
     expect(cheapest?.trendCents).toBe(Math.min(...prices.map((p) => p.trendCents ?? Infinity)));
-    const page = await core.searchCatalogue({ q: "46986414", lang: "en", page: 0, pageSize: 1 });
+    const page = await core.searchDatabase({ q: "46986414", lang: "en", page: 0, pageSize: 1 });
     expect(page.items[0]?.price?.trendCents).toBe(cheapest?.trendCents);
   });
 

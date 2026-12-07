@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { statValue } from "@/domain/vocabulary";
 
 describe("statValue", () => {
-  it("prints « ? » for the catalogue's -1 and for a missing value", () => {
+  it("prints « ? » for the database's -1 and for a missing value", () => {
     expect(statValue(-1)).toBe("?");
     expect(statValue(null)).toBe("?");
     expect(statValue(0)).toBe("0");

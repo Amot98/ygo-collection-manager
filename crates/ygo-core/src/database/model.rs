@@ -1,18 +1,18 @@
-//! The catalogue as stored, how upstream cards map onto it, and what the screens receive.
+//! The Database as stored, how upstream cards map onto it, and what the screens receive.
 
 use std::collections::BTreeMap;
 
 use serde::Serialize;
 use specta::Type;
 
-use crate::catalogue::upstream::{UpstreamCard, UpstreamTranslation};
-use crate::vocabulary::{Attribute, CardType, CatalogueRarity, Frame, Subtype};
+use crate::database::upstream::{UpstreamCard, UpstreamTranslation};
+use crate::vocabulary::{Attribute, CardType, DatabaseRarity, Frame, Subtype};
 
 /// Languages translations exist for; English is the cards' own text.
 pub const TRANSLATED: [&str; 5] = ["fr", "de", "it", "es", "pt"];
 pub const UNLIMITED: u8 = 3;
 
-/// One card as the catalogue stores it (English text).
+/// One card as the Database stores it (English text).
 #[derive(Debug, Clone, PartialEq)]
 pub struct CardRow {
     pub passcode: u32,
@@ -44,7 +44,7 @@ pub struct Translation {
 pub struct PrintingKey {
     pub passcode: u32,
     pub number: String,
-    pub rarity: CatalogueRarity,
+    pub rarity: DatabaseRarity,
 }
 
 /// YGOPRODeck's « ??? »: the stand-in for cards a player left unrevealed in a deck list, not a
@@ -53,7 +53,7 @@ const UNREVEALED_PLACEHOLDER: &str = "???";
 
 impl CardRow {
     /// Maps an upstream card; `None` when it has no id, name or recognisable frame (Rush Duel
-    /// and other formats this catalogue does not carry), or is the « ??? » placeholder.
+    /// and other formats this Database does not carry), or is the « ??? » placeholder.
     pub fn from_upstream(card: &UpstreamCard) -> Option<Self> {
         let frame = frame(card.frame_type.as_deref()?)?;
         let card_type = match card.typeline.as_deref() {
@@ -165,7 +165,7 @@ pub fn printings_by_set(cards: &[UpstreamCard]) -> BTreeMap<String, Vec<Printing
             let key = PrintingKey {
                 passcode,
                 number,
-                rarity: CatalogueRarity::from_label(
+                rarity: DatabaseRarity::from_label(
                     printing.set_rarity.as_deref().unwrap_or_default(),
                 ),
             };
@@ -201,7 +201,7 @@ pub fn translations(card: &UpstreamTranslation) -> BTreeMap<String, Translation>
         .collect()
 }
 
-/// A catalogue card in the requested language (falling back to English field by field).
+/// A Database card in the requested language (falling back to English field by field).
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Card {
@@ -313,7 +313,7 @@ mod tests {
             PrintingKey {
                 passcode: 46986414,
                 number: "006".into(),
-                rarity: CatalogueRarity::COMMON
+                rarity: DatabaseRarity::COMMON
             }
         );
     }

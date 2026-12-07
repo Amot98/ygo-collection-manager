@@ -20,7 +20,7 @@ champs sont en `camelCase` côté TypeScript.
   `VALIDATION`, jamais corrigée en silence. Une liste vide rend `[]`, une ressource unitaire absente
   `NOT_FOUND`.
 - **Identifiants** : lignes, changements, filtres, tâches = UUID en chaîne ; cartes = `passcode`
-  (entier positif, non vérifié contre le catalogue, qui peut être absent ou en retard) ; sets = code
+  (entier positif, non vérifié contre la Database, qui peut être absent ou en retard) ; sets = code
   en majuscules.
 - **Montants** : centimes entiers (`priceCents`, `trendCents`…).
 - **Dates** : ISO-8601 UTC.
@@ -91,7 +91,7 @@ les lignes puis importe. Dans les deux cas, **un seul** changement annulable de 
 
 | Commande | Entrée | Sortie |
 |---|---|---|
-| `list_saved_filters` | `{ scope: "MINE"\|"CATALOGUE" }` | `SavedFilter[]` |
+| `list_saved_filters` | `{ scope: "COLLECTION"\|"DATABASE" }` | `SavedFilter[]` |
 | `save_filter` | `{ scope, name (1–60, trim), state: unknown }` | `SavedFilter` (remplace un filtre du même nom) |
 | `delete_saved_filter` | `{ id }` | `SavedFilter` (supprimé, pour l'action Annuler du toast) |
 
@@ -109,23 +109,23 @@ les lignes puis importe. Dans les deux cas, **un seul** changement annulable de 
 `Change = { id, kind: ChangeKind, cardCount, summary? /* nom si 1 carte */, source? /* fichier
 CSV */, fields?: string[] /* champs modifiés, UPDATE et BULK_UPDATE */, undone, createdAt }`.
 
-### Catalogue 🌐
+### Database 🌐
 
 | Commande | Entrée | Sortie |
 |---|---|---|
-| `search_catalogue` | `{ q?, lang, page, pageSize, sort: Sort<CatalogueSortField>[], filters: CatalogueFilters }` | `Page<CatalogueItem>` |
+| `search_database` | `{ q?, lang, page, pageSize, sort: Sort<DatabaseSortField>[], filters: DatabaseFilters }` | `Page<DatabaseItem>` |
 | `autocomplete_cards` | `q, lang, limit (1–20)` | `CardSuggestion[]` |
 | `get_card` | `passcode, lang` | `CardDetail { card, printings (récentes d'abord), ownership }` |
 | `list_sets` | — | `SetSummary[] { code, name, totalCards, releaseDate? }` |
-| `list_catalogue_archetypes` | — | `string[]` |
-| `get_catalogue_status` | — | `{ sets, cards, lastFullImportAt?, lastFullImportDurationMs? }` |
+| `list_database_archetypes` | — | `string[]` |
+| `get_database_status` | — | `{ sets, cards, lastFullImportAt?, lastFullImportDurationMs? }` |
 
 ```ts
-type CatalogueFilters = { set?: string; rarity?: CatalogueRarity[]; ownership?: "any"|"owned"|"missing";
+type DatabaseFilters = { set?: string; rarity?: DatabaseRarity[]; ownership?: "any"|"owned"|"missing";
   limit?: (0|1|2)[]; frame?: Frame[]; attribute?: Attribute[]; type?: Type[]; subtype?: Subtype[];
   archetype?: string[]; extra?: boolean; minLevel?; maxLevel?; minAtk?; maxAtk?; minDef?; maxDef? }  // type → cardType
-type CatalogueItem = { card: Card; printingsCount; owned /* du set seulement avec le filtre set */;
-  printing?: { set, number, rarities: CatalogueRarity[] } /* avec le filtre set : une ligne par numéro */
+type DatabaseItem = { card: Card; printingsCount; owned /* du set seulement avec le filtre set */;
+  printing?: { set, number, rarities: DatabaseRarity[] } /* avec le filtre set : une ligne par numéro */
   price?: PrintingPrice /* base du set avec le filtre set, sinon la moins chère (« dès X € ») */ }
 type Card = { passcode; name; description; pendulumText?; frame; attribute?; type; subtypes;
   level?; atk?; def?; limit: 0|1|2|3; extra; archetype? }          // textes localisés
@@ -150,7 +150,7 @@ avgCents?, lowCents?, trendCents?, avg1Cents?, avg7Cents?, avg30Cents?, updatedA
 
 | Commande | Entrée | Sortie | Erreurs |
 |---|---|---|---|
-| `start_catalogue_import` | `{ scope: ImportScope, setCode?, passcode?, force }` | `ImportJob` | VALIDATION, IMPORT_RUNNING |
+| `start_database_import` | `{ scope: ImportScope, setCode?, passcode?, force }` | `ImportJob` | VALIDATION, IMPORT_RUNNING |
 | `cancel_import` | `jobId` | `ImportJob` | NOT_FOUND, IMPORT_NOT_CANCELLABLE |
 | `list_import_jobs` | `kind?: ImportKind` | `ImportJob[]` (20 dernières, récentes d'abord ; perdues au redémarrage, le dernier import complet réussi est persisté) | |
 | `inspect_price_file` | `path` | `{ kind: "PRICE_GUIDE"\|"SINGLES"\|"NON_SINGLES", createdAt?, rows }` | PRICE_FILE_UNREADABLE |

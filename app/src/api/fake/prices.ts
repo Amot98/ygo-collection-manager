@@ -1,5 +1,5 @@
 /**
- * Simulated Cardmarket prices: a deterministic price for every printing of the sample catalogue,
+ * Simulated Cardmarket prices: a deterministic price for every printing of the sample Database,
  * three snapshots of history, the base-printing / cheapest rules of the core, and file
  * recognition by name for the import's three slots.
  */
@@ -11,7 +11,7 @@ import type {
   SetSummary_Serialize as SetSummary,
 } from "@/bindings";
 import { CoreError } from "@/api/core";
-import type { FakeCatalogueCard } from "@/api/fake/catalogueFixtures";
+import type { FakeDatabaseCard } from "@/api/fake/databaseFixtures";
 
 const SNAPSHOTS = [
   "2026-09-30T01:00:00.000000Z",
@@ -24,7 +24,7 @@ export class FakePrices {
   private snapshots: string[];
 
   constructor(
-    private readonly cards: () => FakeCatalogueCard[],
+    private readonly cards: () => FakeDatabaseCard[],
     private readonly sets: () => SetSummary[],
     empty = false,
   ) {
@@ -94,7 +94,7 @@ export class FakePrices {
     return { kind, createdAt: "2026-10-31T01:12:09+0100", rows: kind === "NON_SINGLES" ? 4_812 : 98_233 };
   }
 
-  private price(card: FakeCatalogueCard, setCode: string, rarity: string, index: number): PrintingPrice {
+  private price(card: FakeDatabaseCard, setCode: string, rarity: string, index: number): PrintingPrice {
     const base = ((card.passcode % 997) + 25) * (RARITY_FACTOR[rarity] ?? 4);
     const trend = (snapshot: number) => Math.round(base * (1 + 0.08 * snapshot - 0.03 * index));
     const latest = this.snapshots.length - 1;

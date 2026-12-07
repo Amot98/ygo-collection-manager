@@ -15,7 +15,7 @@ import { useTranslation } from "react-i18next";
 import {
   isRunning,
   useAppInfo,
-  useCatalogueStatus,
+  useDatabaseStatus,
   useCollectionSummary,
   useHistory,
   useImportJobs,
@@ -144,7 +144,7 @@ function SpaceSwitch() {
   const { t } = useTranslation();
   const format = useFormat();
   const summary = useCollectionSummary();
-  const status = useCatalogueStatus();
+  const status = useDatabaseStatus();
   const space = useSpace();
   const item = (active: boolean) =>
     cn(
@@ -256,18 +256,18 @@ function TopBar() {
   const history = useHistory();
   const undo = useUndo();
   const redo = useRedo();
-  const status = useCatalogueStatus();
+  const status = useDatabaseStatus();
   const pending = undo.isPending || redo.isPending;
   const canUndo = Boolean(history.data?.canUndo) && !pending;
   const canRedo = Boolean(history.data?.canRedo) && !pending;
   useUndoShortcuts({ canUndo, canRedo });
-  const catalogueEmpty = status.data?.cards === 0;
+  const databaseEmpty = status.data?.cards === 0;
 
   return (
     <header className="flex h-topbar shrink-0 items-center gap-4 border-b border-border bg-background px-8">
       <div className="flex min-w-0 flex-1 items-center">
         {space === "collection" && <CollectionSearchField />}
-        {space === "database" && <DatabaseSearchField disabled={catalogueEmpty} />}
+        {space === "database" && <DatabaseSearchField disabled={databaseEmpty} />}
       </div>
       <div className="flex items-center gap-1 rounded-md border border-border p-1">
         <IconButton
@@ -290,7 +290,7 @@ function TopBar() {
           <History aria-hidden className="size-5" />
         </IconButton>
       </div>
-      <Button size="lg" onClick={() => openCardForm()} disabled={catalogueEmpty}>
+      <Button size="lg" onClick={() => openCardForm()} disabled={databaseEmpty}>
         <Plus aria-hidden className="size-5" />
         {t("topbar.addCard")}
       </Button>

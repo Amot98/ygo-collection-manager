@@ -2,7 +2,7 @@
  * What the interface knows about the wire vocabulary beyond its labels: short codes, tiers,
  * colour utilities, display orders. Labels are translated (`vocabulary.*.ts`); codes are not.
  */
-import type { Attribute, CatalogueRarity, CollectionRarity, Condition, Frame, Language } from "@/bindings";
+import type { Attribute, DatabaseRarity, CollectionRarity, Condition, Frame, Language } from "@/bindings";
 
 export const CONDITIONS: readonly Condition[] = ["MT", "NM", "EX", "GD", "LP", "PL", "PO"];
 export const LANGUAGES: readonly Language[] = ["FR", "EN", "DE", "IT", "ES", "PT"];
@@ -32,7 +32,7 @@ export const MONSTER_FRAMES: readonly Frame[] = [
 ];
 export const ATTRIBUTES: readonly Attribute[] = ["DARK", "LIGHT", "EARTH", "WATER", "FIRE", "WIND", "DIVINE"];
 
-type Rarity = CollectionRarity | CatalogueRarity;
+type Rarity = CollectionRarity | DatabaseRarity;
 
 /** Rarities in the order a player reads them, common to rarest. */
 export const RARITIES: readonly Rarity[] = [
@@ -163,7 +163,7 @@ export const cardmarketUrl = (name: string) =>
   `https://www.cardmarket.com/fr/YuGiOh/Products/Search?searchString=${encodeURIComponent(name)}`;
 
 /**
- * An ATK or DEF as printed: the catalogue (YGOPRODeck) stores the printed « ? » as -1, and a
+ * An ATK or DEF as printed: the Database (YGOPRODeck) stores the printed « ? » as -1, and a
  * monster without a value shows « ? » too.
  */
 export const statValue = (value: number | null | undefined) =>

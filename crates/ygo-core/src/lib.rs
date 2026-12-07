@@ -5,8 +5,8 @@
 //! them unchanged.
 
 pub mod backup;
-pub mod catalogue;
 pub mod collection;
+pub mod database;
 pub mod error;
 pub mod history;
 pub mod home;
@@ -24,7 +24,7 @@ use std::sync::{Arc, OnceLock, RwLock};
 use serde::Serialize;
 use specta::Type;
 
-use catalogue::upstream::{Http, Upstream};
+use database::upstream::{Http, Upstream};
 pub use error::{AppError, AppResult, ErrorCode};
 pub use home::Home;
 use imports::job::{ImportLock, JobSink, JobStore};
@@ -48,7 +48,7 @@ pub struct Core {
 #[derive(Default)]
 pub(crate) struct Imports {
     pub jobs: JobStore,
-    pub catalogue: Arc<ImportLock>,
+    pub database: Arc<ImportLock>,
     pub prices: Arc<ImportLock>,
     pub sink: RwLock<Option<JobSink>>,
 }
@@ -74,7 +74,7 @@ impl Core {
         Self::open_with(home, Upstream::default())
     }
 
-    /// Like [`Core::open`], reading the catalogue from `upstream` (tests point it at a local
+    /// Like [`Core::open`], reading the Database from `upstream` (tests point it at a local
     /// server).
     pub fn open_with(home: Home, upstream: Upstream) -> AppResult<Self> {
         let database = home.database_file();

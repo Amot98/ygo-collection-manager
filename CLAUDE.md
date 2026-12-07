@@ -8,7 +8,7 @@ installer, one window, one folder of data. No browser, no local HTTP server, no 
 The parts, two of them with their own `CLAUDE.md`:
 
 - [`crates/ygo-core/`](crates/ygo-core/CLAUDE.md) — everything the application knows (collection,
-  catalogue, prices, journal, imports, SQLite), in Rust, **with no dependency on a window**.
+  Database, prices, journal, imports, SQLite), in Rust, **with no dependency on a window**.
 - [`app/`](app/CLAUDE.md) — the React interface shown in the window.
 - `src-tauri/` — the Tauri 2 shell: one command per core operation, the artwork protocol, the
   plugins (dialog, opener, updater, window state, single instance, log). Commands do no work of
@@ -107,6 +107,6 @@ process.
 ## Known gaps
 
 - **macOS and Linux**: no installer, not run on those systems yet.
-- **The catalogue is downloaded** from YGOPRODeck and YAML Yugi: a first launch needs a network
+- **The Database is downloaded** from YGOPRODeck and YAML Yugi: a first launch needs a network
   connection and a few minutes.
 - **Unsigned installers** (see above).

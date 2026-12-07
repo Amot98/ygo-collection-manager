@@ -1,6 +1,6 @@
 # ygo-core
 
-Everything the application knows, as a library: collection, catalogue, prices, undo journal,
+Everything the application knows, as a library: collection, Database, prices, undo journal,
 imports, preferences, all over one SQLite file. **No dependency on Tauri or any window** — that
 is the boundary that lets every rule here run in `cargo test`, and `ygo-cli` reuse them unchanged.
 `src-tauri` is a thin layer of commands over [`Core`](src/lib.rs).
@@ -9,10 +9,10 @@ is the boundary that lets every rule here run in `cargo test`, and `ygo-cli` reu
 
 | Module | What it owns |
 |---|---|
-| `storage/` | `Db`: **one writer connection, a pool of readers** (`Db::write` runs a transaction, `Db::read` a reader), WAL, pragmas, the SQL function `fold`, migrations (`V1__schema.sql`, `V2__…`) |
+| `storage/` | `Db`: **one writer connection, a pool of readers** (`Db::write` runs a transaction, `Db::read` a reader), WAL, pragmas, the SQL function `fold`, migrations (`V1__schema.sql`, `V2__…`, `V4__rename_catalogue_to_database.sql`…) |
 | `collection/` | rows (`cards.rs`: add with merge, update with optimistic version, bulk, delete), search (`search.rs`: FTS5 + filters + multi-key sort + pagination + totals), CSV both ways (`csv.rs`), saved filters |
 | `history/` | the state-based journal: every change stores the rows before and after; undo, redo, rewind, revert; 100 changes kept |
-| `catalogue/` | the import pipeline `SETS → CARDS → TRANSLATIONS → IMAGES` (+ `BANLIST`) from `upstream.rs`, search in every card language, sets, archetypes |
+| `database/` | the import pipeline `SETS → CARDS → TRANSLATIONS → IMAGES` (+ `BANLIST`) from `upstream.rs`, search in every card language, sets, archetypes |
 | `prices/` | Cardmarket exports read in place (`files.rs`), the ported resolvers (`names.rs`, `resolvers.rs`), snapshots (12 kept), per-card and best prices (`query.rs`) |
 | `imports/` | the job registry: one import per kind, stages with progress, cancellation, the sink that pushes each state to the window |
 | `images.rs` | artwork on demand: served from `~/.ygo/images`, downloaded once when missing |
@@ -36,7 +36,7 @@ is the boundary that lets every rule here run in `cargo test`, and `ygo-cli` reu
   (`passcode * 8 + language slot`), written in the same transaction as the rows: there is no read
   model to rebuild.
 - **Imports run on their own thread** (blocking `reqwest`, streamed JSON, size caps) and report
-  through the job registry; they are resumable — a stopped catalogue import keeps what it wrote.
+  through the job registry; they are resumable — a stopped Database import keeps what it wrote.
 - **Behaviour decided by the owner is written down.** Decisions (D1–D13) and deliberate choices
   (one-letter words ignored, absent values sorted last, Overframe rarities folded…) are in
   `docs/ARCHITECTURE.md`. Do not "fix" one silently: change the document with it.

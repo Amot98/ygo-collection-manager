@@ -1,3 +1,3 @@
-//! Long-running imports (catalogue, prices): jobs, locks, progress.
+//! Long-running imports (Database, prices): jobs, locks, progress.
 
 pub mod job;

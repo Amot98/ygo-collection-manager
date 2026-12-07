@@ -35,7 +35,7 @@ Choix de comportement à connaître :
 - **Raretés amont** : une étiquette inconnue de la table d'alias est reconnue si elle épelle une
   constante (`Gold Secret Rare` → `GOLD_SECRET_RARE`), sinon `UNKNOWN`. Les impressions Overframe
   comptent comme Ultra Rare et Starlight Rare.
-- **Catalogue** : la carte « ??? » de YGOPRODeck (cartes non révélées des decklists) n'est pas
+- **Database** : la carte « ??? » de YGOPRODeck (cartes non révélées des decklists) n'est pas
   importée.
 - **Rapprochement des prix** : à égalité, l'ordre des candidats est alphabétique, pour un résultat
   reproductible d'un import à l'autre.
@@ -83,7 +83,7 @@ crates/ygo-core/src/
   text.rs                     normalisation (minuscules + suppression des diacritiques), découpage de requête
   collection/                 lignes, fusion, recherche, totaux, possession, CSV, filtres enregistrés
   history/                    journal par états : record, undo, redo, rewind, revert, prune
-  catalogue/                  import (sets, cartes, traductions, illustrations, banlist), recherche
+  database/                   import (sets, cartes, traductions, illustrations, banlist), recherche
   prices/                     fichiers Cardmarket, rapprochement, instantanés, requêtes
   imports/                    registre des tâches, étapes, verrou, annulation
   images.rs                   cache, téléchargement à la demande
@@ -96,14 +96,15 @@ src-tauri/src/
 app/                          l'interface (voir app/CLAUDE.md et DESIGN.md)
 ```
 
-Dépendances internes à sens unique : `history → collection`, `prices → catalogue`,
-`collection → catalogue` (lecture seule, pour prix et impressions), tout le monde → `storage`.
+Dépendances internes à sens unique : `history → collection`, `prices → database`,
+`collection → database` (lecture seule, pour prix et impressions), tout le monde → `storage`.
 
 ## 5. Schéma SQLite
 
 Migrations dans `crates/ygo-core/src/storage/migrations/`, en ajout seulement : `V1__schema.sql`
-(base), `V2__change_fields.sql` (champs modifiés par un changement), `V3__…` (nettoyage du
-catalogue et des raretés).
+(base), `V2__change_fields.sql` (champs modifiés par un changement), `V3__…` (nettoyage de
+la Database et des raretés), `V4__rename_catalogue_to_database.sql` (le catalogue devient la
+Database : table `database_imports`, portées des filtres enregistrés `COLLECTION` et `DATABASE`).
 
 Connexion : `journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`, `synchronous=NORMAL`.
 Fonction SQL `fold(text)` enregistrée sur chaque connexion (minuscules + suppression des
@@ -197,7 +198,7 @@ create table set_cards (
 );
 create index idx_set_cards_passcode on set_cards (passcode);
 
-create table catalogue_imports (source text primary key, completed_at text not null, duration_ms integer);
+create table database_imports (source text primary key, completed_at text not null, duration_ms integer);
 
 create table price_snapshots (
   id integer primary key, imported_at text not null, export_created_at text,
@@ -239,7 +240,7 @@ version plus récente de l'application refuse de s'ouvrir avec `DATABASE_TOO_NEW
   caractères devient `"mot"*` sur la colonne `name`, combinés en ET. Filtre commentaire : même
   découpage sur `comment`. Totaux (`Σ quantité`, valeur déclarée, valeur estimée) calculés par la
   même requête filtrée, sans pagination.
-- **Recherche catalogue** : idem sur `cards_fts`, langue demandée **ou** anglais, le nom traduit
+- **Recherche Database** : idem sur `cards_fts`, langue demandée **ou** anglais, le nom traduit
   pesant double (`bm25` pondéré) ; `"nom exact"` → égalité sur `fold(name)`. Tri `NAME` sur le nom
   de la langue demandée, repli anglais.
 - **Tris** : liste de `(champ, sens)` ; absents en dernier dans les deux sens ; départage final
@@ -248,7 +249,7 @@ version plus récente de l'application refuse de s'ouvrir avec `DATABASE_TOO_NEW
   aucune plage ATK/DEF des filtres et se trient en dernier dans les deux sens, avant les cartes
   sans ATK/DEF (magies, pièges).
 - **Imports** : un verrou par type d'import, pris par la commande, libéré par un garde `Drop` dans
-  la tâche, quoi qui la termine. Tâches en mémoire (20 dernières). Un import de catalogue arrêté
+  la tâche, quoi qui la termine. Tâches en mémoire (20 dernières). Un import de la Database arrêté
   garde ce qu'il a écrit.
 - **Prix** : rien dans un export Cardmarket ne porte un passcode ni un code de set ; la seule
   jointure est le nom anglais. Deux passes : les extensions Cardmarket sont rapprochées des sets
@@ -296,7 +297,7 @@ version plus récente de l'application refuse de s'ouvrir avec `DATABASE_TOO_NEW
 - **Tri multiple** : rang 1, 2… depuis le menu de tri ou Maj+clic sur un en-tête.
 - **Formulaire** : « Ajouter » ferme, « Ajouter et continuer » garde le preset pour la carte
   suivante ; prix rapides fixes (0,10 → 10 €) et « Utiliser ce prix » quand un prix du marché
-  existe. Le set accepte un code libre : le catalogue peut être incomplet.
+  existe. Le set accepte un code libre : la Database peut être incomplète.
 
 Le détail visuel et les règles de style sont dans `DESIGN.md`.
 
