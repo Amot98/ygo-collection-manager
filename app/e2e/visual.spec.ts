@@ -63,6 +63,21 @@ test.describe("screens look like they did", () => {
     await expect(page).toHaveScreenshot("collection-stats.png");
   });
 
+  test("collection statistics as a ring and columns", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("radio", { name: "Statistiques" }).click();
+    await page
+      .getByRole("group", { name: "Graphique : Rareté" })
+      .getByRole("button", { name: "Camembert" })
+      .click();
+    await page
+      .getByRole("group", { name: "Graphique : Langue" })
+      .getByRole("button", { name: "Histogramme" })
+      .click();
+    await expect(page.getByRole("list", { name: "Rareté, en exemplaires" })).toContainText("autres");
+    await expect(page).toHaveScreenshot("collection-stats-charts.png");
+  });
+
   test("card form", async ({ page }) => {
     await openApp(page);
     await page.getByRole("button", { name: "Ajouter une carte" }).click();

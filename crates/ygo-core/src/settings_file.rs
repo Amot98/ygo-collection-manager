@@ -1,6 +1,6 @@
 //! The preferences as a file the user keeps or takes to another computer: interface and card
 //! languages, mode, active theme, the start-up update check, the automatic backup folder (or that
-//! it is off), the themes and the saved filters.
+//! it is off), the chart of each collection statistic, the themes and the saved filters.
 //!
 //! Importing a file **replaces** all of these in one transaction: what the file holds is how the
 //! application was when it was exported. The card form's remembered values and the welcome
@@ -16,7 +16,7 @@ use specta::Type;
 use crate::collection::csv::write_whole;
 use crate::collection::{saved_filters, store};
 use crate::error::{AppError, AppResult, ErrorCode, FieldError};
-use crate::settings::{self, CardLanguage, ThemeMode, UiLanguage};
+use crate::settings::{self, CardLanguage, StatsCharts, ThemeMode, UiLanguage};
 use crate::storage::Db;
 use crate::themes::{self, ThemeLibrary};
 use crate::vocabulary::FilterScope;
@@ -56,6 +56,9 @@ struct Preferences {
     check_updates: bool,
     /// `null`: the automatic backup is off.
     backup_dir: Option<String>,
+    /// Absent from files written before it existed: every chart as bars.
+    #[serde(default)]
+    stats_charts: StatsCharts,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -119,6 +122,7 @@ pub fn export(db: &Db, path: &Path) -> AppResult<SettingsExport> {
                 theme: preferences.theme,
                 check_updates: preferences.check_updates,
                 backup_dir: preferences.backup_dir,
+                stats_charts: preferences.stats_charts,
             },
             themes: library,
             saved_filters,
@@ -181,6 +185,7 @@ pub fn import(db: &Db, path: &Path) -> AppResult<SettingsImport> {
         current.theme = theme;
         current.check_updates = preferences.check_updates;
         current.backup_dir = backup_dir;
+        current.stats_charts = preferences.stats_charts;
         themes::write(tx, &library)?;
         settings::write(tx, &current)?;
 
@@ -325,6 +330,11 @@ mod tests {
                 check_updates: Some(false),
                 backup_dir: Some(Some(backup_dir.display().to_string())),
                 welcome_seen: Some(true),
+                stats_charts: Some(StatsCharts {
+                    rarity: settings::ChartKind::Pie,
+                    archetype: settings::ChartKind::Columns,
+                    ..Default::default()
+                }),
                 ..Default::default()
             },
         )
@@ -341,6 +351,7 @@ mod tests {
         );
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.contains(r#""format": "ygo-settings""#));
+        assert!(text.contains(r#""rarity": "pie""#), "the charts travel");
         assert!(
             text.contains(r#""rarity": ["#),
             "filter states are JSON, not text"
@@ -405,6 +416,11 @@ mod tests {
         assert_eq!(
             imported.settings.theme, "darkMagician",
             "an unknown theme falls back"
+        );
+        assert_eq!(
+            imported.settings.stats_charts,
+            StatsCharts::default(),
+            "a file without charts: every chart as bars"
         );
     }
 

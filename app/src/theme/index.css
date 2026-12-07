@@ -78,6 +78,17 @@
   --color-attribute-fire: var(--ygo-attribute-fire);
   --color-attribute-wind: var(--ygo-attribute-wind);
   --color-attribute-divine: var(--ygo-attribute-divine);
+
+  /* Chart parts, in order (domain.chart): same in every theme, stepped per mode. */
+  --color-chart-1: var(--ygo-chart-1);
+  --color-chart-2: var(--ygo-chart-2);
+  --color-chart-3: var(--ygo-chart-3);
+  --color-chart-4: var(--ygo-chart-4);
+  --color-chart-5: var(--ygo-chart-5);
+  --color-chart-6: var(--ygo-chart-6);
+  --color-chart-7: var(--ygo-chart-7);
+  --color-chart-8: var(--ygo-chart-8);
+  --color-chart-other: var(--ygo-chart-other);
   --color-rarity-silver: var(--ygo-rarity-silver);
   --color-rarity-blue: var(--ygo-rarity-blue);
 

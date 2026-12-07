@@ -49,6 +49,31 @@ pub enum ThemeMode {
     Light,
 }
 
+/// How a statistic of the collection is drawn (D18).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "lowercase")]
+pub enum ChartKind {
+    /// Horizontal bars, one line per part.
+    #[default]
+    Bars,
+    /// Vertical bars side by side.
+    Columns,
+    /// A ring divided into the parts, with its legend.
+    Pie,
+}
+
+/// The chart each statistic of Ma collection › Statistiques is drawn as. A statistic absent from
+/// what was stored reads as bars.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase", default)]
+pub struct StatsCharts {
+    pub rarity: ChartKind,
+    pub language: ChartKind,
+    pub condition: ChartKind,
+    pub set: ChartKind,
+    pub archetype: ChartKind,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -67,6 +92,9 @@ pub struct Settings {
     /// The folder the collection is backed up to as CSV ([`crate::backup`]); `None`: off.
     #[serde(default)]
     pub backup_dir: Option<String>,
+    /// Bars for every statistic unless chosen otherwise.
+    #[serde(default)]
+    pub stats_charts: StatsCharts,
 }
 
 fn enabled() -> bool {
@@ -85,6 +113,7 @@ impl Default for Settings {
             welcome_seen: false,
             check_updates: true,
             backup_dir: None,
+            stats_charts: StatsCharts::default(),
         }
     }
 }
@@ -124,6 +153,8 @@ pub struct SettingsPatch {
     #[serde(default, with = "double_option")]
     #[specta(optional, type = Option<String>)]
     pub backup_dir: Option<Option<String>>,
+    /// Replaces every statistic's chart at once.
+    pub stats_charts: Option<StatsCharts>,
 }
 
 const KEY: &str = "preferences";
@@ -168,6 +199,9 @@ pub fn update(db: &Db, patch: SettingsPatch) -> AppResult<Settings> {
         }
         if let Some(value) = patch.backup_dir {
             settings.backup_dir = value;
+        }
+        if let Some(value) = patch.stats_charts {
+            settings.stats_charts = value;
         }
         write(tx, &settings)?;
         Ok(settings)
@@ -233,6 +267,21 @@ mod tests {
         let settings: Settings = serde_json::from_str(stored).unwrap();
         assert!(settings.check_updates);
         assert_eq!(settings.ui_language, UiLanguage::En);
+        assert_eq!(
+            settings.stats_charts,
+            StatsCharts::default(),
+            "every chart as bars"
+        );
+
+        let partial: StatsCharts = serde_json::from_str(r#"{"set":"pie"}"#).unwrap();
+        assert_eq!(
+            partial,
+            StatsCharts {
+                set: ChartKind::Pie,
+                ..Default::default()
+            },
+            "a statistic left out reads as bars"
+        );
     }
 
     #[test]
@@ -259,6 +308,15 @@ mod tests {
             crate::ErrorCode::Validation,
             "a theme that does not exist is refused"
         );
+
+        let charts: SettingsPatch = serde_json::from_str(
+            r#"{"statsCharts":{"rarity":"pie","language":"columns","condition":"bars","set":"bars","archetype":"pie"}}"#,
+        )
+        .unwrap();
+        let charted = update(&db, charts).unwrap();
+        assert_eq!(charted.stats_charts.rarity, ChartKind::Pie);
+        assert_eq!(charted.stats_charts.language, ChartKind::Columns);
+        assert_eq!(get(&db).unwrap().stats_charts, charted.stats_charts, "kept");
 
         let clear: SettingsPatch = serde_json::from_str(r#"{"formPreset":null}"#).unwrap();
         let cleared = update(&db, clear).unwrap();

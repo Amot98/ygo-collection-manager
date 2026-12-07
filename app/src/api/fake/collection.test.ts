@@ -142,13 +142,22 @@ describe("simulated collection", () => {
     const core = createFakeCore({ files });
     await core.saveFilter({ scope: "COLLECTION", name: "Ultras", state: '{"q":"x"}' });
     await core.updateSettings({ mode: "light", backupDir: "Z:/ailleurs" });
+    await core.updateSettings({ statsCharts: { rarity: "pie", set: "columns" } });
     expect(await core.exportSettings("C:/out/s.json")).toEqual({ themes: 1, savedFilters: 1 });
+    expect(files.get("C:/out/s.json")).toContain('"rarity": "pie"');
 
-    await core.updateSettings({ mode: "dark" });
+    await core.updateSettings({ mode: "dark", statsCharts: {} });
     await core.saveFilter({ scope: "COLLECTION", name: "Autre", state: "{}" });
     const imported = await core.importSettings("C:/out/s.json");
     expect(imported).toMatchObject({ themes: 1, savedFilters: 1, backupDirMissing: "Z:/ailleurs" });
     expect(imported.settings).toMatchObject({ mode: "light", backupDir: null });
+    expect(imported.settings.statsCharts).toEqual({
+      rarity: "pie",
+      language: "bars",
+      condition: "bars",
+      set: "columns",
+      archetype: "bars",
+    });
     expect((await core.listSavedFilters("COLLECTION")).map((f) => f.name)).toEqual(["Ultras"]);
 
     files.set("C:/out/other.json", '{"a":1}');

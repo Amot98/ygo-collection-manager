@@ -29,7 +29,7 @@ type SettingsFile = {
   preferences?: Pick<
     Settings,
     "uiLanguage" | "cardLanguage" | "mode" | "theme" | "checkUpdates" | "backupDir"
-  >;
+  > & { statsCharts?: Partial<Settings["statsCharts"]> };
   themes?: ThemeLibrary;
   savedFilters?: { scope: FilterScope; name: string; state: unknown; createdAt?: string }[];
 };
@@ -67,6 +67,15 @@ export type FakeCoreOptions = {
   themes?: CustomTheme[];
 };
 
+/** Every statistic as bars, as the core reads a missing one. */
+export const DEFAULT_STATS_CHARTS: Settings["statsCharts"] = {
+  rarity: "bars",
+  language: "bars",
+  condition: "bars",
+  set: "bars",
+  archetype: "bars",
+};
+
 export const DEFAULT_SETTINGS: Settings = {
   uiLanguage: "fr",
   cardLanguage: "fr",
@@ -76,6 +85,7 @@ export const DEFAULT_SETTINGS: Settings = {
   welcomeSeen: true,
   checkUpdates: true,
   backupDir: null,
+  statsCharts: DEFAULT_STATS_CHARTS,
 };
 
 export type FakeCore = CoreApi & { readonly collection: FakeCollection; readonly database: FakeDatabase };
@@ -177,6 +187,7 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
         theme: settings.theme,
         checkUpdates: settings.checkUpdates,
         backupDir: settings.backupDir,
+        statsCharts: settings.statsCharts,
       },
       themes: library,
       savedFilters,
@@ -226,6 +237,7 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
       theme: themes.exists(p.theme) ? p.theme : (themes.available()[0] ?? "darkMagician"),
       checkUpdates: p.checkUpdates,
       backupDir: missing ? null : p.backupDir,
+      statsCharts: { ...DEFAULT_STATS_CHARTS, ...p.statsCharts },
     };
     return {
       settings,
@@ -254,7 +266,8 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
         for (const [key, value] of Object.entries(patch) as [keyof Settings, unknown][]) {
           if (value === undefined) continue;
           if (value === null && key !== "formPreset" && key !== "backupDir") continue;
-          (next as Record<string, unknown>)[key] = value;
+          (next as Record<string, unknown>)[key] =
+            key === "statsCharts" ? { ...DEFAULT_STATS_CHARTS, ...(value as object) } : value;
         }
         settings = next;
         return settings;

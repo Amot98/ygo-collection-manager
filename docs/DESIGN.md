@@ -162,7 +162,17 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   afficher ». Un libellé filtre la collection sur cette part et reste dans les statistiques ;
   « Sans archétype » et « autres » ne filtrent pas. Les barres sont décoratives : chaque liste est
   nommée (« Rareté, en exemplaires ») et chaque ligne porte ses chiffres. Pas de tri, de pagination
-  ni de sélection.
+  ni de sélection. Chaque panneau choisit son graphique (trois boutons-icônes pressables en
+  en-tête, « Graphique : Rareté »), gardé dans les préférences : **Barres** (ci-dessus),
+  **Histogramme** (colonnes d'une teinte, part au-dessus, montant et code dessous, nom complet en
+  titre et pour les lecteurs d'écran), **Camembert** (anneau aux couleurs `domain.chart` dans
+  l'ordre du panneau, jamais recyclées : au-delà de 8 parts, les 7 plus grandes gardent leur
+  couleur et le reste devient une part grise « N autres » ; 2 px de surface entre deux parts ; total
+  au centre ; légende à côté avec pastille, nom, montant et part — c'est elle qui porte les
+  chiffres, l'anneau est décoratif ; survoler une part ou sa ligne estompe les autres).
+  `domain.chart` : les 8 teintes de référence de la méthode dataviz, une marche par mode, vérifiées
+  (séparation daltonisme ≥ 10, vision normale ≥ 20) sur le papier des deux modes ; en clair, 4
+  teintes sont sous 3:1, d'où la légende chiffrée.
 - **Ma collection — galerie** : illustration, quantité et sélection en surimpression, nom, set,
   prix, puces métier. Mêmes sélection, tri et filtres.
 - **Sélection** : la barre d'outils devient une barre contextuelle (« n exemplaires · valeur ») avec

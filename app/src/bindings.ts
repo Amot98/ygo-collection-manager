@@ -407,6 +407,15 @@ export type Change_Serialize = {
 	createdAt: string,
 };
 
+/**  How a statistic of the collection is drawn (D18). */
+export type ChartKind = 
+/**  Horizontal bars, one line per part. */
+"bars" | 
+/**  Vertical bars side by side. */
+"columns" | 
+/**  A ring divided into the parts, with its legend. */
+"pie";
+
 export type CollectionBreakdown = CollectionBreakdown_Serialize | CollectionBreakdown_Deserialize;
 
 export type CollectionBreakdown_Deserialize = {
@@ -1281,6 +1290,8 @@ export type SettingsPatch_Deserialize = {
 	checkUpdates?: boolean | null,
 	/**  A folder that exists, or `null` to turn automatic backup off. */
 	backupDir?: string | null,
+	/**  Replaces every statistic's chart at once. */
+	statsCharts?: StatsCharts_Deserialize | null,
 };
 
 /**  A partial update: absent fields are left alone. `formPreset: null` clears the preset. */
@@ -1295,6 +1306,8 @@ export type SettingsPatch_Serialize = {
 	checkUpdates: boolean | null,
 	/**  A folder that exists, or `null` to turn automatic backup off. */
 	backupDir?: string | null,
+	/**  Replaces every statistic's chart at once. */
+	statsCharts: StatsCharts_Serialize | null,
 };
 
 export type Settings_Deserialize = {
@@ -1313,6 +1326,8 @@ export type Settings_Deserialize = {
 	checkUpdates?: boolean,
 	/**  The folder the collection is backed up to as CSV ([`crate::backup`]); `None`: off. */
 	backupDir?: string | null,
+	/**  Bars for every statistic unless chosen otherwise. */
+	statsCharts?: StatsCharts_Deserialize,
 };
 
 export type Settings_Serialize = {
@@ -1331,6 +1346,8 @@ export type Settings_Serialize = {
 	checkUpdates: boolean,
 	/**  The folder the collection is backed up to as CSV ([`crate::backup`]); `None`: off. */
 	backupDir: string | null,
+	/**  Bars for every statistic unless chosen otherwise. */
+	statsCharts: StatsCharts_Serialize,
 };
 
 export type Sort<F> = {
@@ -1364,6 +1381,36 @@ export type StageProgress_Serialize = {
 	done: number,
 	/**  Outcome tallies; the UI words each key under `data.stages.<STAGE>.<key>`. */
 	counts: { [key in string]: number },
+};
+
+/**
+ *  The chart each statistic of Ma collection › Statistiques is drawn as. A statistic absent from
+ *  what was stored reads as bars.
+ */
+export type StatsCharts = StatsCharts_Serialize | StatsCharts_Deserialize;
+
+/**
+ *  The chart each statistic of Ma collection › Statistiques is drawn as. A statistic absent from
+ *  what was stored reads as bars.
+ */
+export type StatsCharts_Deserialize = {
+	rarity?: ChartKind,
+	language?: ChartKind,
+	condition?: ChartKind,
+	set?: ChartKind,
+	archetype?: ChartKind,
+};
+
+/**
+ *  The chart each statistic of Ma collection › Statistiques is drawn as. A statistic absent from
+ *  what was stored reads as bars.
+ */
+export type StatsCharts_Serialize = {
+	rarity: ChartKind,
+	language: ChartKind,
+	condition: ChartKind,
+	set: ChartKind,
+	archetype: ChartKind,
 };
 
 export type Subtype = "FLIP" | "GEMINI" | "SPIRIT" | "TOON" | "TUNER" | "UNION";

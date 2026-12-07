@@ -218,6 +218,9 @@ const fr = {
     seeMissingIn: "Voir les manquantes de {{code}} dans la Database",
   },
   breakdown: {
+    chartOf: "Graphique : {{title}}",
+    kinds: { bars: "Barres", columns: "Histogramme", pie: "Camembert" },
+    ringTotal: "Total",
     underOnePercent: "< {{share}}",
     measure: "Compter en",
     copies: "Exemplaires",
@@ -457,7 +460,7 @@ const fr = {
   },
   settingsFile: {
     title: "Fichier de paramètres",
-    hint: "Un fichier JSON avec vos langues, le mode, vos thèmes et le thème actif, vos filtres enregistrés, la recherche de mises à jour au démarrage et le dossier de sauvegarde automatique (ou sa désactivation). Réimportez-le ici ou sur un autre ordinateur.",
+    hint: "Un fichier JSON avec vos langues, le mode, vos thèmes et le thème actif, vos filtres enregistrés, les graphiques des statistiques, la recherche de mises à jour au démarrage et le dossier de sauvegarde automatique (ou sa désactivation). Réimportez-le ici ou sur un autre ordinateur.",
     jsonFiles: "Fichier de paramètres JSON",
     defaultName: "ygo-parametres.json",
     export: "Exporter les paramètres",
@@ -467,7 +470,7 @@ const fr = {
     counts: "Thèmes : {{themes}} · filtres enregistrés : {{filters}}",
     confirmTitle: "Remplacer vos paramètres ?",
     confirmBody:
-      "Les langues, le mode, les thèmes, les filtres enregistrés, la recherche de mises à jour et le dossier de sauvegarde automatique deviennent ceux du fichier ; les actuels sont perdus, exportez-les d'abord pour les garder. La collection n'est pas touchée.",
+      "Les langues, le mode, les thèmes, les filtres enregistrés, les graphiques des statistiques, la recherche de mises à jour et le dossier de sauvegarde automatique deviennent ceux du fichier ; les actuels sont perdus, exportez-les d'abord pour les garder. La collection n'est pas touchée.",
     confirm: "Remplacer",
     failed: "Rien n'a été importé",
     tooNew: "Ce fichier vient d'une version plus récente de ygo. Installez la dernière version.",

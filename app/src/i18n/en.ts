@@ -214,6 +214,9 @@ const en: Messages = {
     seeMissingIn: "See the missing ones from {{code}} in the Database",
   },
   breakdown: {
+    chartOf: "Chart: {{title}}",
+    kinds: { bars: "Bars", columns: "Columns", pie: "Pie" },
+    ringTotal: "Total",
     underOnePercent: "< {{share}}",
     measure: "Count in",
     copies: "Copies",
@@ -453,7 +456,7 @@ const en: Messages = {
   },
   settingsFile: {
     title: "Settings file",
-    hint: "A JSON file with your languages, the mode, your themes and the active one, your saved filters, the update check at start-up and the automatic backup folder (or that it is off). Import it again here or on another computer.",
+    hint: "A JSON file with your languages, the mode, your themes and the active one, your saved filters, the statistics' charts, the update check at start-up and the automatic backup folder (or that it is off). Import it again here or on another computer.",
     jsonFiles: "JSON settings file",
     defaultName: "ygo-settings.json",
     export: "Export settings",
@@ -463,7 +466,7 @@ const en: Messages = {
     counts: "Themes: {{themes}} · saved filters: {{filters}}",
     confirmTitle: "Replace your settings?",
     confirmBody:
-      "The languages, mode, themes, saved filters, update check and automatic backup folder become the file's; the current ones are lost, so export them first to keep them. The collection is not touched.",
+      "The languages, mode, themes, saved filters, statistics' charts, update check and automatic backup folder become the file's; the current ones are lost, so export them first to keep them. The collection is not touched.",
     confirm: "Replace",
     failed: "Nothing was imported",
     tooNew: "This file comes from a newer version of ygo. Install the latest version.",

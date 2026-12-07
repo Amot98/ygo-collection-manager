@@ -220,4 +220,31 @@ test.describe("Ma collection", () => {
       page.getByRole("list", { name: "Langue, en valeur estimée" }).getByRole("listitem"),
     ).toHaveCount(1);
   });
+
+  test("each statistic is drawn as the chart chosen for it, and the choice is kept", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("radio", { name: "Statistiques" }).click();
+    const rarity = page.getByRole("group", { name: "Graphique : Rareté" });
+    await expect(rarity.getByRole("button", { name: "Barres" })).toHaveAttribute("aria-pressed", "true");
+    await rarity.getByRole("button", { name: "Camembert" }).click();
+    await expect(rarity.getByRole("button", { name: "Camembert" })).toHaveAttribute("aria-pressed", "true");
+    const legend = page.getByRole("list", { name: "Rareté, en exemplaires" });
+    await expect(legend.getByRole("listitem")).toHaveCount(8);
+    await expect(legend).toContainText("autres");
+
+    await page
+      .getByRole("group", { name: "Graphique : Set" })
+      .getByRole("button", { name: "Histogramme" })
+      .click();
+    await expect(page.getByRole("list", { name: "Set, en exemplaires" }).getByRole("listitem")).toHaveCount(
+      9,
+    );
+    await expectAccessible(page, "collection statistics as charts");
+
+    await page.getByRole("radio", { name: "Tableau" }).click();
+    await page.getByRole("radio", { name: "Statistiques" }).click();
+    await expect(
+      page.getByRole("group", { name: "Graphique : Rareté" }).getByRole("button", { name: "Camembert" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
 });

@@ -94,5 +94,16 @@ if (foil.length < 2) throw new Error("src/theme/tokens.json: rarity tier 4 needs
 lines.push(`  --ygo-rarity-foil: linear-gradient(120deg, ${foil.join(", ")});`);
 lines.push("}", "");
 
+// Chart colours: the same in every theme, one step per mode.
+const chart = required(domain.chart, "domain.chart");
+for (const mode of ["dark", "light"]) {
+  const slots = required(chart[mode], `domain.chart.${mode}`);
+  if (slots.length !== 8) throw new Error(`src/theme/tokens.json: domain.chart.${mode} needs 8 colours`);
+  lines.push(`[data-mode="${mode}"] {`);
+  slots.forEach((color, i) => lines.push(`  --ygo-chart-${i + 1}: ${color};`));
+  lines.push(`  --ygo-chart-other: ${required(chart.other?.[mode], `domain.chart.other.${mode}`)};`);
+  lines.push("}", "");
+}
+
 writeFileSync(outPath, lines.join("\n"));
 console.log(`tokens: wrote ${outPath}`);
