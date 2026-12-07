@@ -126,7 +126,7 @@ dans `app/src/components/domain/`, montrés dans toutes leurs variantes sur `/__
 
 | Composant | Rendu |
 |---|---|
-| `RarityBadge` | code (`UR`) avec le nom en infobulle, couleur du palier |
+| `RarityBadge` | code (`UR`) avec le nom en infobulle ; le badge imite la finition de la carte, une famille par finition du nom (neutre, argent, or, motif secret, carte entière), plus rempli à mesure que la rareté monte ; traitements dans `src/theme/rarity.css` |
 | `ConditionChip` | pastille de couleur + code (`NM`), nom complet en infobulle |
 | `LanguageTag` | drapeau + code (`FR`) |
 | `FirstEditionBadge` | « 1re » / « 1st », absent si édition illimitée |

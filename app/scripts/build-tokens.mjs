@@ -84,14 +84,6 @@ for (const [label, name] of Object.entries(ATTRIBUTES)) {
     `  --ygo-attribute-${name}: ${required(domain.attribute?.[label], `domain.attribute.${label}`)};`,
   );
 }
-// Rarity tiers are prose in tokens.json; the two plain colours and the foil gradient are spelt out.
-const tiers = required(domain.rarityTiers, "domain.rarityTiers");
-const hex = (text) => text.match(/#[0-9A-Fa-f]{6}/g) ?? [];
-lines.push(`  --ygo-rarity-silver: ${required(hex(tiers["1"])[0], "rarity tier 1 colour")};`);
-lines.push(`  --ygo-rarity-blue: ${required(hex(tiers["2"])[0], "rarity tier 2 colour")};`);
-const foil = hex(tiers["4"]);
-if (foil.length < 2) throw new Error("src/theme/tokens.json: rarity tier 4 needs its gradient colours");
-lines.push(`  --ygo-rarity-foil: linear-gradient(120deg, ${foil.join(", ")});`);
 lines.push("}", "");
 
 // Chart colours: the same in every theme, one step per mode.

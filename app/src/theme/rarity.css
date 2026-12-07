@@ -1,0 +1,213 @@
+/*
+ * Rarity badges (docs/DESIGN.md › Badges de rareté). Each badge imitates the card's finish:
+ * no effect, silver name, gold name, secret pattern, or the whole card shining. The intensity
+ * follows the rarity: outline → tinted fill → shining solid. The rainbow gradient is kept for the
+ * secret pattern. Same badges in every theme; a few colours change between dark and light so the
+ * code stays readable (AA). The code is always written: colour helps, it never replaces it.
+ *
+ * `RarityBadge` sets `data-rarity` to the wire enum; the size and shape are its own utilities.
+ */
+
+.rarity-badge {
+  --rarity-fill: var(--ygo-surface);
+  --rarity-rainbow: linear-gradient(120deg, #e06c9f, #e9c46a, #6fd3a8, #6fa8f0, #b49bf0);
+  --rarity-gold: linear-gradient(180deg, #f2cf6b, #c8912a);
+  --rarity-silver-text: #b9c1ce;
+  --rarity-silver-line: #8a94a6;
+  --rarity-gold-text: #e4bc5c;
+  --rarity-gold-line: rgba(217, 169, 58, 0.75);
+  --rarity-gold-tint: rgba(217, 169, 58, 0.13);
+  color: var(--ygo-fg);
+  border-color: var(--ygo-border);
+}
+
+[data-mode="light"] .rarity-badge {
+  --rarity-silver-text: #586273;
+  --rarity-silver-line: #a3acba;
+  --rarity-gold-text: #855f12;
+  --rarity-gold-line: #d9a93a;
+  --rarity-gold-tint: #fbf2db;
+}
+
+/* A gradient outline: the fill clipped to the padding box over the gradient on the border box. */
+.rarity-badge[data-rarity="SUPER_RARE"],
+.rarity-badge[data-rarity="SECRET_RARE"],
+.rarity-badge[data-rarity="PRISMATIC_SECRET_RARE"],
+.rarity-badge[data-rarity="PLATINUM_SECRET_RARE"],
+.rarity-badge[data-rarity="QUARTER_CENTURY_SECRET_RARE"],
+.rarity-badge[data-rarity="COLLECTOR_RARE"],
+.rarity-badge[data-rarity="GOLD_SECRET_RARE"],
+.rarity-badge[data-rarity="GRAND_MASTER_RARE"] {
+  --rarity-outline: var(--rarity-rainbow);
+  --rarity-pattern: linear-gradient(transparent, transparent);
+  border-color: transparent;
+  background:
+    var(--rarity-pattern) padding-box,
+    linear-gradient(var(--rarity-fill), var(--rarity-fill)) padding-box,
+    var(--rarity-outline) border-box;
+}
+
+/* ── Name without shine: neutrals and greys ─────────────────────────────── */
+
+.rarity-badge[data-rarity="COMMON"] {
+  color: var(--ygo-fg-secondary);
+}
+
+/* Starfoil: the card sparkles, the name does not. A scatter of light dots on silver. */
+.rarity-badge[data-rarity="FOIL_RARE"] {
+  border-style: dotted;
+  border-color: var(--rarity-silver-line);
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.4) 0.6px, transparent 1.1px) 0 0 / 4px 4px,
+    rgba(154, 164, 181, 0.22);
+}
+[data-mode="light"] .rarity-badge[data-rarity="FOIL_RARE"] {
+  background:
+    radial-gradient(circle, rgba(88, 98, 115, 0.35) 0.6px, transparent 1.1px) 0 0 / 4px 4px,
+    #eef1f5;
+}
+
+/* Super: neutral text, cold iridescent outline (silver → blue → lilac): only the art shines. */
+.rarity-badge[data-rarity="SUPER_RARE"] {
+  --rarity-outline: linear-gradient(120deg, #d3d9e3, #6fa8f0, #b49bf0);
+}
+
+/* ── Silver name ────────────────────────────────────────────────────────── */
+
+.rarity-badge[data-rarity="RARE"] {
+  color: var(--rarity-silver-text);
+  border-color: var(--rarity-silver-line);
+}
+
+/* Ghost: translucent silvery white with a diffuse halo. */
+.rarity-badge[data-rarity="GHOST_RARE"] {
+  color: #f3f6fb;
+  border-color: rgba(230, 236, 245, 0.7);
+  background: rgba(230, 236, 245, 0.14);
+  box-shadow: 0 0 6px rgba(220, 230, 245, 0.45);
+}
+[data-mode="light"] .rarity-badge[data-rarity="GHOST_RARE"] {
+  color: #475265;
+  border-color: #c3ccd8;
+  background: #edf1f7;
+  box-shadow: 0 0 5px rgba(130, 150, 185, 0.45);
+}
+
+/* ── Gold name: the gold rises in intensity ─────────────────────────────── */
+
+.rarity-badge[data-rarity="ULTRA_RARE"] {
+  color: var(--rarity-gold-text);
+  border-color: var(--rarity-gold-line);
+  background: var(--rarity-gold-tint);
+}
+
+/* Ultimate: antique gold in relief, an inner bevel and a shadow under the text. */
+.rarity-badge[data-rarity="ULTIMATE_RARE"] {
+  color: #dcba72;
+  border-color: #9c7a3a;
+  background: rgba(176, 138, 60, 0.22);
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 235, 190, 0.3),
+    inset -1px -1px 0 rgba(0, 0, 0, 0.35);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+}
+[data-mode="light"] .rarity-badge[data-rarity="ULTIMATE_RARE"] {
+  color: #6f521a;
+  border-color: #b8954f;
+  background: #f3e6c6;
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.85),
+    inset -1px -1px 0 rgba(120, 90, 30, 0.25);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+/* Gold: solid shining gold, dark text. */
+.rarity-badge[data-rarity="GOLD_RARE"] {
+  color: #2a1d05;
+  border-color: #b88524;
+  background: var(--rarity-gold);
+}
+
+/* Ghost/Gold: washed pale gold with a halo — Gold's gilding, Ghost's pallor. */
+.rarity-badge[data-rarity="GOLD_GHOST_RARE"] {
+  color: #4a3712;
+  border-color: #f1d99a;
+  background: linear-gradient(180deg, #fcedc4, #e8cf8e);
+  box-shadow: 0 0 8px rgba(240, 210, 140, 0.55);
+}
+[data-mode="light"] .rarity-badge[data-rarity="GOLD_GHOST_RARE"] {
+  border-color: #d8bc74;
+  box-shadow: 0 0 5px rgba(200, 160, 70, 0.45);
+}
+
+/* ── Secret pattern: the rainbow gradient and its variants ──────────────── */
+
+/* Secret: the rainbow outline, neutral text (the base rule above). */
+
+/* Prismatic: rainbow outline and an iridescent cross-hatch in the fill. */
+.rarity-badge[data-rarity="PRISMATIC_SECRET_RARE"] {
+  --rarity-pattern:
+    repeating-linear-gradient(45deg, rgba(224, 108, 159, 0.22) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(-45deg, rgba(111, 168, 240, 0.22) 0 1px, transparent 1px 4px);
+}
+
+/* Platinum: light grey metal, platinum text, rainbow outline. */
+.rarity-badge[data-rarity="PLATINUM_SECRET_RARE"] {
+  --rarity-pattern: linear-gradient(180deg, #555c6b, #383d48);
+  color: #e8ebf1;
+}
+[data-mode="light"] .rarity-badge[data-rarity="PLATINUM_SECRET_RARE"] {
+  --rarity-pattern: linear-gradient(180deg, #f3f4f7, #d8dce3);
+  color: #464c58;
+}
+
+/* Quarter Century: a warm rainbow opened by gold, under a golden veil. */
+.rarity-badge[data-rarity="QUARTER_CENTURY_SECRET_RARE"] {
+  --rarity-outline: linear-gradient(120deg, #e9c46a, #e9855a, #e06c9f, #b49bf0, #e9c46a);
+  --rarity-pattern: linear-gradient(rgba(217, 169, 58, 0.14), rgba(217, 169, 58, 0.14));
+  color: #f0d28a;
+}
+[data-mode="light"] .rarity-badge[data-rarity="QUARTER_CENTURY_SECRET_RARE"] {
+  --rarity-pattern: linear-gradient(#fbf2db, #fbf2db);
+  color: #7a5717;
+}
+
+/* Collector's: an undirected iridescence, like a fingerprint — a spiral, not a line. */
+.rarity-badge[data-rarity="COLLECTOR_RARE"] {
+  --rarity-outline: conic-gradient(#e06c9f, #e9c46a, #6fd3a8, #6fa8f0, #b49bf0, #e06c9f);
+}
+
+/* Gold Secret: solid gold (as Gold Rare) inside the rainbow. */
+.rarity-badge[data-rarity="GOLD_SECRET_RARE"] {
+  --rarity-pattern: var(--rarity-gold);
+  color: #2a1d05;
+}
+
+/* ── The whole card shines: a solid badge ───────────────────────────────── */
+
+/* Starlight: pastel rainbow solid — the whole badge shines, like the whole card. */
+.rarity-badge[data-rarity="STARLIGHT_RARE"] {
+  color: #2a2140;
+  border-color: rgba(255, 255, 255, 0.75);
+  background: linear-gradient(120deg, #fbd3e4, #fdf1c4, #cff3e2, #cfe2fb, #e3d7fb);
+}
+[data-mode="light"] .rarity-badge[data-rarity="STARLIGHT_RARE"] {
+  border-color: rgba(120, 100, 160, 0.3);
+}
+
+/* Grand Master: a case — very dark fill, gold text, thick gold and rainbow outline, halo.
+ * Kept dark in light mode too: pale gold on white would not be readable. */
+.rarity-badge[data-rarity="GRAND_MASTER_RARE"] {
+  --rarity-fill: #15100a;
+  --rarity-outline: linear-gradient(120deg, #f2cf6b, #e06c9f, #6fa8f0, #b49bf0, #f2cf6b);
+  color: #f2cf6b;
+  border-width: 1.5px;
+  box-shadow: 0 0 8px rgba(242, 207, 107, 0.45);
+}
+
+/* ── Unknown ────────────────────────────────────────────────────────────── */
+
+.rarity-badge[data-rarity="UNKNOWN"] {
+  color: var(--ygo-fg-secondary);
+  border-style: dashed;
+}

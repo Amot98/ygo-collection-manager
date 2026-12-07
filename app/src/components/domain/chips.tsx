@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import type { Attribute, DatabaseRarity, CollectionRarity, Condition, Frame, Language } from "@/bindings";
 import { Tooltip } from "@/components/ui/tooltip";
 import { ATTRIBUTE_ICON, FLAG } from "@/components/domain/assets";
-import { CONDITION_DOT, CONDITION_TINT, FRAME_COLOR, RARITY_CODE, rarityTier } from "@/domain/vocabulary";
+import { CONDITION_DOT, CONDITION_TINT, FRAME_COLOR, RARITY_CODE } from "@/domain/vocabulary";
 import { cn } from "@/lib/cn";
 
 const chip =
@@ -30,27 +30,15 @@ export function ConditionChip({ condition, full = false }: { condition: Conditio
   );
 }
 
-const TIER = [
-  "border-border text-fg-secondary",
-  "border-rarity-silver/55 bg-rarity-silver/10 text-fg",
-  "border-rarity-blue/55 bg-rarity-blue/12 text-fg",
-  "border-accent/65 bg-accent/12 text-accent-text",
-  "border-transparent bg-surface text-fg",
-] as const;
-
+/** Each rarity imitates the card's finish; the treatments are in src/theme/rarity.css. */
 export function RarityBadge({ rarity }: { rarity: CollectionRarity | DatabaseRarity }) {
   const { t } = useTranslation();
-  const tier = rarityTier(rarity);
   const label = t(`rarities.${rarity}`);
-  const badge = (
-    <span className={cn(chip, "font-mono", TIER[tier])} aria-label={label}>
-      {RARITY_CODE[rarity]}
-    </span>
-  );
   return (
     <Tooltip label={label}>
-      {/* Foil: a one-pixel gradient border, drawn by a padded gradient wrapper. */}
-      {tier === 4 ? <span className="inline-flex rounded-sm bg-rarity-foil p-px">{badge}</span> : badge}
+      <span className={cn(chip, "rarity-badge")} data-rarity={rarity} aria-label={label}>
+        {RARITY_CODE[rarity]}
+      </span>
     </Tooltip>
   );
 }

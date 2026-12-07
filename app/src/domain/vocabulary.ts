@@ -89,25 +89,6 @@ export const RARITY_CODE: Record<Rarity, string> = {
   UNKNOWN: "?",
 };
 
-/** Rarity tiers: 0 neutral, 1 silver, 2 blue, 3 gold, 4 foil. */
-export function rarityTier(rarity: Rarity): 0 | 1 | 2 | 3 | 4 {
-  switch (rarity) {
-    case "COMMON":
-    case "UNKNOWN":
-      return 0;
-    case "RARE":
-    case "FOIL_RARE":
-      return 1;
-    case "SUPER_RARE":
-      return 2;
-    case "ULTRA_RARE":
-    case "GOLD_RARE":
-      return 3;
-    default:
-      return 4;
-  }
-}
-
 export const CONDITION_DOT: Record<Condition, string> = {
   MT: "bg-condition-mt",
   NM: "bg-condition-nm",
