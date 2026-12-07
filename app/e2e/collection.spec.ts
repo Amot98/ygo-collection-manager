@@ -159,4 +159,25 @@ test.describe("Ma collection", () => {
     await expect(history).toContainText("Magicien Sombre");
     await expectAccessible(page, "history");
   });
+
+  test("the estimated value's trend opens its chart, for the collection or a search", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Évolution de la valeur estimée" }).click();
+    const dialog = page.getByRole("dialog", { name: "Évolution de la valeur estimée" });
+    await expect(dialog).toContainText("Vos cartes d'aujourd'hui");
+    await expect(dialog.getByRole("row")).toHaveCount(4);
+    const chart = dialog.getByRole("img", { name: /^Valeur estimée :/ });
+    await chart.focus();
+    await chart.press("Home");
+    await expect(dialog.getByText("30/09/2026").first()).toBeVisible();
+    await expectAccessible(page, "value history");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+
+    await page.getByRole("searchbox").fill("magicien");
+    await page.getByRole("searchbox").press("Enter");
+    await page.getByRole("button", { name: "Évolution de la valeur estimée" }).click();
+    await expect(dialog).toContainText("Les cartes de la recherche");
+  });
 });

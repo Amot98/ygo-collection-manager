@@ -99,6 +99,7 @@ export function CollectionPage() {
       <StatsBand
         results={total}
         narrowed={filterCount || search.q?.trim() ? results.data : null}
+        valueScope={{ q: query.q ?? null, filters: query.filters ?? {} }}
         resultsHint={resultsHint(t, search.q, filterCount)}
       />
 

@@ -160,11 +160,18 @@ pub(crate) fn best_prices_in(
     Ok(prices)
 }
 
+/// SQL naming the latest snapshot, for [`row_trend`].
+pub(crate) const LATEST_SNAPSHOT: &str = "(select max(id) from price_snapshots)";
+
 /// SQL for a collection row's market trend (`c` aliases `collection_cards`): its set's base
-/// printing in the latest snapshot.
-pub(crate) const ROW_TREND: &str = "(select p.trend_cents from card_prices p
-    where p.snapshot_id = (select max(id) from price_snapshots) and p.set_code = c.set_code and p.passcode = c.passcode
-    order by (p.version is not null), p.version, p.id_product limit 1)";
+/// printing in `snapshot` (an SQL expression: [`LATEST_SNAPSHOT`], a placeholder…).
+pub(crate) fn row_trend(snapshot: &str) -> String {
+    format!(
+        "(select p.trend_cents from card_prices p
+          where p.snapshot_id = {snapshot} and p.set_code = c.set_code and p.passcode = c.passcode
+          order by (p.version is not null), p.version, p.id_product limit 1)"
+    )
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]

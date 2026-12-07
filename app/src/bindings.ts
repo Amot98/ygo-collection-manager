@@ -40,6 +40,11 @@ export const commands = {
 	importSettings: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<SettingsImport_Serialize>("import_settings", { path }, options),
 	getCollectionSummary: (options?: InvokeOptions) => __TAURI_INVOKE<CollectionSummary_Serialize>("get_collection_summary", undefined, options),
 	searchCollection: (query: CollectionQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CollectionPage_Serialize>("search_collection", { query }, options),
+	/**
+	 *  The estimated value of what a search matches (the whole collection without `q` or filters),
+	 *  priced at each kept Cardmarket import.
+	 */
+	getCollectionValueHistory: (q: string | null, filters: CollectionFilters_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ValuePoint[]>("get_collection_value_history", { q, filters }, options),
 	addCard: (card: UpsertCard_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AddedCard>("add_card", { card }, options),
 	addCards: (cards: UpsertCard_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<AddedCards>("add_cards", { cards }, options),
 	updateCard: (id: string, expectedVersion: number, card: UpsertCard_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CollectionCard_Serialize>("update_card", { id, expectedVersion, card }, options),
@@ -1381,6 +1386,15 @@ export type UpsertCard_Serialize = {
 	archetype: string | null,
 	priceCents: number,
 	comment: string | null,
+};
+
+export type ValuePoint = {
+	/**  When the snapshot's export was produced (or imported, if it did not say). */
+	at: string,
+	/**  Σ quantity × the row's trend in this snapshot, the user's own price where it had none (D10). */
+	estimatedValueCents: number,
+	/**  Rows this snapshot priced. */
+	pricedRows: number,
 };
 
 /* Tauri Specta runtime */

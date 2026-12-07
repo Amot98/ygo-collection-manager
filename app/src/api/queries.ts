@@ -19,6 +19,7 @@ import type {
   DatabaseImportRequest,
   DatabaseQuery_Deserialize as DatabaseQuery,
   CollectionQuery_Deserialize as CollectionQuery,
+  CollectionFilters_Deserialize as CollectionFilters,
   CustomTheme_Serialize as CustomTheme,
   FilterScope,
   ImportJob_Serialize as ImportJob,
@@ -44,6 +45,8 @@ export const queryKeys = {
   update: ["update"] as const,
   summary: ["collection", "summary"] as const,
   collection: (query: CollectionQuery) => ["collection", "search", query] as const,
+  valueHistory: (q: string | null, filters: CollectionFilters) =>
+    ["collection", "value-history", q, filters] as const,
   collectionArchetypes: ["collection", "archetypes"] as const,
   collectionSets: ["collection", "sets"] as const,
   ownership: (passcodes: number[]) => ["collection", "ownership", passcodes] as const,
@@ -310,6 +313,17 @@ export function useCollectionSearch(query: CollectionQuery) {
     queryKey: queryKeys.collection(query),
     queryFn: () => core.searchCollection(query),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** The estimated value of what a search matches, at each kept price import (D15). */
+export function useValueHistory(q: string | null, filters: CollectionFilters, enabled = true) {
+  const core = useCore();
+  return useQuery({
+    queryKey: queryKeys.valueHistory(q, filters),
+    queryFn: () => core.getCollectionValueHistory(q, filters),
+    placeholderData: keepPreviousData,
+    enabled,
   });
 }
 

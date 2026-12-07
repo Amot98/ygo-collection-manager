@@ -21,6 +21,7 @@ Ce document décrit comment l'application est construite et pourquoi. Il complè
 | D12 | Plateformes | **Windows d'abord** ; macOS et Linux compilent, sans installeur pour l'instant |
 | D13 | Distribution | Pas de CI : `scripts/release.ps1` vérifie tout, construit, signe et publie sur **GitHub Releases** (`Amot98/ygo-collection-manager`, public) |
 | D14 | Sauvegarde | **Automatique, en CSV, dans un dossier choisi** (`backup.rs`) : `ygo-collection.csv` réécrit quand le contenu change (empreinte du CSV, vérifiée toutes les 30 s par un fil du cœur et à la fermeture), plus une copie datée par jour (`ygo-collection-AAAA-MM-JJ.csv`, 7 gardées). Pas de réseau ni de compte : un dossier synchronisé (Google Drive, OneDrive…) met la copie en ligne. La base elle-même n'y est jamais copiée (un client de synchronisation qui envoie un SQLite en cours d'écriture peut le corrompre) |
+| D15 | Évolution de la valeur | **Les lignes d'aujourd'hui, au prix de chaque instantané gardé** (`collection/value.rs`) : un point par instantané (D11), daté de l'export, calculé comme D10 (tendance de l'impression de base, sinon le prix saisi) sur les lignes que la recherche et les filtres trouvent. La courbe montre ce que le marché a fait de ce que l'on possède, pas les ajouts ni les retraits ; elle ne remonte pas plus loin que les 12 instantanés gardés. Rien n'est enregistré : tout se déduit de `card_prices` |
 
 Choix de comportement à connaître :
 

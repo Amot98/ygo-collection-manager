@@ -5,12 +5,13 @@ import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/field";
 import { cn } from "@/lib/cn";
 
-/** Overline + value + subtitle. */
+/** Overline + value + subtitle; `aside` follows the value on its line (a trend, an action). */
 export function StatCard({
   label,
   value,
   hint,
   icon,
+  aside,
   dominant = false,
   className,
 }: {
@@ -18,6 +19,7 @@ export function StatCard({
   value: ReactNode;
   hint?: ReactNode;
   icon?: ReactNode;
+  aside?: ReactNode;
   dominant?: boolean;
   className?: string;
 }) {
@@ -36,14 +38,17 @@ export function StatCard({
       )}
       <div className="flex min-w-0 flex-col gap-1">
         <h2 className="text-overline text-fg-secondary uppercase">{label}</h2>
-        <span
-          className={cn(
-            "font-display tabular-nums",
-            dominant ? "text-stat text-accent-text" : "text-stat-sm",
-          )}
-        >
-          {value}
-        </span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span
+            className={cn(
+              "font-display tabular-nums",
+              dominant ? "text-stat text-accent-text" : "text-stat-sm",
+            )}
+          >
+            {value}
+          </span>
+          {aside}
+        </div>
         {hint && <span className="text-caption text-fg-secondary">{hint}</span>}
       </div>
     </section>

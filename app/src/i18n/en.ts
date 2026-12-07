@@ -77,6 +77,28 @@ const en: Messages = {
     passcodeExample: "46986414",
     passcode: "a passcode",
   },
+  value: {
+    open: "Estimated value over time",
+    title: "Estimated value over time",
+    description_one:
+      "Your cards as they are today, at the trend price of the kept Cardmarket import. A card without a price counts at the price you entered.",
+    description_other:
+      "Your cards as they are today, at the trend price of each of the {{count}} kept Cardmarket imports. A card without a price counts at the price you entered.",
+    descriptionNarrowed_one:
+      "The cards of this search, at the trend price of the kept Cardmarket import. A card without a price counts at the price you entered.",
+    descriptionNarrowed_other:
+      "The cards of this search, at the trend price of each of the {{count}} kept Cardmarket imports. A card without a price counts at the price you entered.",
+    since: "{{amount}} since the prices of {{date}}",
+    sincePrevious: "{{amount}} since the previous import",
+    chart: "Estimated value: {{from}} on {{fromDate}}, {{to}} on {{toDate}}",
+    details: "By price import",
+    date: "Prices of",
+    value: "Estimated value",
+    change: "Change",
+    priced: "Priced cards",
+    pricedRows_one: "{{count}} priced card",
+    pricedRows_other: "{{count}} priced cards",
+  },
   stats: {
     estimatedValue: "Estimated value",
     estimatedHint: "Cardmarket trend prices · updated on {{date}}",

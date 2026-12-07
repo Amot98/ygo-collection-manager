@@ -17,7 +17,7 @@ use specta::Type;
 use crate::collection::model::{CARD_COLUMNS, CollectionCard};
 use crate::collection::store;
 use crate::error::{AppError, AppResult, FieldError};
-use crate::prices::query::{MarketPrice, ROW_TREND, row_market};
+use crate::prices::query::{LATEST_SNAPSHOT, MarketPrice, row_market, row_trend};
 use crate::search_syntax::fts_expression;
 use crate::storage::Db;
 use crate::vocabulary::{CollectionRarity, Condition, Language};
@@ -201,50 +201,14 @@ pub fn search(db: &Db, query: CollectionQuery) -> AppResult<CollectionPage> {
             }
         }
 
-        let mut sql = String::from(" from collection_cards c");
-        let mut args: Vec<Value> = vec![Value::Text(collection_id)];
-        let mut conditions = vec!["c.collection_id = ?1".to_owned()];
-
-        let text = full_text(q, query.filters.comment.as_deref());
-        let ranked = match &text {
-            FullText::None => false,
-            FullText::NoMatch => return Ok(empty_page(&query)),
-            FullText::Match(expression) => {
-                sql.push_str(" join collection_cards_fts on collection_cards_fts.rowid = c.rowid");
-                args.push(Value::Text(expression.clone()));
-                conditions.push(format!("collection_cards_fts match ?{}", args.len()));
-                q.is_some()
-            }
+        let Some((sql, mut args, ranked)) = matching(&collection_id, q, &query.filters) else {
+            return Ok(empty_page(&query));
         };
-
-        let f = &query.filters;
-        let upper: Vec<String> = f.set.iter().map(|s| s.trim().to_uppercase()).collect();
-        any_of(&mut conditions, &mut args, "c.set_code", upper.into_iter().map(Value::Text));
-        any_of(&mut conditions, &mut args, "c.archetype", f.archetype.iter().cloned().map(Value::Text));
-        any_of(&mut conditions, &mut args, "c.rarity", f.rarity.iter().map(|v| Value::Text(v.as_str().into())));
-        any_of(&mut conditions, &mut args, "c.language", f.language.iter().map(|v| Value::Text(v.as_str().into())));
-        any_of(&mut conditions, &mut args, "c.condition", f.condition.iter().map(|v| Value::Text(v.as_str().into())));
-        if f.first_edition == Some(true) {
-            conditions.push("c.first_edition = 1".into());
-        }
-        for (column, op, bound) in [
-            ("c.price_cents", ">=", f.min_price_cents),
-            ("c.price_cents", "<=", f.max_price_cents),
-            ("c.quantity", ">=", f.min_quantity),
-            ("c.quantity", "<=", f.max_quantity),
-        ] {
-            if let Some(bound) = bound {
-                args.push(Value::Integer(bound.into()));
-                conditions.push(format!("{column} {op} ?{}", args.len()));
-            }
-        }
-        sql.push_str(" where ");
-        sql.push_str(&conditions.join(" and "));
-
+        let trend = row_trend(LATEST_SNAPSHOT);
         let (total_count, total_cards, declared, estimated): (u32, u32, i64, i64) = conn.query_row(
             &format!(
                 "select count(*), coalesce(sum(c.quantity), 0), coalesce(sum(c.quantity * c.price_cents), 0),
-                        coalesce(sum(c.quantity * coalesce({ROW_TREND}, c.price_cents)), 0){sql}"
+                        coalesce(sum(c.quantity * coalesce({trend}, c.price_cents)), 0){sql}"
             ),
             rusqlite::params_from_iter(args.iter()),
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
@@ -273,6 +237,81 @@ pub fn search(db: &Db, query: CollectionQuery) -> AppResult<CollectionPage> {
             estimated_value_cents: estimated,
         })
     })
+}
+
+/// `from … where …` and its arguments for the rows a search matches — text and filters, not the
+/// numeric passcode shortcut — and whether the FTS table is joined (for relevance order). `None`
+/// when the text can match nothing.
+pub(crate) fn matching(
+    collection_id: &str,
+    q: Option<&str>,
+    filters: &CollectionFilters,
+) -> Option<(String, Vec<Value>, bool)> {
+    let mut sql = String::from(" from collection_cards c");
+    let mut args: Vec<Value> = vec![Value::Text(collection_id.to_owned())];
+    let mut conditions = vec!["c.collection_id = ?1".to_owned()];
+
+    let text = full_text(q, filters.comment.as_deref());
+    let ranked = match &text {
+        FullText::None => false,
+        FullText::NoMatch => return None,
+        FullText::Match(expression) => {
+            sql.push_str(" join collection_cards_fts on collection_cards_fts.rowid = c.rowid");
+            args.push(Value::Text(expression.clone()));
+            conditions.push(format!("collection_cards_fts match ?{}", args.len()));
+            q.is_some()
+        }
+    };
+
+    let f = filters;
+    let upper: Vec<String> = f.set.iter().map(|s| s.trim().to_uppercase()).collect();
+    any_of(
+        &mut conditions,
+        &mut args,
+        "c.set_code",
+        upper.into_iter().map(Value::Text),
+    );
+    any_of(
+        &mut conditions,
+        &mut args,
+        "c.archetype",
+        f.archetype.iter().cloned().map(Value::Text),
+    );
+    any_of(
+        &mut conditions,
+        &mut args,
+        "c.rarity",
+        f.rarity.iter().map(|v| Value::Text(v.as_str().into())),
+    );
+    any_of(
+        &mut conditions,
+        &mut args,
+        "c.language",
+        f.language.iter().map(|v| Value::Text(v.as_str().into())),
+    );
+    any_of(
+        &mut conditions,
+        &mut args,
+        "c.condition",
+        f.condition.iter().map(|v| Value::Text(v.as_str().into())),
+    );
+    if f.first_edition == Some(true) {
+        conditions.push("c.first_edition = 1".into());
+    }
+    for (column, op, bound) in [
+        ("c.price_cents", ">=", f.min_price_cents),
+        ("c.price_cents", "<=", f.max_price_cents),
+        ("c.quantity", ">=", f.min_quantity),
+        ("c.quantity", "<=", f.max_quantity),
+    ] {
+        if let Some(bound) = bound {
+            args.push(Value::Integer(bound.into()));
+            conditions.push(format!("{column} {op} ?{}", args.len()));
+        }
+    }
+    sql.push_str(" where ");
+    sql.push_str(&conditions.join(" and "));
+    Some((sql, args, ranked))
 }
 
 fn with_market(

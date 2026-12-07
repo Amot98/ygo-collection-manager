@@ -11,7 +11,8 @@ use ygo_core::collection::cards::{
 use ygo_core::collection::csv::{self, ExportOutcome, ImportMode, ImportOutcome};
 use ygo_core::collection::model::{CollectionCard, UpsertCard};
 use ygo_core::collection::saved_filters::{self, SaveFilter, SavedFilter};
-use ygo_core::collection::search::{self, CollectionPage, CollectionQuery};
+use ygo_core::collection::search::{self, CollectionFilters, CollectionPage, CollectionQuery};
+use ygo_core::collection::value::{self, ValuePoint};
 use ygo_core::vocabulary::FilterScope;
 
 use super::CommandResult;
@@ -29,6 +30,18 @@ pub async fn search_collection(
     query: CollectionQuery,
 ) -> CommandResult<CollectionPage> {
     search::search(core.db(), query)
+}
+
+/// The estimated value of what a search matches (the whole collection without `q` or filters),
+/// priced at each kept Cardmarket import.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_collection_value_history(
+    core: State<'_, Core>,
+    q: Option<String>,
+    filters: CollectionFilters,
+) -> CommandResult<Vec<ValuePoint>> {
+    value::value_history(core.db(), q.as_deref(), &filters)
 }
 
 #[tauri::command]

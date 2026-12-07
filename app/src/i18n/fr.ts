@@ -81,6 +81,28 @@ const fr = {
     passcodeExample: "46986414",
     passcode: "un passcode",
   },
+  value: {
+    open: "Évolution de la valeur estimée",
+    title: "Évolution de la valeur estimée",
+    description_one:
+      "Vos cartes d'aujourd'hui, au prix tendance de l'import Cardmarket gardé. Une carte sans prix compte pour le prix que vous avez saisi.",
+    description_other:
+      "Vos cartes d'aujourd'hui, au prix tendance de chacun des {{count}} imports Cardmarket gardés. Une carte sans prix compte pour le prix que vous avez saisi.",
+    descriptionNarrowed_one:
+      "Les cartes de la recherche, au prix tendance de l'import Cardmarket gardé. Une carte sans prix compte pour le prix que vous avez saisi.",
+    descriptionNarrowed_other:
+      "Les cartes de la recherche, au prix tendance de chacun des {{count}} imports Cardmarket gardés. Une carte sans prix compte pour le prix que vous avez saisi.",
+    since: "{{amount}} depuis les prix du {{date}}",
+    sincePrevious: "{{amount}} depuis l'import précédent",
+    chart: "Valeur estimée : {{from}} au {{fromDate}}, {{to}} au {{toDate}}",
+    details: "Par import de prix",
+    date: "Prix du",
+    value: "Valeur estimée",
+    change: "Variation",
+    priced: "Cartes cotées",
+    pricedRows_one: "{{count}} carte cotée",
+    pricedRows_other: "{{count}} cartes cotées",
+  },
   stats: {
     estimatedValue: "Valeur estimée",
     estimatedHint: "Prix tendance Cardmarket · mis à jour le {{date}}",

@@ -15,6 +15,7 @@ import type {
   Change_Serialize as Change,
   ChangeKind,
   CollectionCard_Serialize as CollectionCard,
+  CollectionFilters_Deserialize as CollectionFilters,
   CollectionPage_Serialize as CollectionPage,
   MarketPrice_Serialize as MarketPrice,
   CollectionQuery_Deserialize as CollectionQuery,
@@ -29,6 +30,7 @@ import type {
   SavedFilter,
   SetOption_Serialize as SetOption,
   UpsertCard_Deserialize as UpsertCard,
+  ValuePoint,
 } from "@/bindings";
 import { CONDITIONS, LANGUAGES, RARITIES } from "@/domain/vocabulary";
 import { CoreError } from "@/api/core";
@@ -73,6 +75,9 @@ export class FakeCollection {
   /** Set by the simulated core once prices exist: the market price of a row's printing. */
   priceOf: (setCode: string, passcode: number) => MarketPrice | null = () => null;
   pricesUpdatedAt: () => string | null = () => null;
+  /** The kept snapshots' dates, oldest first, and a row's trend in each (`null` when unpriced). */
+  snapshotDates: () => string[] = () => [];
+  trendsOf: (setCode: string, passcode: number) => (number | null)[] = () => [];
   private updatedAt = this.createdAt;
 
   constructor(
@@ -221,36 +226,11 @@ export class FakeCollection {
   search(query: CollectionQuery): CollectionPage {
     if (query.pageSize < 1 || query.pageSize > 100)
       throw fail("VALIDATION", "pageSize must be between 1 and 100");
-    const q = query.q?.trim();
-    if (q && /^\d+$/.test(q)) {
-      const hits = [...this.rows.values()].filter((r) => r.passcode === Number(q));
-      if (hits.length) return this.page(hits, 0, hits.length);
-    }
-    const f = query.filters ?? {};
-    const comment = blank(f.comment);
-    const nameQuery = q ? parse(q) : null;
-    const commentQuery = comment ? parse(comment) : null;
-    if ((q && !nameQuery) || (comment && !commentQuery)) return this.page([], query.page, query.pageSize);
+    const owned = this.ownedPasscode(query.q);
+    if (owned.length) return this.page(owned, 0, owned.length);
+    const hits = this.matching(query.q, query.filters ?? {});
+    if (!hits) return this.page([], query.page, query.pageSize);
 
-    const inList = <T>(list: T[] | undefined, value: T) => !list?.length || list.includes(value);
-    const hits = [...this.rows.values()].filter(
-      (r) =>
-        (!nameQuery || matches(nameQuery, r.name)) &&
-        (!commentQuery || matches(commentQuery, r.comment)) &&
-        inList(
-          f.set?.map((s) => s.toUpperCase()),
-          r.set,
-        ) &&
-        inList(f.archetype, r.archetype ?? "") &&
-        inList(f.rarity, r.rarity) &&
-        inList(f.language, r.language) &&
-        inList(f.condition, r.condition) &&
-        (f.firstEdition !== true || r.firstEdition) &&
-        (f.minPriceCents == null || r.priceCents >= f.minPriceCents) &&
-        (f.maxPriceCents == null || r.priceCents <= f.maxPriceCents) &&
-        (f.minQuantity == null || r.quantity >= f.minQuantity) &&
-        (f.maxQuantity == null || r.quantity <= f.maxQuantity),
-    );
     const keys = query.sort?.length ? query.sort : [{ field: "NAME" as const, direction: "asc" as const }];
     const value = (r: CollectionCard, field: (typeof keys)[number]["field"]): string | number | null =>
       ({
@@ -278,6 +258,59 @@ export class FakeCollection {
       return a.id < b.id ? -1 : 1;
     });
     return this.page(hits, query.page, query.pageSize);
+  }
+
+  /** The rows a numeric `q` names, when it is an owned passcode (the core's shortcut). */
+  private ownedPasscode(q: string | null | undefined): CollectionCard[] {
+    const text = q?.trim();
+    return text && /^\d+$/.test(text)
+      ? [...this.rows.values()].filter((r) => r.passcode === Number(text))
+      : [];
+  }
+
+  /** The rows text and filters match, unsorted; `null` when the text can match nothing. */
+  private matching(q: string | null | undefined, f: CollectionFilters): CollectionCard[] | null {
+    const text = q?.trim();
+    const comment = blank(f.comment);
+    const nameQuery = text ? parse(text) : null;
+    const commentQuery = comment ? parse(comment) : null;
+    if ((text && !nameQuery) || (comment && !commentQuery)) return null;
+    const inList = <T>(list: T[] | undefined, value: T) => !list?.length || list.includes(value);
+    return [...this.rows.values()].filter(
+      (r) =>
+        (!nameQuery || matches(nameQuery, r.name)) &&
+        (!commentQuery || matches(commentQuery, r.comment)) &&
+        inList(
+          f.set?.map((s) => s.toUpperCase()),
+          r.set,
+        ) &&
+        inList(f.archetype, r.archetype ?? "") &&
+        inList(f.rarity, r.rarity) &&
+        inList(f.language, r.language) &&
+        inList(f.condition, r.condition) &&
+        (f.firstEdition !== true || r.firstEdition) &&
+        (f.minPriceCents == null || r.priceCents >= f.minPriceCents) &&
+        (f.maxPriceCents == null || r.priceCents <= f.maxPriceCents) &&
+        (f.minQuantity == null || r.quantity >= f.minQuantity) &&
+        (f.maxQuantity == null || r.quantity <= f.maxQuantity),
+    );
+  }
+
+  /** Today's matching rows priced at every kept snapshot (D15), oldest first. */
+  valueHistory(q: string | null, filters: CollectionFilters): ValuePoint[] {
+    const owned = this.ownedPasscode(q);
+    const rows = owned.length ? owned : this.matching(q, filters);
+    if (!rows) return [];
+    return this.snapshotDates().map((at, i) => {
+      let estimatedValueCents = 0;
+      let pricedRows = 0;
+      for (const row of rows) {
+        const trend = this.trendsOf(row.set, row.passcode)[i] ?? null;
+        if (trend != null) pricedRows++;
+        estimatedValueCents += row.quantity * (trend ?? row.priceCents);
+      }
+      return { at, estimatedValueCents, pricedRows };
+    });
   }
 
   private page(hits: CollectionCard[], page: number, pageSize: number): CollectionPage {

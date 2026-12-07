@@ -42,6 +42,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             app::import_settings,
             collection::get_collection_summary,
             collection::search_collection,
+            collection::get_collection_value_history,
             collection::add_card,
             collection::add_cards,
             collection::update_card,

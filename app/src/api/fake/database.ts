@@ -55,6 +55,8 @@ export class FakeDatabase {
     );
     collection.priceOf = (set, passcode) => this.prices.market(set, passcode);
     collection.pricesUpdatedAt = () => this.prices.updatedAt;
+    collection.snapshotDates = () => this.prices.dates;
+    collection.trendsOf = (set, passcode) => this.prices.trends(set, passcode);
   }
 
   // ── reading ──────────────────────────────────────────────────────────────────────────────

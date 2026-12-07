@@ -32,6 +32,23 @@ test.describe("screens look like they did", () => {
     });
   }
 
+  for (const [mode, slug] of [
+    ["Sombre", "dark"],
+    ["Clair", "light"],
+  ] as const) {
+    test(`estimated value over time, ${slug}`, async ({ page }) => {
+      await choose(page, mode, "Magicien Sombre");
+      await page.getByRole("link", { name: /Ma collection/ }).click();
+      await page.getByRole("button", { name: "Évolution de la valeur estimée" }).click();
+      const dialog = page.getByRole("dialog", { name: "Évolution de la valeur estimée" });
+      const chart = dialog.getByRole("img", { name: /^Valeur estimée :/ });
+      await chart.focus();
+      await chart.press("ArrowLeft");
+      await expect(page).toHaveScreenshot(`value-history-${slug}.png`);
+      await expectAccessible(page, `value history ${slug}`);
+    });
+  }
+
   test("card form", async ({ page }) => {
     await openApp(page);
     await page.getByRole("button", { name: "Ajouter une carte" }).click();

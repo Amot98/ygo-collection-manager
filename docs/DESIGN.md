@@ -109,7 +109,12 @@ quantités et compteurs ; montants formatés par `Intl.NumberFormat` dans la lan
   Échap ou quand le champ perd le focus, et décrit le champ pour les lecteurs d'écran) ; Annuler / Rétablir / Historique (désactivés sans historique, l'infobulle dit
   pourquoi) ; action principale « Ajouter une carte ».
 - **Bandeau de stats** : la valeur estimée domine (or, sous-titre « Prix tendance Cardmarket · mis
-  à jour le … ») ; présent dans les deux espaces.
+  à jour le … ») ; présent dans les deux espaces. À côté de la valeur, dès deux imports de prix,
+  sa tendance (sparkline et variation depuis le plus ancien import gardé, celle de la recherche
+  quand elle est filtrée) ouvre **Évolution de la valeur estimée** (D15) : valeur actuelle et écart,
+  courbe — une série en or, un repère par import, la dernière valeur écrite, axe des montants qui ne
+  part pas de zéro, réticule et infobulle au survol ou aux flèches (Début / Fin) —, puis le tableau
+  de chaque import (date, valeur, variation, cartes cotées), qui porte toutes les valeurs.
 - **Paramètres** est une page à onglets (Préférences, Collection, Données, Nouveautés) ; formulaire,
   historique, aide et confirmations sont des panneaux ou des dialogues, pas des pages.
 

@@ -6,6 +6,7 @@ pub mod model;
 pub mod saved_filters;
 pub mod search;
 pub(crate) mod store;
+pub mod value;
 
 #[cfg(test)]
 mod tests;

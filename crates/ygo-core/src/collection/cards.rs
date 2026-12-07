@@ -506,7 +506,8 @@ pub struct CollectionSummary {
 }
 
 pub fn summary(db: &Db) -> AppResult<CollectionSummary> {
-    use crate::prices::query::{ROW_TREND, latest_snapshot};
+    use crate::prices::query::{LATEST_SNAPSHOT, latest_snapshot, row_trend};
+    let trend = row_trend(LATEST_SNAPSHOT);
     db.read(|conn| {
         let collection_id = store::collection_id(conn)?;
         let prices_updated_at = latest_snapshot(conn)?.map(|(_, at)| at);
@@ -515,8 +516,8 @@ pub fn summary(db: &Db) -> AppResult<CollectionSummary> {
                 "select c0.created_at, c0.updated_at,
                         coalesce(sum(c.quantity), 0), count(c.id),
                         coalesce(sum(c.quantity * c.price_cents), 0),
-                        coalesce(sum(c.quantity * coalesce({ROW_TREND}, c.price_cents)), 0),
-                        count({ROW_TREND})
+                        coalesce(sum(c.quantity * coalesce({trend}, c.price_cents)), 0),
+                        count({trend})
                  from collections c0 left join collection_cards c on c.collection_id = c0.id
                  where c0.id = ?1 group by c0.id"
             ),

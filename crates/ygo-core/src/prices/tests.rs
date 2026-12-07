@@ -6,6 +6,7 @@ use std::time::Duration;
 use crate::collection::cards;
 use crate::collection::model::UpsertCard;
 use crate::collection::search::{self, CollectionFilters, CollectionQuery};
+use crate::collection::value;
 use crate::database::model::{CardRow, PrintingKey};
 use crate::database::store;
 use crate::error::ErrorCode;
@@ -333,6 +334,77 @@ fn the_collection_is_valued_at_market_where_priced() {
             .market
             .is_none()
     );
+}
+
+#[test]
+fn the_value_history_prices_todays_rows_at_every_snapshot() {
+    let (dir, core) = setup();
+    let owned = |set: &str, quantity: u32, price_cents: u32| UpsertCard {
+        passcode: 46986414,
+        name: "Dark Magician".into(),
+        language: Language::EN,
+        quantity,
+        set: set.into(),
+        rarity: CollectionRarity::ULTRA_RARE,
+        first_edition: false,
+        condition: Condition::NM,
+        archetype: None,
+        price_cents,
+        comment: None,
+    };
+    let all = CollectionFilters::default();
+    let history = |q: Option<&str>, filters: &CollectionFilters| {
+        value::value_history(core.db(), q, filters)
+            .unwrap()
+            .into_iter()
+            .map(|p| (p.estimated_value_cents, p.priced_rows))
+            .collect::<Vec<_>>()
+    };
+    cards::add_cards(core.db(), vec![owned("LOB", 2, 100), owned("XYZ", 1, 700)]).unwrap();
+    assert_eq!(history(None, &all), [], "no price import, no curve");
+
+    run(&core, &export(dir.path(), "a", 2.5));
+    run(&core, &export(dir.path(), "b", 3.0));
+    // XYZ is never priced: its own price at every point (D10).
+    assert_eq!(
+        history(None, &all),
+        [(2 * 250 + 700, 1), (2 * 300 + 700, 1)]
+    );
+    let points = value::value_history(core.db(), None, &all).unwrap();
+    assert_eq!(
+        points[0].at, "2026-10-14T00:53:33.000000Z",
+        "the export's own date"
+    );
+
+    let lob = CollectionFilters {
+        set: vec!["lob".into()],
+        ..Default::default()
+    };
+    assert_eq!(
+        history(None, &lob),
+        [(500, 1), (600, 1)],
+        "a search's rows only"
+    );
+    assert_eq!(history(Some("magician"), &lob), [(500, 1), (600, 1)]);
+    assert_eq!(
+        history(Some("46986414"), &lob),
+        [(1200, 1), (1300, 1)],
+        "an owned passcode, as the search"
+    );
+    assert_eq!(
+        history(Some("cyber"), &all),
+        [(0, 0), (0, 0)],
+        "nothing matches: worth nothing"
+    );
+    assert_eq!(
+        history(Some("x"), &all),
+        [],
+        "a lone letter matches nothing"
+    );
+
+    // Today's rows: a copy added now counts at every snapshot's price.
+    cards::add_cards(core.db(), vec![owned("LOB", 1, 100)]).unwrap();
+    assert_eq!(history(None, &lob), [(750, 1), (900, 1)]);
 }
 
 #[test]

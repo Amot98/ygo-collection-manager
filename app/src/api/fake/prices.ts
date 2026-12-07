@@ -35,6 +35,17 @@ export class FakePrices {
     return this.snapshots.at(-1) ?? null;
   }
 
+  /** The kept snapshots' dates, oldest first. */
+  get dates(): string[] {
+    return this.snapshots;
+  }
+
+  /** The trend of a set's base printing in every kept snapshot, as the collection's value uses it. */
+  trends(setCode: string, passcode: number): (number | null)[] {
+    const [price] = this.best([passcode], setCode);
+    return price ? price.history.map((p) => p.trendCents) : [];
+  }
+
   /** A new snapshot, as a completed import leaves. */
   addSnapshot(at: string) {
     this.snapshots = [...this.snapshots, at].slice(-12);

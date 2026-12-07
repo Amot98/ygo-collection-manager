@@ -99,7 +99,7 @@ process.
 
 ## Where to read next
 
-- `docs/ARCHITECTURE.md` — decisions (D1–D13), schema, code layout, business rules.
+- `docs/ARCHITECTURE.md` — decisions (D1–D15), schema, code layout, business rules.
 - `docs/COMMANDS.md` — every command: inputs, outputs, errors, effects.
 - `docs/DESIGN.md` — the interface: principles, tokens, components, screens, states.
 - `docs/INSTALL.md` — installing, for the people the application is shared with.
