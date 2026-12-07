@@ -33,7 +33,7 @@ export const collectionSearchSchema = z.object({
   q: z.string().optional(),
   page: z.number().int().nonnegative().optional(),
   size: z.number().int().positive().max(100).optional(),
-  view: z.enum(["table", "gallery"]).optional(),
+  view: z.enum(["table", "gallery", "sets"]).optional(),
   sort: z.array(sortKey).optional(),
   set: strings,
   archetype: strings,

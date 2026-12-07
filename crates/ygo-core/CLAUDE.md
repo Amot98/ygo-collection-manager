@@ -37,7 +37,7 @@ is the boundary that lets every rule here run in `cargo test`, and `ygo-cli` reu
   model to rebuild.
 - **Imports run on their own thread** (blocking `reqwest`, streamed JSON, size caps) and report
   through the job registry; they are resumable — a stopped Database import keeps what it wrote.
-- **Behaviour decided by the owner is written down.** Decisions (D1–D15) and deliberate choices
+- **Behaviour decided by the owner is written down.** Decisions (D1–D16) and deliberate choices
   (one-letter words ignored, absent values sorted last, Overframe rarities folded…) are in
   `docs/ARCHITECTURE.md`. Do not "fix" one silently: change the document with it.
 

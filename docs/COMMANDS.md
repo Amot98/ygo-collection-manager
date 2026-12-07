@@ -62,6 +62,7 @@ champs sont en `camelCase` côté TypeScript.
 |---|---|---|---|
 | `get_collection_summary` | — | `{ createdAt, updatedAt, totalCards, rows, declaredValueCents, estimatedValueCents, pricedRows, pricesUpdatedAt? }` | |
 | `get_collection_value_history` | `q?, filters: CollectionFilters` | `{ at, estimatedValueCents, pricedRows }[]`, un par instantané gardé, le plus ancien export d'abord (D15) ; vide sans import de prix ou quand le texte ne peut rien trouver | |
+| `get_set_completion` | `q?, filters: CollectionFilters` | `{ code, name, releaseDate?, total, owned, missingCostCents, missingUnpriced }[]`, les sets les plus avancés d'abord (D16) ; vide quand le texte ne peut rien trouver | |
 | `search_collection` | `{ q?, page, pageSize, sort: Sort<CollectionSortField>[], filters: CollectionFilters }` | `Page<CollectionRow> & { totalCards, declaredValueCents, estimatedValueCents }` — `CollectionRow` = `CollectionCard` + `market?: { trendCents, avg30Cents, exactMatch, updatedAt }` | VALIDATION |
 | `add_card` | `UpsertCard` | `{ id, merged: boolean, quantity }` (le toast peut dire « quantité portée à 3 ») | VALIDATION |
 | `add_cards` | `UpsertCard[]` (1–500) | `{ ids: string[], merged: number }` | VALIDATION (`cards[2].priceCents`) |

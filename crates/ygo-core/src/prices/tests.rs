@@ -6,7 +6,7 @@ use std::time::Duration;
 use crate::collection::cards;
 use crate::collection::model::UpsertCard;
 use crate::collection::search::{self, CollectionFilters, CollectionQuery};
-use crate::collection::value;
+use crate::collection::{completion, value};
 use crate::database::model::{CardRow, PrintingKey};
 use crate::database::store;
 use crate::error::ErrorCode;
@@ -405,6 +405,80 @@ fn the_value_history_prices_todays_rows_at_every_snapshot() {
     // Today's rows: a copy added now counts at every snapshot's price.
     cards::add_cards(core.db(), vec![owned("LOB", 1, 100)]).unwrap();
     assert_eq!(history(None, &lob), [(750, 1), (900, 1)]);
+}
+
+#[test]
+fn sets_are_completed_by_any_copy_of_each_card_and_the_rest_is_priced() {
+    let (dir, core) = setup();
+    let owned = |set: &str, language: Language| UpsertCard {
+        passcode: 46986414,
+        name: "Dark Magician".into(),
+        language,
+        quantity: 1,
+        set: set.into(),
+        rarity: CollectionRarity::ULTRA_RARE,
+        first_edition: false,
+        condition: Condition::NM,
+        archetype: None,
+        price_cents: 100,
+        comment: None,
+    };
+    let all = CollectionFilters::default();
+    let sets = |q: Option<&str>, filters: &CollectionFilters| {
+        completion::set_completion(core.db(), q, filters)
+            .unwrap()
+            .into_iter()
+            .map(|s| {
+                (
+                    s.code,
+                    s.owned,
+                    s.total,
+                    s.missing_cost_cents,
+                    s.missing_unpriced,
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(sets(None, &all), [], "no copies, no sets");
+
+    // A set the Database does not know counts for nothing.
+    cards::add_cards(
+        core.db(),
+        vec![owned("LOB", Language::EN), owned("XYZ", Language::EN)],
+    )
+    .unwrap();
+    assert_eq!(
+        sets(None, &all),
+        [("LOB".into(), 1, 3, 0, 2)],
+        "no prices: every missing card unpriced"
+    );
+
+    run(&core, &export(dir.path(), "a", 2.5));
+    // Missing: Cyber Dragon (unpriced in LOB) and Cyber Dragon Core (0,10 €).
+    assert_eq!(sets(None, &all), [("LOB".into(), 1, 3, 10, 1)]);
+
+    cards::add_cards(core.db(), vec![owned("SDY", Language::FR)]).unwrap();
+    assert_eq!(
+        sets(None, &all),
+        [("SDY".into(), 1, 1, 0, 0), ("LOB".into(), 1, 3, 10, 1)],
+        "the closest to complete first"
+    );
+    let french = CollectionFilters {
+        language: vec![Language::FR],
+        ..Default::default()
+    };
+    assert_eq!(
+        sets(None, &french),
+        [("SDY".into(), 1, 1, 0, 0)],
+        "only matching copies count"
+    );
+    assert_eq!(
+        sets(Some("46986414"), &french).len(),
+        2,
+        "an owned passcode, as the search"
+    );
+    assert_eq!(sets(Some("cyber"), &all), []);
+    assert_eq!(sets(Some("x"), &all), [], "a lone letter matches nothing");
 }
 
 #[test]

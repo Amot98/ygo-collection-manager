@@ -239,6 +239,27 @@ pub fn search(db: &Db, query: CollectionQuery) -> AppResult<CollectionPage> {
     })
 }
 
+/// `from … where …` (`c` aliases `collection_cards`) and its arguments for every row a search
+/// matches, whatever the page: an owned passcode typed as `q`, as [`search`] reads it, or the text
+/// and filters. `None` when the text can match nothing.
+pub(crate) fn rows_matching(
+    conn: &rusqlite::Connection,
+    q: Option<&str>,
+    filters: &CollectionFilters,
+) -> AppResult<Option<(String, Vec<Value>)>> {
+    let collection_id = store::collection_id(conn)?;
+    let q = q.map(str::trim).filter(|q| !q.is_empty());
+    if let Some(passcode) = q.and_then(|q| q.parse::<u32>().ok())
+        && !store::by_passcode(conn, &collection_id, passcode)?.is_empty()
+    {
+        return Ok(Some((
+            " from collection_cards c where c.collection_id = ?1 and c.passcode = ?2".to_owned(),
+            vec![Value::Text(collection_id), Value::Integer(passcode.into())],
+        )));
+    }
+    Ok(matching(&collection_id, q, filters).map(|(sql, args, _)| (sql, args)))
+}
+
 /// `from … where …` and its arguments for the rows a search matches — text and filters, not the
 /// numeric passcode shortcut — and whether the FTS table is joined (for relevance order). `None`
 /// when the text can match nothing.

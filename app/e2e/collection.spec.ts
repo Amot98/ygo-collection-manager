@@ -180,4 +180,23 @@ test.describe("Ma collection", () => {
     await page.getByRole("button", { name: "Évolution de la valeur estimée" }).click();
     await expect(dialog).toContainText("Les cartes de la recherche");
   });
+
+  test("the view by set shows each set's completion and leads to its missing cards", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("radio", { name: "Par set" }).click();
+    const sets = page.getByRole("list", { name: "Sets de la collection" });
+    await expect(sets.getByRole("listitem").first()).toBeVisible();
+    await expect(page.getByText(/^\d+ sets?$/)).toBeVisible();
+    await expectAccessible(page, "collection by set");
+    const first = sets.getByRole("listitem").first();
+    await expect(first.getByRole("progressbar")).toBeVisible();
+
+    const missing = sets.getByRole("link", { name: /^Voir les manquantes de / }).first();
+    const label = (await missing.getAttribute("aria-label")) ?? "";
+    const code = /de (\S+) dans/.exec(label)?.[1] ?? "";
+    await missing.click();
+    await expect(page.getByRole("link", { name: /Database/ })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("main")).toContainText(code);
+  });
 });
+

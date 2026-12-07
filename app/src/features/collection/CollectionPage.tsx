@@ -1,10 +1,26 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { FileUp, LayoutGrid, Library, Pencil, SearchX, ServerCrash, Table2, Trash2, X } from "lucide-react";
+import {
+  FileUp,
+  LayoutGrid,
+  Library,
+  ListChecks,
+  Pencil,
+  SearchX,
+  ServerCrash,
+  Table2,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { CollectionRow_Serialize as CollectionRow } from "@/bindings";
 import { toCoreError } from "@/api/core";
-import { useDatabaseStatus, useCollectionSearch, useCollectionSummary } from "@/api/queries";
+import {
+  useDatabaseStatus,
+  useCollectionSearch,
+  useCollectionSummary,
+  useSetCompletion,
+} from "@/api/queries";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { ActiveFilterChip } from "@/components/domain/layout";
 import { resultsHint } from "@/components/layout/resultsHint";
@@ -16,6 +32,7 @@ import { Skeleton } from "@/components/ui/misc";
 import { SegmentedGroup } from "@/components/ui/toggle-group";
 import { RARITY_CODE } from "@/domain/vocabulary";
 import { BulkDeleteDialog, BulkEditDialog } from "@/features/collection/BulkDialogs";
+import { SetCompletionList } from "@/features/collection/SetCompletion";
 import { rowValue } from "@/features/collection/value";
 import { useCollectionNavigation } from "@/features/collection/navigation";
 import { CollectionGallery, CollectionTable, type RowActions } from "@/features/collection/CollectionTable";
@@ -58,6 +75,8 @@ export function CollectionPage() {
   const results = useCollectionSearch(query);
   const summary = useCollectionSummary();
   const status = useDatabaseStatus();
+  const bySet = search.view === "sets";
+  const sets = useSetCompletion(query.q ?? null, query.filters ?? {}, bySet);
   const [selected, setSelected] = useState<Map<string, CollectionRow>>(new Map());
   const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);
 
@@ -103,7 +122,7 @@ export function CollectionPage() {
         resultsHint={resultsHint(t, search.q, filterCount)}
       />
 
-      {selected.size > 0 ? (
+      {selected.size > 0 && !bySet ? (
         <SelectionBar
           rows={selectedRows}
           pageRows={rows}
@@ -113,7 +132,7 @@ export function CollectionPage() {
           onClear={() => setSelected(new Map())}
         />
       ) : (
-        <Toolbar search={search} total={total} />
+        <Toolbar search={search} total={total} sets={bySet ? (sets.data?.length ?? null) : undefined} />
       )}
 
       {results.isPending && <TableSkeleton />}
@@ -189,7 +208,12 @@ export function CollectionPage() {
         </EmptyState>
       )}
 
-      {rows.length > 0 &&
+      {bySet && rows.length > 0 && (
+        <SetCompletionList sets={sets.data} filtered={filterCount > 0 || Boolean(query.q)} />
+      )}
+
+      {!bySet &&
+        rows.length > 0 &&
         (search.view === "gallery" ? (
           <CollectionGallery rows={rows} selected={selectedIds} onSelect={select} actions={actions} />
         ) : (
@@ -206,7 +230,7 @@ export function CollectionPage() {
           />
         ))}
 
-      {results.data && total != null && total > 0 && (
+      {!bySet && results.data && total != null && total > 0 && (
         <Pagination
           page={query.page}
           pageSize={query.pageSize}
@@ -232,8 +256,17 @@ export function CollectionPage() {
   );
 }
 
-/** « N résultats », the active filters as removable chips, sort, view. */
-function Toolbar({ search, total }: { search: CollectionSearch; total: number | null }) {
+/** « N résultats » (« N sets » by set), the active filters as removable chips, sort, view. */
+function Toolbar({
+  search,
+  total,
+  sets,
+}: {
+  search: CollectionSearch;
+  total: number | null;
+  /** In the view by set: how many sets it lists. */
+  sets?: number | null;
+}) {
   const { t } = useTranslation();
   const format = useFormat();
   const go = useCollectionNavigation();
@@ -285,7 +318,13 @@ function Toolbar({ search, total }: { search: CollectionSearch; total: number | 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-body-strong tabular-nums">
-        {total == null ? "" : t("toolbar.results", { count: total, formatted: format.number(total) })}
+        {sets !== undefined
+          ? sets == null
+            ? ""
+            : t("toolbar.sets", { count: sets, formatted: format.number(sets) })
+          : total == null
+            ? ""
+            : t("toolbar.results", { count: total, formatted: format.number(total) })}
       </span>
       {chips.map((chip) => (
         <ActiveFilterChip key={chip.key} label={chip.label} value={chip.value} onRemove={chip.remove} />
@@ -296,13 +335,17 @@ function Toolbar({ search, total }: { search: CollectionSearch; total: number | 
         </Button>
       )}
       <div className="ml-auto flex items-center gap-2">
-        <SortMenu
-          fields={SORT_FIELDS}
-          value={search.sort ?? []}
-          onChange={(sort) => go((s) => ({ ...s, sort: sort.length ? sort : undefined }), { keepPage: true })}
-          defaultLabel={search.q ? t("sort.relevance") : t("sort.fields.NAME")}
-        />
-        <SegmentedGroup<"table" | "gallery">
+        {sets === undefined && (
+          <SortMenu
+            fields={SORT_FIELDS}
+            value={search.sort ?? []}
+            onChange={(sort) =>
+              go((s) => ({ ...s, sort: sort.length ? sort : undefined }), { keepPage: true })
+            }
+            defaultLabel={search.q ? t("sort.relevance") : t("sort.fields.NAME")}
+          />
+        )}
+        <SegmentedGroup<"table" | "gallery" | "sets">
           label={t("toolbar.view")}
           value={search.view ?? "table"}
           onValueChange={(view) =>
@@ -324,6 +367,15 @@ function Toolbar({ search, total }: { search: CollectionSearch; total: number | 
                 <span className="inline-flex items-center gap-1.5">
                   <LayoutGrid aria-hidden className="size-4" />
                   {t("toolbar.gallery")}
+                </span>
+              ),
+            },
+            {
+              value: "sets",
+              label: (
+                <span className="inline-flex items-center gap-1.5">
+                  <ListChecks aria-hidden className="size-4" />
+                  {t("toolbar.bySet")}
                 </span>
               ),
             },

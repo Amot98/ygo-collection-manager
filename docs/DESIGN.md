@@ -145,6 +145,13 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   en or), commentaire tronqué, date relative, lien Cardmarket. Colonnes redimensionnables
   (mémorisées), la colonne Carte prend le reste. En-têtes triables avec sens et rang ; le menu de
   tri compose un tri multiple (y compris langue, état, 1re édition). Clic sur une ligne : édition.
+- **Ma collection — par set** (troisième affichage, après Tableau et Galerie ; D16) : une ligne par
+  set dont on possède une carte, les plus avancés d'abord — code et nom (→ les exemplaires de ce
+  set, en tableau), date de sortie ; « n / N cartes », pourcentage et barre (verte quand le set est
+  complet) ; cartes manquantes, coût pour compléter, cartes sans prix à part, ou « Complet » ;
+  « Voir les manquantes » ouvre la Database sur ce set, possession « manquantes ». Recherche et
+  filtres décident des exemplaires qui comptent (une ligne le rappelle) ; pas de tri ni de
+  pagination ; la barre de sélection n'y apparaît pas.
 - **Ma collection — galerie** : illustration, quantité et sélection en surimpression, nom, set,
   prix, puces métier. Mêmes sélection, tri et filtres.
 - **Sélection** : la barre d'outils devient une barre contextuelle (« n exemplaires · valeur ») avec

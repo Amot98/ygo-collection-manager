@@ -45,6 +45,8 @@ export const queryKeys = {
   update: ["update"] as const,
   summary: ["collection", "summary"] as const,
   collection: (query: CollectionQuery) => ["collection", "search", query] as const,
+  setCompletion: (q: string | null, filters: CollectionFilters) =>
+    ["collection", "set-completion", q, filters] as const,
   valueHistory: (q: string | null, filters: CollectionFilters) =>
     ["collection", "value-history", q, filters] as const,
   collectionArchetypes: ["collection", "archetypes"] as const,
@@ -322,6 +324,17 @@ export function useValueHistory(q: string | null, filters: CollectionFilters, en
   return useQuery({
     queryKey: queryKeys.valueHistory(q, filters),
     queryFn: () => core.getCollectionValueHistory(q, filters),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+/** Each set the matching copies hold a card of, with its completion (D16). */
+export function useSetCompletion(q: string | null, filters: CollectionFilters, enabled = true) {
+  const core = useCore();
+  return useQuery({
+    queryKey: queryKeys.setCompletion(q, filters),
+    queryFn: () => core.getSetCompletion(q, filters),
     placeholderData: keepPreviousData,
     enabled,
   });

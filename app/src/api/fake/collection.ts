@@ -28,6 +28,7 @@ import type {
   ImportOutcome_Serialize as ImportOutcome,
   SaveFilter,
   SavedFilter,
+  SetCompletion_Serialize as SetCompletion,
   SetOption_Serialize as SetOption,
   UpsertCard_Deserialize as UpsertCard,
   ValuePoint,
@@ -78,6 +79,11 @@ export class FakeCollection {
   /** The kept snapshots' dates, oldest first, and a row's trend in each (`null` when unpriced). */
   snapshotDates: () => string[] = () => [];
   trendsOf: (setCode: string, passcode: number) => (number | null)[] = () => [];
+  /** The Database's sets, each with the cards it prints, for set completion. */
+  setCatalog: () => { code: string; name: string; releaseDate: string | null; passcodes: number[] }[] =
+    () => [];
+  /** The cheapest trend of a card in a set, for what completing it costs. */
+  trendIn: (setCode: string, passcode: number) => number | null = () => null;
   private updatedAt = this.createdAt;
 
   constructor(
@@ -311,6 +317,40 @@ export class FakeCollection {
       }
       return { at, estimatedValueCents, pricedRows };
     });
+  }
+
+  /** Each set the matching copies hold a card of: owned out of its cards, the rest's cost (D16). */
+  setCompletion(q: string | null, filters: CollectionFilters): SetCompletion[] {
+    const owned = this.ownedPasscode(q);
+    const rows = owned.length ? owned : this.matching(q, filters);
+    if (!rows) return [];
+    const held = new Set(rows.map((r) => `${r.set}|${r.passcode}`));
+    return this.setCatalog()
+      .flatMap((set) => {
+        const members = [...new Set(set.passcodes)];
+        const have = members.filter((p) => held.has(`${set.code}|${p}`)).length;
+        if (!have) return [];
+        const trends = members
+          .filter((p) => !held.has(`${set.code}|${p}`))
+          .map((p) => this.trendIn(set.code, p));
+        return [
+          {
+            code: set.code,
+            name: set.name,
+            releaseDate: set.releaseDate,
+            total: members.length,
+            owned: have,
+            missingCostCents: trends.reduce<number>((sum, t) => sum + (t ?? 0), 0),
+            missingUnpriced: trends.filter((t) => t == null).length,
+          },
+        ];
+      })
+      .sort(
+        (a, b) =>
+          b.owned / b.total - a.owned / a.total ||
+          (b.releaseDate ?? "").localeCompare(a.releaseDate ?? "") ||
+          a.code.localeCompare(b.code),
+      );
   }
 
   private page(hits: CollectionCard[], page: number, pageSize: number): CollectionPage {

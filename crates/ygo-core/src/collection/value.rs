@@ -7,8 +7,7 @@ use rusqlite::types::Value;
 use serde::Serialize;
 use specta::Type;
 
-use crate::collection::search::{CollectionFilters, matching};
-use crate::collection::store;
+use crate::collection::search::{CollectionFilters, rows_matching};
 use crate::error::AppResult;
 use crate::prices::query::row_trend;
 use crate::storage::Db;
@@ -34,24 +33,8 @@ pub fn value_history(
     filters: &CollectionFilters,
 ) -> AppResult<Vec<ValuePoint>> {
     db.read(|conn| {
-        let collection_id = store::collection_id(conn)?;
-        let q = q.map(str::trim).filter(|q| !q.is_empty());
-
-        let owned_passcode = match q.and_then(|q| q.parse::<u32>().ok()) {
-            Some(passcode) if !store::by_passcode(conn, &collection_id, passcode)?.is_empty() => {
-                Some(passcode)
-            }
-            _ => None,
-        };
-        let (sql, mut args) = match owned_passcode {
-            Some(passcode) => (
-                " from collection_cards c where c.collection_id = ?1 and c.passcode = ?2".to_owned(),
-                vec![Value::Text(collection_id), Value::Integer(passcode.into())],
-            ),
-            None => match matching(&collection_id, q, filters) {
-                Some((sql, args, _)) => (sql, args),
-                None => return Ok(Vec::new()),
-            },
+        let Some((sql, mut args)) = rows_matching(conn, q, filters)? else {
+            return Ok(Vec::new());
         };
 
         let mut snapshots = conn.prepare(

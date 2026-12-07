@@ -45,6 +45,8 @@ export const commands = {
 	 *  priced at each kept Cardmarket import.
 	 */
 	getCollectionValueHistory: (q: string | null, filters: CollectionFilters_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ValuePoint[]>("get_collection_value_history", { q, filters }, options),
+	/**  For each set the matching copies are in: cards owned out of the set's, and the cost of the rest. */
+	getSetCompletion: (q: string | null, filters: CollectionFilters_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SetCompletion_Serialize[]>("get_set_completion", { q, filters }, options),
 	addCard: (card: UpsertCard_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AddedCard>("add_card", { card }, options),
 	addCards: (cards: UpsertCard_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<AddedCards>("add_cards", { cards }, options),
 	updateCard: (id: string, expectedVersion: number, card: UpsertCard_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CollectionCard_Serialize>("update_card", { id, expectedVersion, card }, options),
@@ -1102,6 +1104,36 @@ export type SavedFilter = {
 	/**  JSON text written by the front. */
 	state: string,
 	createdAt: string,
+};
+
+export type SetCompletion = SetCompletion_Serialize | SetCompletion_Deserialize;
+
+export type SetCompletion_Deserialize = {
+	code: string,
+	name: string,
+	releaseDate?: string | null,
+	/**  Distinct cards the Database prints in the set. */
+	total: number,
+	/**  Of those, the cards with at least one matching copy in the set. */
+	owned: number,
+	/**  Σ, over the missing cards, of their cheapest trend in the set (latest snapshot). */
+	missingCostCents: number,
+	/**  Missing cards with no trend in the set: not in `missing_cost_cents`. */
+	missingUnpriced: number,
+};
+
+export type SetCompletion_Serialize = {
+	code: string,
+	name: string,
+	releaseDate: string | null,
+	/**  Distinct cards the Database prints in the set. */
+	total: number,
+	/**  Of those, the cards with at least one matching copy in the set. */
+	owned: number,
+	/**  Σ, over the missing cards, of their cheapest trend in the set (latest snapshot). */
+	missingCostCents: number,
+	/**  Missing cards with no trend in the set: not in `missing_cost_cents`. */
+	missingUnpriced: number,
 };
 
 export type SetOption = SetOption_Serialize | SetOption_Deserialize;

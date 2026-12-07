@@ -8,6 +8,7 @@ use ygo_core::collection::cards::{
     self, AddedCard, AddedCards, BulkOutcome, BulkUpdate, CardOwnership, CollectionSummary,
     SetOption,
 };
+use ygo_core::collection::completion::{self, SetCompletion};
 use ygo_core::collection::csv::{self, ExportOutcome, ImportMode, ImportOutcome};
 use ygo_core::collection::model::{CollectionCard, UpsertCard};
 use ygo_core::collection::saved_filters::{self, SaveFilter, SavedFilter};
@@ -42,6 +43,17 @@ pub async fn get_collection_value_history(
     filters: CollectionFilters,
 ) -> CommandResult<Vec<ValuePoint>> {
     value::value_history(core.db(), q.as_deref(), &filters)
+}
+
+/// For each set the matching copies are in: cards owned out of the set's, and the cost of the rest.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_set_completion(
+    core: State<'_, Core>,
+    q: Option<String>,
+    filters: CollectionFilters,
+) -> CommandResult<Vec<SetCompletion>> {
+    completion::set_completion(core.db(), q.as_deref(), &filters)
 }
 
 #[tauri::command]

@@ -49,6 +49,13 @@ test.describe("screens look like they did", () => {
     });
   }
 
+  test("collection by set", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("radio", { name: "Par set" }).click();
+    await expect(page.getByRole("list", { name: "Sets de la collection" })).toBeVisible();
+    await expect(page).toHaveScreenshot("collection-by-set.png");
+  });
+
   test("card form", async ({ page }) => {
     await openApp(page);
     await page.getByRole("button", { name: "Ajouter une carte" }).click();

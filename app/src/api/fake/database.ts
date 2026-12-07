@@ -57,6 +57,27 @@ export class FakeDatabase {
     collection.pricesUpdatedAt = () => this.prices.updatedAt;
     collection.snapshotDates = () => this.prices.dates;
     collection.trendsOf = (set, passcode) => this.prices.trends(set, passcode);
+    // The sample Database prints only a few cards per set: the rest of each set is made up, so
+    // completion looks like a real collection's — priced from 0,10 € up, one in nine unpriced.
+    collection.setCatalog = () =>
+      this.sets.map((set, index) => {
+        const known = this.cards
+          .filter((c) => c.printings.some(([code]) => code === set.code))
+          .map((c) => c.passcode);
+        const extra = Math.max(0, Math.min(set.totalCards, 12 + ((index * 7) % 40)) - known.length);
+        return {
+          code: set.code,
+          name: set.name,
+          releaseDate: set.releaseDate,
+          passcodes: [...known, ...Array.from({ length: extra }, (_, i) => 90_000_000 + index * 1_000 + i)],
+        };
+      });
+    collection.trendIn = (set, passcode) =>
+      passcode < 90_000_000
+        ? (this.prices.market(set, passcode)?.trendCents ?? null)
+        : passcode % 9 === 0
+          ? null
+          : 10 + (passcode % 13) * 37;
   }
 
   // ── reading ──────────────────────────────────────────────────────────────────────────────
