@@ -60,6 +60,9 @@ test.describe("La Database", () => {
   test("shows market prices per printing and the copies held", async ({ page }) => {
     await openApp(page, { path: "/database" });
     await page.getByRole("searchbox").fill("magicien sombre");
+    // The list before the search shows the card too: wait for the search's, or the row unfolded
+    // there would be replaced.
+    await expect(page.getByText("pour « magicien sombre »")).toBeVisible();
     const card = page.getByRole("article", { name: "Magicien Sombre" });
     await card.getByRole("button", { name: "Prix par impression" }).click();
     await expect(card.getByRole("table")).toContainText("LOB");
