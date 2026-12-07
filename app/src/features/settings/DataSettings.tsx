@@ -176,104 +176,109 @@ function PriceImport() {
   return (
     <section
       aria-labelledby="price-import"
-      className="flex flex-col gap-4 rounded-md border border-border bg-paper p-5"
+      className="flex flex-col rounded-md border border-border bg-paper"
     >
-      <div className="flex flex-wrap items-start gap-4">
-        <div className="flex flex-col gap-1">
-          <h2 id="price-import" className="text-h3 font-semibold">
-            {t("data.pricesTitle")}
-          </h2>
-          <p className="text-caption text-fg-secondary">{t("data.pricesSubtitle")}</p>
-        </div>
-        <span
-          className={cn(
-            "ml-auto inline-flex h-6 items-center gap-1 rounded-full border px-2 text-caption font-semibold",
-            pricesAt
-              ? "border-success/45 bg-success/12 text-success"
-              : "border-warning/45 bg-warning/12 text-warning",
-          )}
-        >
-          {pricesAt ? (
-            <CircleCheck aria-hidden className="size-3.5" />
-          ) : (
-            <TriangleAlert aria-hidden className="size-3.5" />
-          )}
-          {pricesAt ? t("data.pricesOf", { date: format.date(pricesAt) }) : t("data.pricesNever")}
-        </span>
-      </div>
-      <div className="flex flex-wrap items-center gap-4 rounded-md border border-border bg-surface px-5 py-4">
-        <CloudDownload aria-hidden className="size-6 shrink-0 text-primary-text" />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <p className="text-body">{t("data.downloadBody")}</p>
-          {noDatabase && <p className="text-caption text-warning">{t("data.needsDatabase")}</p>}
-        </div>
-        <Button
-          disabled={running || noDatabase}
-          loading={download.isPending}
-          onClick={() => download.mutate()}
-        >
-          <Download aria-hidden className="size-4" />
-          {running ? t("data.running") : t("data.downloadPrices")}
-        </Button>
-      </div>
-      <Collapsible.Root open={manual} onOpenChange={setManual} className="flex flex-col gap-4">
-        <Collapsible.Trigger className="flex items-center gap-2 self-start text-body-strong text-primary-text hover:underline">
-          <ChevronRight aria-hidden className={cn("size-4 transition-transform", manual && "rotate-90")} />
-          {t("data.fromFiles")}
-        </Collapsible.Trigger>
-        <Collapsible.Content className="flex flex-col gap-4">
-          <Alert
-            tone="info"
-            icon={<Info aria-hidden className="size-4 text-info" />}
-            title={t("data.pricesWhere")}
-          >
-            {t("data.pricesWhereBody")}
-          </Alert>
-          <div
+      <div className="flex flex-col gap-4 p-5">
+        <div className="flex flex-wrap items-start gap-4">
+          <div className="flex flex-col gap-1">
+            <h2 id="price-import" className="text-h3 font-semibold">
+              {t("data.pricesTitle")}
+            </h2>
+            <p className="text-caption text-fg-secondary">{t("data.pricesSubtitle")}</p>
+          </div>
+          <span
             className={cn(
-              "flex items-center gap-4 rounded-md border-2 border-dashed px-5 py-4 transition-colors",
-              dragging ? "border-primary bg-primary/8" : "border-border",
+              "ml-auto inline-flex h-6 items-center gap-1 rounded-full border px-2 text-caption font-semibold",
+              pricesAt
+                ? "border-success/45 bg-success/12 text-success"
+                : "border-warning/45 bg-warning/12 text-warning",
             )}
           >
-            <FileUp
-              aria-hidden
-              className={cn("size-6 shrink-0", dragging ? "text-primary-text" : "text-fg-secondary")}
-            />
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-body-strong">{dragging ? t("data.dropNow") : t("data.dropFiles")}</span>
-              <span className="text-caption text-fg-secondary">{t("data.dropHint")}</span>
-            </div>
-            <Button variant="tonal" disabled={running} onClick={() => void chooseAll()}>
-              <FolderOpen aria-hidden className="size-4" />
-              {t("data.chooseFiles")}
-            </Button>
+            {pricesAt ? (
+              <CircleCheck aria-hidden className="size-3.5" />
+            ) : (
+              <TriangleAlert aria-hidden className="size-3.5" />
+            )}
+            {pricesAt ? t("data.pricesOf", { date: format.date(pricesAt) }) : t("data.pricesNever")}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-4 rounded-md border border-border bg-surface px-5 py-4">
+          <CloudDownload aria-hidden className="size-6 shrink-0 text-primary-text" />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <p className="text-body">{t("data.downloadBody")}</p>
+            {noDatabase && <p className="text-caption text-warning">{t("data.needsDatabase")}</p>}
           </div>
-          {unreadable.length > 0 && (
+          <Button
+            disabled={running || noDatabase}
+            loading={download.isPending}
+            onClick={() => download.mutate()}
+          >
+            <Download aria-hidden className="size-4" />
+            {running ? t("data.running") : t("data.downloadPrices")}
+          </Button>
+        </div>
+        <Collapsible.Root open={manual} onOpenChange={setManual} className="flex flex-col gap-4">
+          <Collapsible.Trigger className="flex items-center gap-2 self-start text-body-strong text-primary-text hover:underline">
+            <ChevronRight aria-hidden className={cn("size-4 transition-transform", manual && "rotate-90")} />
+            {t("data.fromFiles")}
+          </Collapsible.Trigger>
+          <Collapsible.Content className="flex flex-col gap-4">
             <Alert
-              tone="error"
-              icon={<TriangleAlert aria-hidden className="size-4 text-error" />}
-              title={t("data.notPriceFiles", { count: unreadable.length })}
+              tone="info"
+              icon={<Info aria-hidden className="size-4 text-info" />}
+              title={t("data.pricesWhere")}
             >
-              {unreadable.map(fileName).join(", ")}
+              {t("data.pricesWhereBody")}
             </Alert>
-          )}
-          <div className="flex flex-col gap-2">
-            {SLOTS.map((slot) => (
-              <PriceSlot key={slot} slot={slot} state={slots[slot]} onChoose={() => void choose(slot)} />
-            ))}
-          </div>
-          <div>
-            <Button
-              disabled={!ready || running}
-              loading={importPrices.isPending}
-              onClick={() => start(slots)}
+            <div
+              className={cn(
+                "flex items-center gap-4 rounded-md border-2 border-dashed px-5 py-4 transition-colors",
+                dragging ? "border-primary bg-primary/8" : "border-border",
+              )}
             >
-              <Download aria-hidden className="size-4" />
-              {running ? t("data.running") : t("data.importPrices")}
-            </Button>
-          </div>
-        </Collapsible.Content>
-      </Collapsible.Root>
+              <FileUp
+                aria-hidden
+                className={cn("size-6 shrink-0", dragging ? "text-primary-text" : "text-fg-secondary")}
+              />
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="text-body-strong">{dragging ? t("data.dropNow") : t("data.dropFiles")}</span>
+                <span className="text-caption text-fg-secondary">{t("data.dropHint")}</span>
+              </div>
+              <Button variant="tonal" disabled={running} onClick={() => void chooseAll()}>
+                <FolderOpen aria-hidden className="size-4" />
+                {t("data.chooseFiles")}
+              </Button>
+            </div>
+            {unreadable.length > 0 && (
+              <Alert
+                tone="error"
+                icon={<TriangleAlert aria-hidden className="size-4 text-error" />}
+                title={t("data.notPriceFiles", { count: unreadable.length })}
+              >
+                {unreadable.map(fileName).join(", ")}
+              </Alert>
+            )}
+            <div className="flex flex-col gap-2">
+              {SLOTS.map((slot) => (
+                <PriceSlot key={slot} slot={slot} state={slots[slot]} onChoose={() => void choose(slot)} />
+              ))}
+            </div>
+          </Collapsible.Content>
+        </Collapsible.Root>
+      </div>
+      {manual && (
+        <footer className="flex flex-wrap items-center gap-4 rounded-b-md border-t border-border bg-surface-sunken px-5 py-3">
+          <Button
+            className="ml-auto"
+            disabled={!ready || running}
+            loading={importPrices.isPending}
+            onClick={() => start(slots)}
+          >
+            <Download aria-hidden className="size-4" />
+            {running ? t("data.running") : t("data.importPrices")}
+          </Button>
+        </footer>
+      )}
     </section>
   );
 }
