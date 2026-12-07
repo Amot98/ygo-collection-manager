@@ -6,6 +6,7 @@ import { useDatabaseArchetypes, useDatabaseSearch, useSets, useSettings } from "
 import { ATTRIBUTE_ICON } from "@/components/domain/assets";
 import { FilterGroup, RangeField } from "@/components/domain/layout";
 import { SearchField } from "@/components/layout/SearchField";
+import { SearchSyntaxHint } from "@/components/layout/SearchSyntaxHint";
 import { Combobox } from "@/components/ui/combobox";
 import { PillGroup, SegmentedGroup } from "@/components/ui/toggle-group";
 import { ATTRIBUTES, FRAMES, FRAME_COLOR, FILTER_RARITIES, RARITY_CODE } from "@/domain/vocabulary";
@@ -38,6 +39,7 @@ export function DatabaseSearchField({ disabled }: { disabled: boolean }) {
       onSearch={onSearch}
       placeholder={disabled ? t("topbar.searchDisabled") : t("topbar.searchDatabase")}
       busy={results.isFetching}
+      hint={<SearchSyntaxHint exactName />}
       disabled={disabled}
     />
   );

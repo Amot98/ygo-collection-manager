@@ -69,4 +69,25 @@ test.describe("keyboard", () => {
     await page.keyboard.press("Control+k");
     await expect(page.getByRole("searchbox")).toBeFocused();
   });
+
+  test("the search syntax shows under the empty search while it has the focus", async ({ page }) => {
+    await openApp(page);
+    const search = page.getByRole("searchbox");
+    const hint = page.getByText("Astuces de recherche");
+    await search.focus();
+    await expect(hint).toBeVisible();
+    await expect(search).toHaveAccessibleDescription(/Despia OR Marqué/);
+    await expectAccessible(page, "search syntax hint");
+
+    await search.fill("dark");
+    await expect(hint).toBeHidden();
+    await search.fill("");
+    await expect(hint).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(hint).toBeHidden();
+
+    await page.getByRole("link", { name: /Database/ }).click();
+    await page.getByRole("searchbox").focus();
+    await expect(page.getByText("seul entre guillemets : le nom exact")).toBeVisible();
+  });
 });

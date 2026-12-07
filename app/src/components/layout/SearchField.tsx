@@ -1,11 +1,12 @@
 import { Search, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Kbd, Spinner } from "@/components/ui/misc";
 
 /**
  * The top bar's search: published after a pause (800 ms under three characters, 300 ms beyond), with a spinner while results load and a button to clear it. Ctrl/Cmd+K focuses it from
- * anywhere but an open dialog (which keeps the focus to itself).
+ * anywhere but an open dialog (which keeps the focus to itself). `hint` (the search syntax) shows
+ * under it while it is focused and empty, until Escape.
  */
 export function SearchField({
   value,
@@ -13,17 +14,23 @@ export function SearchField({
   placeholder,
   busy = false,
   disabled = false,
+  hint,
 }: {
   value: string;
   onSearch: (value: string) => void;
   placeholder: string;
   busy?: boolean;
   disabled?: boolean;
+  hint?: ReactNode;
 }) {
   const { t } = useTranslation();
   const [text, setText] = useState(value);
   const published = useRef(value);
   const input = useRef<HTMLInputElement>(null);
+  const hintId = useId();
+  const [focused, setFocused] = useState(false);
+  const [hintDismissed, setHintDismissed] = useState(false);
+  const showHint = Boolean(hint) && focused && !hintDismissed && !text && !disabled;
   const [previous, setPrevious] = useState(value);
   if (previous !== value) {
     // The route changed it (a chip link, « effacer la recherche »): follow.
@@ -68,11 +75,21 @@ export function SearchField({
         type="search"
         aria-label={placeholder}
         aria-keyshortcuts="Control+K"
+        aria-describedby={showHint ? hintId : undefined}
         placeholder={placeholder}
         disabled={disabled}
         value={text}
         onChange={(e) => setText(e.target.value)}
+        onFocus={() => {
+          setFocused(true);
+          setHintDismissed(false);
+        }}
+        onBlur={() => setFocused(false)}
         onKeyDown={(e) => {
+          if (e.key === "Escape" && showHint) {
+            e.preventDefault();
+            setHintDismissed(true);
+          }
           if (e.key === "Enter") {
             published.current = text;
             onSearch(text);
@@ -103,6 +120,14 @@ export function SearchField({
           </button>
         )}
       </span>
+      {showHint && (
+        <div
+          id={hintId}
+          className="absolute top-full left-0 z-50 mt-1 w-full rounded-md border border-border bg-surface-elevated p-3 shadow-e2"
+        >
+          {hint}
+        </div>
+      )}
     </div>
   );
 }

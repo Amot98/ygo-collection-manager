@@ -6,6 +6,7 @@ import { useCollectionArchetypes, useCollectionSearch, useCollectionSets } from 
 import { FLAG } from "@/components/domain/assets";
 import { FilterGroup, RangeField } from "@/components/domain/layout";
 import { SearchField } from "@/components/layout/SearchField";
+import { SearchSyntaxHint } from "@/components/layout/SearchSyntaxHint";
 import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
@@ -37,6 +38,7 @@ export function CollectionSearchField() {
       onSearch={onSearch}
       placeholder={t("topbar.searchCollection")}
       busy={results.isFetching}
+      hint={<SearchSyntaxHint />}
     />
   );
 }

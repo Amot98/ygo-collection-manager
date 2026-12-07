@@ -104,7 +104,9 @@ quantités et compteurs ; montants formatés par `Intl.NumberFormat` dans la lan
   Pendant un import, une pastille de progression mène à Paramètres › Données. Sa largeur se règle
   en tirant son bord (souris ou clavier), double-clic pour revenir au défaut ; elle est mémorisée.
 - **Barre du haut** : recherche (bouton d'effacement, spinner pendant la requête, **Ctrl+K** pour
-  y aller) ; Annuler / Rétablir / Historique (désactivés sans historique, l'infobulle dit
+  y aller ; champ actif et vide → panneau « Astuces de recherche » dessous, un exemple par règle de
+  la syntaxe, la règle du nom exact en plus dans la Database ; il disparaît dès la frappe, à
+  Échap ou quand le champ perd le focus, et décrit le champ pour les lecteurs d'écran) ; Annuler / Rétablir / Historique (désactivés sans historique, l'infobulle dit
   pourquoi) ; action principale « Ajouter une carte ».
 - **Bandeau de stats** : la valeur estimée domine (or, sous-titre « Prix tendance Cardmarket · mis
   à jour le … ») ; présent dans les deux espaces.
@@ -191,7 +193,8 @@ Chaque état a un scénario du cœur simulé (`?scenario=`), testé et capturé.
 ## 8. Comportements
 
 - **Recherche** : publiée après une pause (800 ms sous trois caractères, 300 ms au-delà) ou sur
-  Entrée ; porte sur l'espace courant.
+  Entrée ; porte sur l'espace courant ; syntaxe `OR` / `|`, `"mots dans l'ordre"`, `-exclu`
+  (`ARCHITECTURE.md` §6).
 - **Filtres** : appliqués dès qu'ils changent ; compteur des filtres actifs ; tout l'état de
   l'écran (filtres, texte, tri, page, vue) est dans les paramètres de la route, donc dans les
   filtres enregistrés.
