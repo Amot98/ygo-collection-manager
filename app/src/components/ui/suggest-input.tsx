@@ -137,7 +137,8 @@ export function SuggestInput({
           sideOffset={4}
           onOpenAutoFocus={(e) => e.preventDefault()}
           onCloseAutoFocus={(e) => e.preventDefault()}
-          aria-label={label}
+          // A list popup, not a dialog: the field keeps the focus.
+          role="presentation"
           onInteractOutside={(e) => {
             if (insideAnchor(e.target)) e.preventDefault();
           }}
