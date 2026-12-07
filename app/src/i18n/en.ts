@@ -897,6 +897,7 @@ const en: Messages = {
       cover: "Illustrate the deck with this card",
       uncover: "Stop illustrating the deck with this card",
       showInDatabase: "Show in the Database",
+      addToCollection: "Add to my collection…",
       removeAll_one: "Remove the copy",
       removeAll_other: "Remove the {{count}} copies",
     },

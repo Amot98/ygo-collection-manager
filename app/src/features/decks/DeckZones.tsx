@@ -5,6 +5,7 @@ import {
   Check,
   CircleCheck,
   Image as ImageIcon,
+  Plus,
   Search,
   Trash2,
   TriangleAlert,
@@ -39,6 +40,8 @@ export type ZoneActions = {
   moveTo: (zone: Zone, index: number, to: Zone) => void;
   sort: (zone: Zone) => void;
   showInDatabase: (name: string) => void;
+  /** Opens the card form on this card, to add copies to the collection. */
+  addToCollection: (info: DeckCardInfo) => void;
   /** The card illustrating the deck; `null`: its first card again. */
   setCover: (passcode: number | null) => void;
 };
@@ -388,6 +391,17 @@ const Tile = memo(function Tile({
               <ImageIcon aria-hidden className="size-4" />
               {cover ? t("decks.menu.uncover") : t("decks.menu.cover")}
             </MenuButton>
+            {info && (
+              <MenuButton
+                onClick={() => {
+                  setMenuOpen(false);
+                  actions.addToCollection(info);
+                }}
+              >
+                <Plus aria-hidden className="size-4" />
+                {t("decks.menu.addToCollection")}
+              </MenuButton>
+            )}
             <MenuButton
               onClick={() => {
                 actions.showInDatabase(name);

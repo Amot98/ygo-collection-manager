@@ -327,11 +327,9 @@ function TopBar() {
         >
           <Redo2 aria-hidden className="size-5" />
         </IconButton>
-        {space !== "decks" && (
-          <IconButton label={t("topbar.history")} onClick={() => setHistoryOpen(true)}>
-            <History aria-hidden className="size-5" />
-          </IconButton>
-        )}
+        <IconButton label={t("topbar.history")} onClick={() => setHistoryOpen(true)}>
+          <History aria-hidden className="size-5" />
+        </IconButton>
       </div>
       {space === "decks" ? (
         <Button size="lg" onClick={() => void navigate({ to: "/decks/nouveau" })}>

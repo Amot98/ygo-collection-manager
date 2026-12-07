@@ -903,6 +903,7 @@ const fr = {
       cover: "Illustrer le deck avec cette carte",
       uncover: "Ne plus illustrer le deck avec cette carte",
       showInDatabase: "Voir dans la Database",
+      addToCollection: "Ajouter à ma collection…",
       removeAll_one: "Retirer l'exemplaire",
       removeAll_other: "Retirer les {{count}} exemplaires",
     },

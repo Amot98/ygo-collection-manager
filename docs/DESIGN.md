@@ -249,8 +249,8 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   l'espace Decks, la barre latérale liste les decks à la place des filtres (vignette, nom,
   « 40 cartes » (le Main deck), « Avancé » ou le problème, point or tant que des modifications ne sont pas
   enregistrées, icône de validité) ; la barre du haut cherche les cartes à ajouter, Annuler /
-  Rétablir agissent sur le deck ouvert (pas de bouton Historique : il ne concerne que la
-  collection) et l'action principale devient « Nouveau deck ».
+  Rétablir agissent sur le deck ouvert (Historique reste celui de la collection, où le menu d'une
+  carte peut ajouter des exemplaires) et l'action principale devient « Nouveau deck ».
 - **Decks — édition** : trois colonnes — barre latérale | deck | panneau Database (420 px par
   défaut, redimensionnable par son bord gauche, mémorisé). « Retour à mes decks » au-dessus de
   l'en-tête. En-tête : nom (renommé en place : Entrée garde, Échap renonce), « Deck valide » ou « n problèmes ▾ »
@@ -263,7 +263,8 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   répartition, « Trier » (type, niveau, nom), une tuile 74×108 par exemplaire, cadre pointillé
   « Glissez des cartes ici » quand elle est vide. Une tuile ouvre son menu au clic, au clic droit
   ou à Entrée (aperçu, Déplacer vers le Side / le Main — **S** —, Retirer un exemplaire — **Suppr**
-  —, Illustrer le deck avec cette carte, Voir dans la Database, Retirer les n exemplaires) ; les
+  —, Illustrer le deck avec cette carte, Ajouter à ma collection… — le formulaire sur
+  cette carte —, Voir dans la Database, Retirer les n exemplaires) ; les
   flèches passent d'une tuile à l'autre. La carte qui illustre le deck porte une pastille et devient
   la couverture de la liste et de l'éventail de « Mes decks » (sans choix : la première carte) ; elle
   est oubliée quand son dernier exemplaire quitte le deck. Jetons et cartes Compétence ne sont pas

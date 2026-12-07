@@ -74,6 +74,7 @@ import {
 } from "@/features/decks/rules";
 import type { DeckCheck, DeckSearch, QuickFilter } from "@/features/decks/search";
 import { useDeckSession } from "@/features/decks/session";
+import { useUiState } from "@/components/layout/UiState";
 import { useDeckActions } from "@/features/decks/useDeckActions";
 
 /** `/decks/:id` and `/decks/nouveau`: the deck, the checks, and the Database beside it. */
@@ -153,6 +154,7 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
   const lang = settings?.cardLanguage ?? "fr";
   const status = useDatabaseStatus().data;
   const session = useDeckSession();
+  const { openCardForm } = useUiState();
   const actions = useDeckActions();
   const create = useCreateDeck({ silent: true });
   const saveDeck = useSaveDeck({ silent: true });
@@ -264,9 +266,11 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
       },
       sort: (zone) => apply(replaceZone(zone, sortZone(lists[zone], cards))),
       showInDatabase: (name) => setSearch({ q: `"${name}"`, kind: "all", owned: false }),
+      addToCollection: ({ card }) =>
+        openCardForm({ mode: "add", passcode: card.passcode, name: card.name, archetype: card.archetype }),
       setCover: (passcode) => apply(setCover(passcode)),
     }),
-    [apply, lists, cards, refuse, t, setSearch],
+    [apply, lists, cards, refuse, t, setSearch, openCardForm],
   );
 
   // ── saving ────────────────────────────────────────────────────────────────────────────────

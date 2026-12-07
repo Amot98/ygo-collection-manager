@@ -232,9 +232,9 @@ test.describe("Decks", () => {
     ).toBeVisible();
   });
 
-  test("the deck shows as a list, has no collection history, and leads back to my decks", async ({ page }) => {
+  test("the deck shows as a list and leads back to my decks", async ({ page }) => {
     await openApp(page, { path: "/decks/0193a3c4-0000-7000-8000-00000000d002" });
-    await expect(page.getByRole("button", { name: "Historique" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Historique" })).toBeVisible();
     await page.getByRole("radio", { name: "Liste" }).click();
     const list = page.getByRole("list", { name: "Main deck en liste" });
     await expect(list.getByRole("listitem").first()).toHaveText(/^3\s*Dragon Blanc aux Yeux Bleus$/);
@@ -248,6 +248,17 @@ test.describe("Decks", () => {
     await handle.focus();
     await page.keyboard.press("ArrowLeft");
     await expect(handle).toHaveAttribute("aria-valuenow", "436");
+  });
+
+  test("a card of a deck is added to the collection from its menu", async ({ page }) => {
+    await openApp(page, { path: "/decks/0193a3c4-0000-7000-8000-00000000d002" });
+    await page
+      .getByRole("region", { name: "Main deck" })
+      .getByRole("button", { name: /^Kuriboh, Main deck, exemplaire 1 sur 3/ })
+      .click({ button: "right" });
+    await page.getByRole("button", { name: "Ajouter à ma collection…" }).click();
+    const sheet = page.getByRole("dialog", { name: "Ajouter un exemplaire" });
+    await expect(sheet.getByLabel("Nom de la carte")).toHaveValue("Kuriboh");
   });
 
   test("a refused addition says why", async ({ page }) => {
