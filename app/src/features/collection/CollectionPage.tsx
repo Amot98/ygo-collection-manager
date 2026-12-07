@@ -24,6 +24,8 @@ import {
   useSetCompletion,
 } from "@/api/queries";
 import { EmptyState } from "@/components/feedback/EmptyState";
+import { GallerySizeToggle, GallerySkeleton } from "@/components/domain/GalleryTile";
+import { useGallerySize, type GallerySize } from "@/components/domain/gallery";
 import { ActiveFilterChip } from "@/components/domain/layout";
 import { resultsHint } from "@/components/layout/resultsHint";
 import { StatsBand } from "@/components/layout/StatsBand";
@@ -38,7 +40,8 @@ import { CollectionStats } from "@/features/collection/CollectionStats";
 import { SetCompletionList } from "@/features/collection/SetCompletion";
 import { rowValue } from "@/features/collection/value";
 import { useCollectionNavigation } from "@/features/collection/navigation";
-import { CollectionGallery, CollectionTable, type RowActions } from "@/features/collection/CollectionTable";
+import { CollectionGallery } from "@/features/collection/CollectionGallery";
+import { CollectionTable, type RowActions } from "@/features/collection/CollectionTable";
 import { FirstLaunch } from "@/features/welcome/FirstLaunch";
 import {
   COLLECTION_FILTER_KEYS,
@@ -86,6 +89,8 @@ export function CollectionPage() {
   const summarised = bySet || inStats;
   const [selected, setSelected] = useState<Map<string, CollectionRow>>(new Map());
   const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);
+  const [gallerySize, setGallerySize] = useGallerySize();
+  const inGallery = search.view === "gallery";
 
   const filterCount = activeFilterCount(search, COLLECTION_FILTER_KEYS);
   const selectedIds = useMemo(() => new Set(selected.keys()), [selected]);
@@ -144,10 +149,12 @@ export function CollectionPage() {
           total={total}
           sets={bySet ? (sets.data?.length ?? null) : undefined}
           sortable={!summarised}
+          gallerySize={inGallery ? gallerySize : undefined}
+          onGallerySize={setGallerySize}
         />
       )}
 
-      {results.isPending && <TableSkeleton />}
+      {results.isPending && (inGallery ? <GallerySkeleton size={gallerySize} /> : <TableSkeleton />)}
       {results.isError && !results.data && (
         <EmptyState
           role="alert"
@@ -230,8 +237,14 @@ export function CollectionPage() {
 
       {!summarised &&
         rows.length > 0 &&
-        (search.view === "gallery" ? (
-          <CollectionGallery rows={rows} selected={selectedIds} onSelect={select} actions={actions} />
+        (inGallery ? (
+          <CollectionGallery
+            rows={rows}
+            size={gallerySize}
+            selected={selectedIds}
+            onSelect={select}
+            actions={actions}
+          />
         ) : (
           <CollectionTable
             rows={rows}
@@ -278,6 +291,8 @@ function Toolbar({
   total,
   sets,
   sortable,
+  gallerySize,
+  onGallerySize,
 }: {
   search: CollectionSearch;
   total: number | null;
@@ -285,6 +300,9 @@ function Toolbar({
   sets?: number | null;
   /** Whether the view shows rows in an order (not the views by set or in statistics). */
   sortable: boolean;
+  /** In the gallery: the tile size, set beside the view switch. */
+  gallerySize?: GallerySize;
+  onGallerySize: (size: GallerySize) => void;
 }) {
   const { t } = useTranslation();
   const format = useFormat();
@@ -354,6 +372,7 @@ function Toolbar({
         </Button>
       )}
       <div className="ml-auto flex items-center gap-2">
+        {gallerySize && <GallerySizeToggle value={gallerySize} onChange={onGallerySize} />}
         {sortable && (
           <SortMenu
             fields={SORT_FIELDS}

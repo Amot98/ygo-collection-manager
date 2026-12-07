@@ -2,6 +2,7 @@ import { Inbox } from "lucide-react";
 import type { ReactNode } from "react";
 import type { ImportJob_Serialize as ImportJob } from "@/bindings";
 import { CardThumb } from "@/components/domain/CardThumb";
+import { GalleryGrid, GalleryTile } from "@/components/domain/GalleryTile";
 import {
   AttributeIcon,
   BanlistIndicator,
@@ -136,6 +137,61 @@ export function ComponentGallery() {
       <Section title="Artwork">
         <CardThumb passcode={89631139} name="Blue-Eyes White Dragon" frame="NORMAL" />
         <CardThumb passcode={46986414} name="Dark Magician" frame="NORMAL" size="md" />
+      </Section>
+      <Section title="Gallery tile · M, S">
+        <div className="w-full">
+          <GalleryGrid size="M" label="Tiles">
+            <GalleryTile
+              size="M"
+              passcode={46986414}
+              name="Magicien Sombre"
+              frame="NORMAL"
+              rarity="ULTRA_RARE"
+              price="23,78 €"
+              quantity={3}
+              quantityLabel="3 exemplaires"
+              typeLine="Magicien · Normal"
+              footer={
+                <>
+                  <span className="font-mono text-code">LOB</span>
+                  <ConditionChip condition="NM" />
+                </>
+              }
+              actions={null}
+              onPreview={() => undefined}
+            />
+            <GalleryTile
+              size="M"
+              passcode={83764718}
+              name="Renaissance du Monstre"
+              frame="SPELL"
+              rarity="ULTRA_RARE"
+              moreRarities={1}
+              price="dès 0,24 €"
+              quantity={0}
+              quantityLabel=""
+              typeLine="Magie · Normale"
+              footer={<OwnershipBadge owned={0} />}
+              actions={null}
+              onPreview={() => undefined}
+              selection={{ checked: true, selecting: true, label: "Sélectionner", onChange: () => undefined }}
+            />
+            <GalleryTile
+              size="S"
+              passcode={89631139}
+              name="Dragon Blanc aux Yeux Bleus"
+              frame={null}
+              rarity={null}
+              price={null}
+              quantity={1}
+              quantityLabel="1 exemplaire"
+              typeLine={null}
+              footer={<span className="font-mono text-code">SDK</span>}
+              actions={null}
+              onPreview={() => undefined}
+            />
+          </GalleryGrid>
+        </div>
       </Section>
       <Section title="Stats · filters">
         <StatCard

@@ -1,0 +1,60 @@
+/*
+ * Gallery artwork (docs/DESIGN.md › Galerie): the illustration cut out of the whole card image the
+ * cache holds (YGOPRODeck's 421 × 614 layout), so no second image is downloaded.
+ *
+ * The image is drawn larger than its window and shifted so the art box fills it. Margins in
+ * percent are fractions of the window's width (top included), so the cut holds at any tile size.
+ * Art box, in pixels of the card image:
+ *   standard  x 50–371, y 110–431 (a square);
+ *   Pendulum  x 27–394, y 109–381 (the part above the Pendulum effect box, about 4:3).
+ * `data-shape="wide"` is 4:3, framed high (30 % of what is left above, 70 % below); `square` is
+ * the S size's. `CardArt` sets both attributes.
+ */
+
+.card-art {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+}
+
+.card-art[data-shape="square"] {
+  aspect-ratio: 1;
+}
+
+.card-art > img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  height: auto;
+  transform-origin: 50% 30%;
+  transition: transform 200ms ease-out;
+  /* standard, 4:3: 421 / 321 wide, 50 px in; 110 px + 30 % of the quarter left of the square. */
+  width: 131.15%;
+  margin-left: -15.58%;
+  margin-top: -41.77%;
+}
+
+.card-art[data-shape="square"] > img {
+  margin-top: -34.27%;
+}
+
+.card-art[data-layout="pendulum"] > img {
+  /* 421 / 367 wide, 27 px in, from the top of the art box. */
+  width: 114.71%;
+  margin-left: -7.36%;
+  margin-top: -29.7%;
+}
+
+.card-art[data-layout="pendulum"][data-shape="square"] > img {
+  /* A 272 px square in the middle of the 367 × 272 art: 421 / 272 wide, 74.5 px in. */
+  width: 154.78%;
+  margin-left: -27.39%;
+  margin-top: -40.07%;
+}
+
+/* The tile lifts and its artwork comes closer on hover (the motion is off with reduced motion). */
+.gallery-tile:hover .card-art > img {
+  transform: scale(1.06);
+}

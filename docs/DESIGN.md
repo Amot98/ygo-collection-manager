@@ -173,8 +173,31 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   `domain.chart` : les 8 teintes de référence de la méthode dataviz, une marche par mode, vérifiées
   (séparation daltonisme ≥ 10, vision normale ≥ 20) sur le papier des deux modes ; en clair, 4
   teintes sont sous 3:1, d'où la légende chiffrée.
-- **Ma collection — galerie** : illustration, quantité et sélection en surimpression, nom, set,
-  prix, puces métier. Mêmes sélection, tri et filtres.
+- **Galerie** (Ma collection et Database, une seule tuile : `GalleryTile`) :
+  - **Illustration** recadrée 4:3, cadrée haut, à la place de la carte entière ; elle est découpée
+    dans l'image de la carte déjà en cache (`theme/art.css` : zone d'illustration d'un cadre
+    standard, ou partie au-dessus de l'effet Pendule), sans second téléchargement. Liseré de 3 px
+    sous l'image à la couleur du cadre.
+  - Sur l'image, pastilles vitrées : rareté en haut à droite (la plus haute de l'impression dans
+    la Database, « +n » s'il y en a d'autres ; aucune sans set choisi), prix en or en bas à gauche
+    (« dès X € » dans la Database sans set), quantité en bas à droite (collection seulement).
+  - Dessous : nom sur deux lignes, type en petites capitales (« Magie · Normale »,
+    « Démon · Lien · Syntoniseur »), puis le pied, ordre constant — collection : set (filtre), langue,
+    état, 1re éd. ; Database : `LOB-001` ou « n impressions », banlist, possession.
+  - Plus d'un exemplaire (ou possédée plusieurs fois) : une pile de 1 ou 2 cartes derrière la tuile.
+  - **Survol ou focus** : la tuile se soulève, l'illustration zoome, une barre d'actions remplace prix
+    et quantité — collection : − / + exemplaire (− désactivé au dernier), aperçu, modifier,
+    Cardmarket ; Database : Ajouter, aperçu, Cardmarket.
+  - **Sélection** (collection) : la case n'apparaît qu'au survol, puis sur toutes les tuiles dès
+    qu'une est cochée ; tuile sélectionnée cerclée de primaire ; même barre de sélection que le
+    tableau.
+  - **Taille S / M / L** dans la barre d'outils (gardée dans la fenêtre, comme les largeurs de
+    colonnes) : S a l'illustration carrée et un pied réduit (cadre, set, langue, état).
+  - **États** : chargement (tuiles squelettes), image en cours ou absente du build web (aplat
+    teinté du cadre), image introuvable (« Illustration non téléchargée »).
+  - **Aperçu de la carte entière** (clic ou Espace sur l'illustration, ou l'œil) : image complète,
+    puces, type, prix, actions de la page (Modifier ou Ajouter, Voir les exemplaires, Cardmarket) ;
+    ← / → passent à la carte précédente / suivante de la page, Échap ferme.
 - **Sélection** : la barre d'outils devient une barre contextuelle (« n exemplaires · valeur ») avec
   « Modifier en masse » (seuls les champs renseignés changent) et « Supprimer » (la baisse de
   valeur est annoncée, l'action est annulable).

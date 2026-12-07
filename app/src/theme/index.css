@@ -7,6 +7,7 @@
 @import "tailwindcss";
 @import "./tokens.css";
 @import "./rarity.css";
+@import "./art.css";
 @import "@fontsource/inter/400.css";
 @import "@fontsource/inter/600.css";
 @import "@fontsource/space-grotesk/600.css";
@@ -208,9 +209,15 @@
   }
 }
 
-/* Gallery: as many 196 px columns as fit. */
-@utility grid-cols-gallery {
-  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+/* Gallery: as many columns as fit, at least 160, 220 or 280 px wide (sizes S, M, L). */
+@utility grid-cols-gallery-s {
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+}
+@utility grid-cols-gallery-m {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+@utility grid-cols-gallery-l {
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
 }
 
 /* Preferences › Theme: as many 200 px theme cards as fit. */

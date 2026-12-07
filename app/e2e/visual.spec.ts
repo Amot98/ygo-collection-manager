@@ -56,6 +56,19 @@ test.describe("screens look like they did", () => {
     await expect(page).toHaveScreenshot("collection-by-set.png");
   });
 
+  test("galleries: collection with a selection, Database by set", async ({ page }) => {
+    await openApp(page, { path: "/collection?view=gallery" });
+    const grid = page.getByRole("list", { name: "Ma collection" });
+    await grid.getByRole("listitem").nth(1).hover();
+    await grid.getByRole("listitem").nth(1).getByRole("checkbox").check();
+    await grid.getByRole("listitem").nth(2).hover();
+    await expect(page).toHaveScreenshot("collection-gallery.png");
+    await openApp(page, { path: "/database?view=gallery&set=LOB" });
+    await expect(page.getByRole("list", { name: "Database" })).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(page).toHaveScreenshot("database-gallery.png");
+  });
+
   test("collection statistics", async ({ page }) => {
     await openApp(page);
     await page.getByRole("radio", { name: "Statistiques" }).click();

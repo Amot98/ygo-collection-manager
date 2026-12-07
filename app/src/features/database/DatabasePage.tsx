@@ -23,7 +23,17 @@ import {
   LevelIndicator,
   OwnershipBadge,
   PrintingDetails,
+  RarityBadge,
 } from "@/components/domain/chips";
+import { CardPreview } from "@/components/domain/CardPreview";
+import {
+  GalleryGrid,
+  GallerySizeToggle,
+  GallerySkeleton,
+  GalleryTile,
+  TileAction,
+} from "@/components/domain/GalleryTile";
+import { useGallerySize, useTypeLine, type GallerySize } from "@/components/domain/gallery";
 import { ActiveFilterChip } from "@/components/domain/layout";
 import { Price, PriceTrend, Sparkline } from "@/components/domain/price";
 import { EmptyState } from "@/components/feedback/EmptyState";
@@ -34,8 +44,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/icon-button";
 import { Skeleton, Spinner } from "@/components/ui/misc";
+import { Tooltip } from "@/components/ui/tooltip";
 import { SegmentedGroup } from "@/components/ui/toggle-group";
-import { RARITY_CODE, cardmarketUrl, statValue } from "@/domain/vocabulary";
+import { FRAME_COLOR, RARITIES, RARITY_CODE, cardmarketUrl, statValue } from "@/domain/vocabulary";
 import { activeFilterCount, withoutFilters } from "@/features/collection/search";
 import { useDatabaseNavigation } from "@/features/database/navigation";
 import { splitQuoted } from "@/features/database/quoted";
@@ -66,6 +77,8 @@ export function DatabasePage() {
   const query = toDatabaseQuery(search, lang);
   const results = useDatabaseSearch(query, !empty);
   const filterCount = activeFilterCount(search, DATABASE_FILTER_KEYS);
+  const [gallerySize, setGallerySize] = useGallerySize();
+  const inGallery = search.view === "gallery";
 
   if (empty) return <FirstLaunch />;
 
@@ -75,9 +88,14 @@ export function DatabasePage() {
   return (
     <div className="flex flex-col gap-4">
       <StatsBand results={total} resultsHint={resultsHint(t, search.q, filterCount)} />
-      <Toolbar search={search} total={total} />
+      <Toolbar
+        search={search}
+        total={total}
+        gallerySize={inGallery ? gallerySize : undefined}
+        onGallerySize={setGallerySize}
+      />
 
-      {results.isPending && <ListSkeleton />}
+      {results.isPending && (inGallery ? <GallerySkeleton size={gallerySize} /> : <ListSkeleton />)}
       {results.isError && !results.data && (
         <EmptyState
           role="alert"
@@ -116,8 +134,8 @@ export function DatabasePage() {
         </EmptyState>
       )}
 
-      {items.length > 0 && search.view === "gallery" && <DatabaseGallery items={items} />}
-      {items.length > 0 && search.view !== "gallery" && (
+      {items.length > 0 && inGallery && <DatabaseGallery items={items} size={gallerySize} />}
+      {items.length > 0 && !inGallery && (
         <ul aria-label={t("nav.database")} className="flex flex-col gap-3">
           {items.map((item) => (
             <li key={`${item.card.passcode}-${item.printing?.set ?? ""}`}>
@@ -142,7 +160,18 @@ export function DatabasePage() {
   );
 }
 
-function Toolbar({ search, total }: { search: DatabaseSearch; total: number | null }) {
+function Toolbar({
+  search,
+  total,
+  gallerySize,
+  onGallerySize,
+}: {
+  search: DatabaseSearch;
+  total: number | null;
+  /** In the gallery: the tile size, set beside the view switch. */
+  gallerySize?: GallerySize;
+  onGallerySize: (size: GallerySize) => void;
+}) {
   const { t } = useTranslation();
   const format = useFormat();
   const go = useDatabaseNavigation();
@@ -199,6 +228,7 @@ function Toolbar({ search, total }: { search: DatabaseSearch; total: number | nu
         </Button>
       )}
       <div className="ml-auto flex items-center gap-2">
+        {gallerySize && <GallerySizeToggle value={gallerySize} onChange={onGallerySize} />}
         <SortMenu
           fields={SORT_FIELDS}
           value={search.sort ?? []}
@@ -452,49 +482,216 @@ function CardText({ id, text }: { id: string; text: string }) {
   );
 }
 
-/** The gallery view: artwork first, price and add. */
-function DatabaseGallery({ items }: { items: DatabaseItem[] }) {
+/** The gallery view (docs/DESIGN.md › Galerie): the collection's tiles, for cards to add. */
+function DatabaseGallery({ items, size }: { items: DatabaseItem[]; size: GallerySize }) {
   const { t } = useTranslation();
+  const format = useFormat();
   const add = useAddFromDatabase();
+  const typeLine = useTypeLine();
+  const [previewed, setPreviewed] = useState<number | null>(null);
+  const [copiesOf, setCopiesOf] = useState<DatabaseItem | null>(null);
+  const small = size === "S";
+  const preview = previewed != null ? items[previewed] : undefined;
+
   return (
-    <ul aria-label={t("nav.database")} className="grid grid-cols-gallery gap-4">
-      {items.map((item) => (
-        <li key={`${item.card.passcode}-${item.printing?.set ?? ""}`}>
-          <article className="flex h-full flex-col gap-2 rounded-md border border-border bg-paper p-2">
-            <div className="relative">
-              <CardThumb
-                passcode={item.card.passcode}
-                name={item.card.name}
-                frame={item.card.frame}
-                size="lg"
-              />
-              {item.owned > 0 && (
-                <span className="absolute top-2 right-2 rounded-xs bg-surface-elevated px-1.5 text-body-strong tabular-nums">
-                  ×{item.owned}
-                </span>
-              )}
-            </div>
-            <h3 className="truncate text-body-strong" title={item.card.name}>
-              {item.card.name}
-            </h3>
-            <div className="mt-auto flex items-center justify-between gap-2">
-              <MarketPrice item={item} compact />
-              <IconButton
-                size="sm"
-                label={`${t("database.add")} ${item.card.name}`}
-                onClick={() => add(item)}
-              >
-                <Plus aria-hidden className="size-4" />
-              </IconButton>
-            </div>
-          </article>
-        </li>
-      ))}
-    </ul>
+    <>
+      <GalleryGrid size={size} label={t("nav.database")}>
+        {items.map((item, index) => {
+          const { card, printing, price, owned } = item;
+          const rarities = printing ? byRarity(knownRarities(printing.rarities)) : [];
+          const code = printing ? `${printing.set}-${printing.number}` : null;
+          return (
+            <GalleryTile
+              key={`${card.passcode}-${printing?.set ?? ""}`}
+              size={size}
+              passcode={card.passcode}
+              name={card.name}
+              frame={card.frame}
+              rarity={rarities[0] ?? null}
+              moreRarities={Math.max(rarities.length - 1, 0)}
+              price={
+                price
+                  ? printing
+                    ? format.money(price.trendCents)
+                    : t("database.from", { price: format.money(price.trendCents) })
+                  : null
+              }
+              quantity={owned}
+              quantityLabel={t("card.owned", { count: owned })}
+              quantityPill={false}
+              typeLine={typeLine(card)}
+              onPreview={() => setPreviewed(index)}
+              actions={
+                <>
+                  <TileAction label={`${t("database.add")} ${card.name}`} onClick={() => add(item)}>
+                    <Plus aria-hidden className="size-4" />
+                  </TileAction>
+                  <span className="ml-auto flex items-center gap-0.5">
+                    <TileAction
+                      label={t("gallery.preview", { name: card.name })}
+                      onClick={() => setPreviewed(index)}
+                    >
+                      <Eye aria-hidden className="size-4" />
+                    </TileAction>
+                    <TileAction
+                      label={t("common.viewOnCardmarket", { name: card.name })}
+                      onClick={() => openExternal(cardmarketUrl(card.name))}
+                    >
+                      <ExternalLink aria-hidden className="size-4" />
+                    </TileAction>
+                  </span>
+                </>
+              }
+              footer={
+                small ? (
+                  <span className="flex min-w-0 items-center gap-1.5 font-mono text-code text-fg-secondary">
+                    <span
+                      aria-hidden
+                      className={cn("size-1.5 shrink-0 rounded-full", FRAME_COLOR[card.frame])}
+                    />
+                    <span className="truncate">
+                      {code ?? t("form.printings", { count: item.printingsCount })}
+                    </span>
+                  </span>
+                ) : (
+                  <>
+                    <span
+                      className={cn(
+                        "truncate",
+                        code ? "font-mono text-code" : "text-caption text-fg-secondary",
+                      )}
+                    >
+                      {code ?? t("form.printings", { count: item.printingsCount })}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      {card.limit < 3 && <LimitChip limit={card.limit} />}
+                      <OwnershipBadge owned={owned} />
+                    </span>
+                  </>
+                )
+              }
+            />
+          );
+        })}
+      </GalleryGrid>
+      <CardPreview
+        index={previewed ?? 0}
+        total={items.length}
+        onMove={setPreviewed}
+        onClose={() => setPreviewed(null)}
+        card={
+          preview
+            ? {
+                passcode: preview.card.passcode,
+                name: preview.card.name,
+                frame: preview.card.frame,
+                typeLine: typeLine(preview.card),
+                chips: (
+                  <>
+                    {preview.printing &&
+                      byRarity(knownRarities(preview.printing.rarities)).map((r) => (
+                        <RarityBadge key={r} rarity={r} />
+                      ))}
+                    <FrameChip frame={preview.card.frame} />
+                    <OwnershipBadge owned={preview.owned} />
+                    {preview.printing && (
+                      <span className="ml-1 font-mono text-code text-fg-secondary">
+                        {preview.printing.set}-{preview.printing.number}
+                      </span>
+                    )}
+                  </>
+                ),
+                details: (
+                  <div className="flex flex-col gap-2">
+                    <div className="flex flex-wrap items-center gap-3 text-caption text-fg-secondary">
+                      {preview.card.attribute && <AttributeIcon attribute={preview.card.attribute} />}
+                      <LevelIndicator frame={preview.card.frame} level={preview.card.level} />
+                      {preview.card.atk != null && (
+                        <span className="font-mono text-code font-semibold text-fg tabular-nums">
+                          {t("card.atk")} {statValue(preview.card.atk)}
+                          {preview.card.frame !== "LINK" &&
+                            ` / ${t("card.def")} ${statValue(preview.card.def)}`}
+                        </span>
+                      )}
+                      <BanlistIndicator limit={preview.card.limit} />
+                    </div>
+                    {preview.card.description && (
+                      <p className="max-h-40 overflow-y-auto text-body whitespace-pre-line text-fg-secondary">
+                        {preview.card.description}
+                      </p>
+                    )}
+                  </div>
+                ),
+                price: <MarketPrice item={preview} />,
+                actions: (
+                  <>
+                    <Button
+                      onClick={() => {
+                        setPreviewed(null);
+                        add(preview);
+                      }}
+                    >
+                      <Plus aria-hidden className="size-4" />
+                      {t("database.add")}
+                    </Button>
+                    {preview.owned > 0 && (
+                      <Button variant="outlined" onClick={() => setCopiesOf(preview)}>
+                        <Eye aria-hidden className="size-4" />
+                        {t("database.viewCopies", { count: preview.owned })}
+                      </Button>
+                    )}
+                    <Button variant="outlined" onClick={() => openExternal(cardmarketUrl(preview.card.name))}>
+                      <ExternalLink aria-hidden className="size-4" />
+                      {t("common.cardmarket")}
+                    </Button>
+                  </>
+                ),
+              }
+            : null
+        }
+      />
+      {copiesOf && (
+        <CopiesDialog
+          passcode={copiesOf.card.passcode}
+          name={copiesOf.card.name}
+          onClose={() => setCopiesOf(null)}
+        />
+      )}
+    </>
   );
 }
 
-function MarketPrice({ item, compact = false }: { item: DatabaseItem; compact?: boolean }) {
+/** Rarest first, so a tile shows the printing's best rarity. */
+function byRarity<R extends string>(rarities: readonly R[]): R[] {
+  // Foil Rare reads as a Rare; Unknown is below everything.
+  const rank = (r: R) =>
+    r === "UNKNOWN" ? -1 : r === "FOIL_RARE" ? 1.5 : RARITIES.indexOf(r as (typeof RARITIES)[number]);
+  return [...rarities].sort((a, b) => rank(b) - rank(a));
+}
+
+/** The banlist status as a small numbered disc, its name as tooltip and accessible name. */
+function LimitChip({ limit }: { limit: number }) {
+  const { t } = useTranslation();
+  return (
+    <Tooltip label={t(`limits.${limit}`)}>
+      <span
+        aria-label={t(`limits.${limit}`)}
+        className={cn(
+          "inline-flex size-5 items-center justify-center rounded-full border text-overline",
+          limit === 0
+            ? "border-error text-error"
+            : limit === 1
+              ? "border-warning text-warning"
+              : "border-info text-info",
+        )}
+      >
+        {limit}
+      </span>
+    </Tooltip>
+  );
+}
+
+function MarketPrice({ item }: { item: DatabaseItem }) {
   const { t } = useTranslation();
   const format = useFormat();
   const { price, printing } = item;
@@ -506,7 +703,6 @@ function MarketPrice({ item, compact = false }: { item: DatabaseItem; compact?: 
       {t("database.from", { price: format.money(price.trendCents) })}
     </span>
   );
-  if (compact) return <span className="text-body-strong">{amount}</span>;
   return (
     <div className="flex flex-col items-start gap-0.5">
       {printing && <span className="text-caption text-fg-secondary">{t("database.trend")}</span>}
