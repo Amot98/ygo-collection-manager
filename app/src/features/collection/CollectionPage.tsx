@@ -3,6 +3,7 @@ import {
   FileUp,
   LayoutGrid,
   Library,
+  ChartColumn,
   ListChecks,
   Pencil,
   SearchX,
@@ -19,6 +20,7 @@ import {
   useDatabaseStatus,
   useCollectionSearch,
   useCollectionSummary,
+  useCollectionBreakdown,
   useSetCompletion,
 } from "@/api/queries";
 import { EmptyState } from "@/components/feedback/EmptyState";
@@ -32,6 +34,7 @@ import { Skeleton } from "@/components/ui/misc";
 import { SegmentedGroup } from "@/components/ui/toggle-group";
 import { RARITY_CODE } from "@/domain/vocabulary";
 import { BulkDeleteDialog, BulkEditDialog } from "@/features/collection/BulkDialogs";
+import { CollectionStats } from "@/features/collection/CollectionStats";
 import { SetCompletionList } from "@/features/collection/SetCompletion";
 import { rowValue } from "@/features/collection/value";
 import { useCollectionNavigation } from "@/features/collection/navigation";
@@ -77,6 +80,10 @@ export function CollectionPage() {
   const status = useDatabaseStatus();
   const bySet = search.view === "sets";
   const sets = useSetCompletion(query.q ?? null, query.filters ?? {}, bySet);
+  const inStats = search.view === "stats";
+  const breakdown = useCollectionBreakdown(query.q ?? null, query.filters ?? {}, inStats);
+  /** The views that are not a page of rows: no selection, no sort, no pagination. */
+  const summarised = bySet || inStats;
   const [selected, setSelected] = useState<Map<string, CollectionRow>>(new Map());
   const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);
 
@@ -122,7 +129,7 @@ export function CollectionPage() {
         resultsHint={resultsHint(t, search.q, filterCount)}
       />
 
-      {selected.size > 0 && !bySet ? (
+      {selected.size > 0 && !summarised ? (
         <SelectionBar
           rows={selectedRows}
           pageRows={rows}
@@ -132,7 +139,12 @@ export function CollectionPage() {
           onClear={() => setSelected(new Map())}
         />
       ) : (
-        <Toolbar search={search} total={total} sets={bySet ? (sets.data?.length ?? null) : undefined} />
+        <Toolbar
+          search={search}
+          total={total}
+          sets={bySet ? (sets.data?.length ?? null) : undefined}
+          sortable={!summarised}
+        />
       )}
 
       {results.isPending && <TableSkeleton />}
@@ -212,7 +224,11 @@ export function CollectionPage() {
         <SetCompletionList sets={sets.data} filtered={filterCount > 0 || Boolean(query.q)} />
       )}
 
-      {!bySet &&
+      {inStats && rows.length > 0 && (
+        <CollectionStats breakdown={breakdown.data} filtered={filterCount > 0 || Boolean(query.q)} />
+      )}
+
+      {!summarised &&
         rows.length > 0 &&
         (search.view === "gallery" ? (
           <CollectionGallery rows={rows} selected={selectedIds} onSelect={select} actions={actions} />
@@ -230,7 +246,7 @@ export function CollectionPage() {
           />
         ))}
 
-      {!bySet && results.data && total != null && total > 0 && (
+      {!summarised && results.data && total != null && total > 0 && (
         <Pagination
           page={query.page}
           pageSize={query.pageSize}
@@ -261,11 +277,14 @@ function Toolbar({
   search,
   total,
   sets,
+  sortable,
 }: {
   search: CollectionSearch;
   total: number | null;
   /** In the view by set: how many sets it lists. */
   sets?: number | null;
+  /** Whether the view shows rows in an order (not the views by set or in statistics). */
+  sortable: boolean;
 }) {
   const { t } = useTranslation();
   const format = useFormat();
@@ -335,7 +354,7 @@ function Toolbar({
         </Button>
       )}
       <div className="ml-auto flex items-center gap-2">
-        {sets === undefined && (
+        {sortable && (
           <SortMenu
             fields={SORT_FIELDS}
             value={search.sort ?? []}
@@ -345,7 +364,7 @@ function Toolbar({
             defaultLabel={search.q ? t("sort.relevance") : t("sort.fields.NAME")}
           />
         )}
-        <SegmentedGroup<"table" | "gallery" | "sets">
+        <SegmentedGroup<"table" | "gallery" | "sets" | "stats">
           label={t("toolbar.view")}
           value={search.view ?? "table"}
           onValueChange={(view) =>
@@ -376,6 +395,15 @@ function Toolbar({
                 <span className="inline-flex items-center gap-1.5">
                   <ListChecks aria-hidden className="size-4" />
                   {t("toolbar.bySet")}
+                </span>
+              ),
+            },
+            {
+              value: "stats",
+              label: (
+                <span className="inline-flex items-center gap-1.5">
+                  <ChartColumn aria-hidden className="size-4" />
+                  {t("toolbar.stats")}
                 </span>
               ),
             },

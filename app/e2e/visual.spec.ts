@@ -56,6 +56,13 @@ test.describe("screens look like they did", () => {
     await expect(page).toHaveScreenshot("collection-by-set.png");
   });
 
+  test("collection statistics", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("radio", { name: "Statistiques" }).click();
+    await expect(page.getByRole("list", { name: "Rareté, en exemplaires" })).toBeVisible();
+    await expect(page).toHaveScreenshot("collection-stats.png");
+  });
+
   test("card form", async ({ page }) => {
     await openApp(page);
     await page.getByRole("button", { name: "Ajouter une carte" }).click();

@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use tauri::State;
 use ygo_core::Core;
+use ygo_core::collection::breakdown::{self, CollectionBreakdown};
 use ygo_core::collection::cards::{
     self, AddedCard, AddedCards, BulkOutcome, BulkUpdate, CardOwnership, CollectionSummary,
     SetOption,
@@ -54,6 +55,17 @@ pub async fn get_set_completion(
     filters: CollectionFilters,
 ) -> CommandResult<Vec<SetCompletion>> {
     completion::set_completion(core.db(), q.as_deref(), &filters)
+}
+
+/// How the matching copies divide up by rarity, language, condition, set and archetype.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_collection_breakdown(
+    core: State<'_, Core>,
+    q: Option<String>,
+    filters: CollectionFilters,
+) -> CommandResult<CollectionBreakdown> {
+    breakdown::breakdown(core.db(), q.as_deref(), &filters)
 }
 
 #[tauri::command]

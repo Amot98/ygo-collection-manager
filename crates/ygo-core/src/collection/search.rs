@@ -69,7 +69,7 @@ impl CollectionSortField {
 }
 
 /// Rarities as a player reads them, common to rarest (the front's `RARITIES`, same order).
-const RARITY_ORDER: &[CollectionRarity] = &[
+pub(crate) const RARITY_ORDER: &[CollectionRarity] = &[
     CollectionRarity::COMMON,
     CollectionRarity::RARE,
     CollectionRarity::SUPER_RARE,

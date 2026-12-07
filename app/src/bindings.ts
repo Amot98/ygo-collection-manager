@@ -47,6 +47,8 @@ export const commands = {
 	getCollectionValueHistory: (q: string | null, filters: CollectionFilters_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ValuePoint[]>("get_collection_value_history", { q, filters }, options),
 	/**  For each set the matching copies are in: cards owned out of the set's, and the cost of the rest. */
 	getSetCompletion: (q: string | null, filters: CollectionFilters_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SetCompletion_Serialize[]>("get_set_completion", { q, filters }, options),
+	/**  How the matching copies divide up by rarity, language, condition, set and archetype. */
+	getCollectionBreakdown: (q: string | null, filters: CollectionFilters_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CollectionBreakdown_Serialize>("get_collection_breakdown", { q, filters }, options),
 	addCard: (card: UpsertCard_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AddedCard>("add_card", { card }, options),
 	addCards: (cards: UpsertCard_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<AddedCards>("add_cards", { cards }, options),
 	updateCard: (id: string, expectedVersion: number, card: UpsertCard_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CollectionCard_Serialize>("update_card", { id, expectedVersion, card }, options),
@@ -153,6 +155,18 @@ export type AppInfo = {
 	firstLaunch: boolean,
 	integrityOk: boolean,
 };
+
+export type ArchetypeShare = ArchetypeShare_Serialize | ArchetypeShare_Deserialize;
+
+export type ArchetypeShare_Deserialize = {
+	/**  `None`: the rows with no archetype. */
+	archetype?: string | null,
+} & Tally;
+
+export type ArchetypeShare_Serialize = {
+	/**  `None`: the rows with no archetype. */
+	archetype: string | null,
+} & Tally;
 
 export type Attribute = "DARK" | "DIVINE" | "EARTH" | "FIRE" | "LIGHT" | "WATER" | "WIND";
 
@@ -393,6 +407,28 @@ export type Change_Serialize = {
 	createdAt: string,
 };
 
+export type CollectionBreakdown = CollectionBreakdown_Serialize | CollectionBreakdown_Deserialize;
+
+export type CollectionBreakdown_Deserialize = {
+	/**  Over every matching row: each dimension's parts add up to it. */
+	total: Tally,
+	rarities: RarityShare[],
+	languages: LanguageShare[],
+	conditions: ConditionShare[],
+	sets: SetShare_Deserialize[],
+	archetypes: ArchetypeShare_Deserialize[],
+};
+
+export type CollectionBreakdown_Serialize = {
+	/**  Over every matching row: each dimension's parts add up to it. */
+	total: Tally,
+	rarities: RarityShare[],
+	languages: LanguageShare[],
+	conditions: ConditionShare[],
+	sets: SetShare_Serialize[],
+	archetypes: ArchetypeShare_Serialize[],
+};
+
 /**  One physical printing the user owns, `quantity` times. */
 export type CollectionCard = CollectionCard_Serialize | CollectionCard_Deserialize;
 
@@ -589,6 +625,10 @@ export type CollectionSummary_Serialize = {
 
 /**  Condition, best to worst. */
 export type Condition = "MT" | "NM" | "EX" | "GD" | "LP" | "PL" | "PO";
+
+export type ConditionShare = {
+	condition: Condition,
+} & Tally;
 
 /**  A stored theme: one the user made (a UUID id), or a built-in one they edited (its id). */
 export type CustomTheme = CustomTheme_Serialize | CustomTheme_Deserialize;
@@ -991,6 +1031,10 @@ export type ImportStatus = "PENDING" | "RUNNING" | "COMPLETED" | "FAILED" | "CAN
 /**  Language of a physical card. */
 export type Language = "FR" | "EN" | "DE" | "IT" | "ES" | "PT";
 
+export type LanguageShare = {
+	language: Language,
+} & Tally;
+
 export type MarketPrice = MarketPrice_Serialize | MarketPrice_Deserialize;
 
 export type MarketPrice_Deserialize = {
@@ -1096,6 +1140,10 @@ export type PrintingPrice_Serialize = {
 	history: PricePoint_Serialize[],
 };
 
+export type RarityShare = {
+	rarity: CollectionRarity,
+} & Tally;
+
 export type SaveFilter = {
 	scope: FilterScope,
 	name: string,
@@ -1160,6 +1208,22 @@ export type SetPrinting = {
 	number: string,
 	rarities: DatabaseRarity[],
 };
+
+export type SetShare = SetShare_Serialize | SetShare_Deserialize;
+
+export type SetShare_Deserialize = {
+	/**  The row's set code, as stored (upper case). */
+	code: string,
+	/**  The Database's name for it; `None` for a code it does not know. */
+	name?: string | null,
+} & Tally;
+
+export type SetShare_Serialize = {
+	/**  The row's set code, as stored (upper case). */
+	code: string,
+	/**  The Database's name for it; `None` for a code it does not know. */
+	name: string | null,
+} & Tally;
 
 export type SetSummary = SetSummary_Serialize | SetSummary_Deserialize;
 
@@ -1303,6 +1367,14 @@ export type StageProgress_Serialize = {
 };
 
 export type Subtype = "FLIP" | "GEMINI" | "SPIRIT" | "TOON" | "TUNER" | "UNION";
+
+/**  One part of a dimension. */
+export type Tally = {
+	/**  Σ quantity. */
+	copies: number,
+	rows: number,
+	valueCents: number,
+};
 
 /**  What the editor sends: everything but the id and the timestamps. */
 export type ThemeInput = ThemeInput_Serialize | ThemeInput_Deserialize;

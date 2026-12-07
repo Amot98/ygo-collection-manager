@@ -153,6 +153,16 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   « Voir les manquantes » ouvre la Database sur ce set, possession « manquantes ». Recherche et
   filtres décident des exemplaires qui comptent (une ligne le rappelle) ; pas de tri ni de
   pagination ; la barre de sélection n'y apparaît pas.
+- **Ma collection — statistiques** (quatrième affichage ; D18) : cinq panneaux — Rareté, Langue,
+  État, Set, Archétype — en deux colonnes qui se tassent chacune. Une ligne par part : libellé
+  (code et nom pour langue, état, set), barre d'une seule teinte mise à l'échelle de la plus grande
+  part du panneau, montant, part du total (« < 1 % » plutôt que 0 %). « Compter en » bascule entre
+  exemplaires et valeur estimée ; sets et archétypes se trient alors sur la mesure choisie et
+  montrent les 8 premiers, le reste sur une ligne plus pâle (« 8 autres ») jusqu'à « Tout
+  afficher ». Un libellé filtre la collection sur cette part et reste dans les statistiques ;
+  « Sans archétype » et « autres » ne filtrent pas. Les barres sont décoratives : chaque liste est
+  nommée (« Rareté, en exemplaires ») et chaque ligne porte ses chiffres. Pas de tri, de pagination
+  ni de sélection.
 - **Ma collection — galerie** : illustration, quantité et sélection en surimpression, nom, set,
   prix, puces métier. Mêmes sélection, tri et filtres.
 - **Sélection** : la barre d'outils devient une barre contextuelle (« n exemplaires · valeur ») avec

@@ -198,5 +198,26 @@ test.describe("Ma collection", () => {
     await expect(page.getByRole("link", { name: /Database/ })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("main")).toContainText(code);
   });
-});
 
+  test("the statistics divide the collection up and narrow it to a part", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("radio", { name: "Statistiques" }).click();
+    const rarities = page.getByRole("list", { name: "Rareté, en exemplaires" });
+    await expect(rarities.getByRole("listitem").first()).toBeVisible();
+    for (const name of ["Langue", "État", "Set", "Archétype"])
+      await expect(page.getByRole("list", { name: `${name}, en exemplaires` })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Tri :/ })).toBeHidden();
+    await expectAccessible(page, "collection statistics");
+
+    await page.getByRole("button", { name: "Valeur estimée", exact: true }).click();
+    await expect(page.getByRole("list", { name: "Rareté, en valeur estimée" })).toContainText("€");
+
+    const english = page
+      .getByRole("list", { name: "Langue, en valeur estimée" })
+      .getByRole("button", { name: /English/ });
+    await english.click();
+    await expect(
+      page.getByRole("list", { name: "Langue, en valeur estimée" }).getByRole("listitem"),
+    ).toHaveCount(1);
+  });
+});

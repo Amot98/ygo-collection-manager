@@ -14,6 +14,7 @@ import type {
   CardOwnership_Serialize as CardOwnership,
   Change_Serialize as Change,
   ChangeKind,
+  CollectionBreakdown_Serialize as CollectionBreakdown,
   CollectionCard_Serialize as CollectionCard,
   CollectionFilters_Deserialize as CollectionFilters,
   CollectionPage_Serialize as CollectionPage,
@@ -38,6 +39,8 @@ import { CoreError } from "@/api/core";
 import { matches, parse } from "@/api/fake/searchSyntax";
 
 const MAX_CHANGES = 100;
+
+type Tally = { copies: number; rows: number; valueCents: number };
 /** How many card names a change carries, as the core's `NAMES_SHOWN`. */
 const NAMES_SHOWN = 3;
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -351,6 +354,57 @@ export class FakeCollection {
           (b.releaseDate ?? "").localeCompare(a.releaseDate ?? "") ||
           a.code.localeCompare(b.code),
       );
+  }
+
+  /** The matching rows divided by rarity, language, condition, set and archetype (D18). */
+  breakdown(q: string | null, filters: CollectionFilters): CollectionBreakdown {
+    const owned = this.ownedPasscode(q);
+    const rows = (owned.length ? owned : this.matching(q, filters)) ?? [];
+    const valued = rows.map((row) => ({
+      row,
+      value: row.quantity * (this.priceOf(row.set, row.passcode)?.trendCents ?? row.priceCents),
+    }));
+    const tally = <K>(key: (row: CollectionCard) => K) => {
+      const parts = new Map<K, Tally>();
+      for (const { row, value } of valued) {
+        const part = parts.get(key(row)) ?? { copies: 0, rows: 0, valueCents: 0 };
+        part.copies += row.quantity;
+        part.rows += 1;
+        part.valueCents += value;
+        parts.set(key(row), part);
+      }
+      return parts;
+    };
+    const inOrder = <K>(order: readonly K[], key: (row: CollectionCard) => K) => {
+      const parts = tally(key);
+      return order.flatMap((k) => {
+        const part = parts.get(k);
+        return part ? [[k, part] as const] : [];
+      });
+    };
+    const largestFirst = <K>(parts: Map<K, Tally>) =>
+      [...parts].sort(
+        ([a, x], [b, y]) => y.copies - x.copies || String(a ?? "￿").localeCompare(String(b ?? "￿")),
+      );
+    const names = new Map(this.setCatalog().map((set) => [set.code, set.name]));
+    return {
+      total: [...tally(() => 0).values()][0] ?? { copies: 0, rows: 0, valueCents: 0 },
+      rarities: inOrder(RARITIES as CollectionCard["rarity"][], (r) => r.rarity).map(([rarity, t]) => ({
+        rarity,
+        ...t,
+      })),
+      languages: inOrder(LANGUAGES, (r) => r.language).map(([language, t]) => ({ language, ...t })),
+      conditions: inOrder(CONDITIONS, (r) => r.condition).map(([condition, t]) => ({ condition, ...t })),
+      sets: largestFirst(tally((r) => r.set.toUpperCase())).map(([code, t]) => ({
+        code,
+        name: names.get(code) ?? null,
+        ...t,
+      })),
+      archetypes: largestFirst(tally((r) => r.archetype ?? null)).map(([archetype, t]) => ({
+        archetype,
+        ...t,
+      })),
+    };
   }
 
   private page(hits: CollectionCard[], page: number, pageSize: number): CollectionPage {

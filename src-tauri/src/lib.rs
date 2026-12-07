@@ -44,6 +44,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             collection::search_collection,
             collection::get_collection_value_history,
             collection::get_set_completion,
+            collection::get_collection_breakdown,
             collection::add_card,
             collection::add_cards,
             collection::update_card,

@@ -6,7 +6,7 @@ use std::time::Duration;
 use crate::collection::cards;
 use crate::collection::model::UpsertCard;
 use crate::collection::search::{self, CollectionFilters, CollectionQuery};
-use crate::collection::{completion, value};
+use crate::collection::{breakdown, completion, value};
 use crate::database::import as database_import;
 use crate::database::model::{CardRow, PrintingKey};
 use crate::database::store;
@@ -492,6 +492,123 @@ fn sets_are_completed_by_any_copy_of_each_card_and_the_rest_is_priced() {
     );
     assert_eq!(sets(Some("cyber"), &all), []);
     assert_eq!(sets(Some("x"), &all), [], "a lone letter matches nothing");
+}
+
+#[test]
+fn the_breakdown_divides_the_matching_rows_and_adds_up_to_their_value() {
+    let (dir, core) = setup();
+    let copy =
+        |set: &str, rarity, language, condition, archetype: Option<&str>, quantity| UpsertCard {
+            passcode: 46986414,
+            name: "Dark Magician".into(),
+            language,
+            quantity,
+            set: set.into(),
+            rarity,
+            first_edition: false,
+            condition,
+            archetype: archetype.map(Into::into),
+            price_cents: 100,
+            comment: None,
+        };
+    use CollectionRarity::{SECRET_RARE, ULTRA_RARE};
+    use Condition::{LP, NM};
+    use Language::{EN, FR};
+    cards::add_cards(
+        core.db(),
+        vec![
+            copy("LOB", SECRET_RARE, FR, LP, Some("Dark Magician"), 2),
+            copy("LOB", ULTRA_RARE, EN, NM, Some("Dark Magician"), 1),
+            copy("XYZ", ULTRA_RARE, EN, NM, None, 3),
+        ],
+    )
+    .unwrap();
+    run(&core, &export(dir.path(), "a", 2.5));
+
+    let all = CollectionFilters::default();
+    let b = breakdown::breakdown(core.db(), None, &all).unwrap();
+    // LOB at its trend (2,50 €), XYZ at the user's price (1 €).
+    let total = 3 * 250 + 3 * 100;
+    assert_eq!(
+        (b.total.copies, b.total.rows, b.total.value_cents),
+        (6, 3, total)
+    );
+    let rarities: Vec<_> = b
+        .rarities
+        .iter()
+        .map(|s| (s.rarity, s.tally.copies))
+        .collect();
+    assert_eq!(
+        rarities,
+        [(ULTRA_RARE, 4), (SECRET_RARE, 2)],
+        "the vocabulary's order"
+    );
+    let languages: Vec<_> = b
+        .languages
+        .iter()
+        .map(|s| (s.language, s.tally.value_cents))
+        .collect();
+    assert_eq!(languages, [(FR, 500), (EN, 550)], "FR first");
+    let conditions: Vec<_> = b
+        .conditions
+        .iter()
+        .map(|s| (s.condition, s.tally.rows))
+        .collect();
+    assert_eq!(conditions, [(NM, 2), (LP, 1)], "best first");
+    let sets: Vec<_> = b
+        .sets
+        .iter()
+        .map(|s| (s.code.as_str(), s.name.as_deref(), s.tally.copies))
+        .collect();
+    assert_eq!(
+        sets,
+        [
+            ("LOB", Some("Legend of Blue Eyes White Dragon"), 3),
+            ("XYZ", None, 3)
+        ],
+        "the largest first, then by code; an unknown set has no name"
+    );
+    let archetypes: Vec<_> = b
+        .archetypes
+        .iter()
+        .map(|s| (s.archetype.as_deref(), s.tally.copies))
+        .collect();
+    assert_eq!(
+        archetypes,
+        [(Some("Dark Magician"), 3), (None, 3)],
+        "on a tie, the rows without one last"
+    );
+    for parts in [
+        b.rarities.iter().map(|s| s.tally.value_cents).sum::<i64>(),
+        b.sets.iter().map(|s| s.tally.value_cents).sum(),
+        b.archetypes.iter().map(|s| s.tally.value_cents).sum(),
+    ] {
+        assert_eq!(parts, total, "every dimension adds up to the total");
+    }
+    let page = search::search(
+        core.db(),
+        CollectionQuery {
+            q: None,
+            page: 0,
+            page_size: 50,
+            sort: vec![],
+            filters: all.clone(),
+        },
+    )
+    .unwrap();
+    assert_eq!(page.estimated_value_cents, total, "the stats band's value");
+
+    let french = CollectionFilters {
+        language: vec![FR],
+        ..Default::default()
+    };
+    let b = breakdown::breakdown(core.db(), None, &french).unwrap();
+    assert_eq!((b.total.copies, b.sets.len()), (2, 1), "only matching rows");
+    assert_eq!(
+        breakdown::breakdown(core.db(), Some("x"), &all).unwrap(),
+        breakdown::CollectionBreakdown::default(),
+        "a lone letter matches nothing"
+    );
 }
 
 /// A core whose Cardmarket catalogue is `server`, serving export `tag`'s three files (D17).

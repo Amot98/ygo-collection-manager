@@ -47,6 +47,8 @@ export const queryKeys = {
   collection: (query: CollectionQuery) => ["collection", "search", query] as const,
   setCompletion: (q: string | null, filters: CollectionFilters) =>
     ["collection", "set-completion", q, filters] as const,
+  breakdown: (q: string | null, filters: CollectionFilters) =>
+    ["collection", "breakdown", q, filters] as const,
   valueHistory: (q: string | null, filters: CollectionFilters) =>
     ["collection", "value-history", q, filters] as const,
   collectionArchetypes: ["collection", "archetypes"] as const,
@@ -335,6 +337,17 @@ export function useSetCompletion(q: string | null, filters: CollectionFilters, e
   return useQuery({
     queryKey: queryKeys.setCompletion(q, filters),
     queryFn: () => core.getSetCompletion(q, filters),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+/** How the matching copies divide up by rarity, language, condition, set and archetype (D18). */
+export function useCollectionBreakdown(q: string | null, filters: CollectionFilters, enabled = true) {
+  const core = useCore();
+  return useQuery({
+    queryKey: queryKeys.breakdown(q, filters),
+    queryFn: () => core.getCollectionBreakdown(q, filters),
     placeholderData: keepPreviousData,
     enabled,
   });

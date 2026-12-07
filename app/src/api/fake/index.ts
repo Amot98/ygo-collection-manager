@@ -294,6 +294,7 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     searchCollection: (query) => call(() => collection.search(query)),
     getCollectionValueHistory: (q, filters) => call(() => collection.valueHistory(q, filters)),
     getSetCompletion: (q, filters) => call(() => collection.setCompletion(q, filters)),
+    getCollectionBreakdown: (q, filters) => call(() => collection.breakdown(q, filters)),
     addCard: (card) => call(() => collection.addCard(card), write),
     addCards: (cards) => call(() => collection.addCards(cards), write),
     updateCard: (id, expectedVersion, card) =>

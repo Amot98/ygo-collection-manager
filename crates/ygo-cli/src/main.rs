@@ -13,7 +13,7 @@ use std::process::ExitCode;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use ygo_core::collection::{cards, completion, csv, saved_filters, search, value};
+use ygo_core::collection::{breakdown, cards, completion, csv, saved_filters, search, value};
 use ygo_core::database::{import as database_import, search as database};
 use ygo_core::prices::{download as price_download, import as price_import, query as prices};
 use ygo_core::vocabulary::ImportStatus;
@@ -23,6 +23,7 @@ const USAGE: &str = "usage: ygo-cli <command> [args]
   summary
   search <CollectionQuery json>
   value-history <CollectionFilters json> [q]     set-completion <CollectionFilters json> [q]
+  breakdown <CollectionFilters json> [q]
   add <UpsertCard json>            add-many <UpsertCard[] json>
   update <id> <expectedVersion> <UpsertCard json>
   bulk-update <BulkUpdate json>
@@ -86,6 +87,7 @@ fn run(core: &Core, command: &str, args: &[String]) -> Outcome {
         "search" => out(search::search(db, json(&arg(0)?)?)),
         "value-history" => out(value::value_history(db, args.get(1).map(String::as_str), &json(&arg(0)?)?)),
         "set-completion" => out(completion::set_completion(db, args.get(1).map(String::as_str), &json(&arg(0)?)?)),
+        "breakdown" => out(breakdown::breakdown(db, args.get(1).map(String::as_str), &json(&arg(0)?)?)),
         "add" => out(cards::add_card(db, json(&arg(0)?)?)),
         "add-many" => out(cards::add_cards(db, json(&arg(0)?)?)),
         "update" => {
