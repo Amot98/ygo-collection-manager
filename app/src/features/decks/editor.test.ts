@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import {
+  addCopy,
+  editorReducer,
+  initialEditor,
+  moveCopy,
+  removeAll,
+  removeAt,
+  rename,
+  type Snapshot,
+} from "@/features/decks/editor";
+
+const deck: Snapshot = { name: "Héritage", lists: { main: [1, 2, 3], extra: [9], side: [] } };
+
+describe("deck editor", () => {
+  it("adds, removes, moves and reorders copies", () => {
+    expect(addCopy(4, "main", 1)(deck).lists.main).toEqual([1, 4, 2, 3]);
+    expect(removeAt("main", 0)(deck).lists.main).toEqual([2, 3]);
+    expect(removeAll(1)(addCopy(1, "side")(deck)).lists).toEqual({ main: [2, 3], extra: [9], side: [] });
+    expect(moveCopy("main", 0, "side")(deck).lists).toEqual({ main: [2, 3], extra: [9], side: [1] });
+    expect(moveCopy("main", 0, "main", 3)(deck).lists.main).toEqual([2, 3, 1]);
+    expect(moveCopy("main", 2, "main", 0)(deck).lists.main).toEqual([3, 1, 2]);
+  });
+
+  it("undoes and redoes, and knows when it differs from what was saved", () => {
+    let state = initialEditor(deck);
+    state = editorReducer(state, { type: "apply", change: addCopy(4, "main") });
+    state = editorReducer(state, { type: "apply", change: rename("Nouveau") });
+    expect(state.present.name).toBe("Nouveau");
+    state = editorReducer(state, { type: "undo" });
+    state = editorReducer(state, { type: "undo" });
+    expect(state.present).toEqual(deck);
+    expect(editorReducer(state, { type: "undo" })).toBe(state);
+    state = editorReducer(state, { type: "redo" });
+    expect(state.present.lists.main).toEqual([1, 2, 3, 4]);
+    const same = editorReducer(state, { type: "apply", change: (s) => ({ ...s }) });
+    expect(same).toBe(state);
+  });
+});

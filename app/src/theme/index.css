@@ -154,6 +154,13 @@
   --spacing-dialog-history: 760px;
   --spacing-dialog-bulk: 640px;
   --spacing-dialog-welcome: 600px;
+  /* Decks: the builder's Database panel, a tile per copy, the card menu, import and export. */
+  --spacing-deck-panel: 420px;
+  --spacing-deck-tile-w: 74px;
+  --spacing-deck-tile-h: 108px;
+  --spacing-deck-menu: 300px;
+  --spacing-dialog-deck-import: 600px;
+  --spacing-dialog-deck-export: 560px;
   /* The theme editor: its form column, and the application drawn in its preview, at full size
      before it is scaled down to the column. */
   --spacing-theme-form: 440px;
@@ -223,4 +230,22 @@
 /* Preferences › Theme: as many 200 px theme cards as fit. */
 @utility grid-cols-themes {
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+
+/* Mes decks: as many 340 px deck cards as fit. */
+@utility grid-cols-decks {
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+}
+
+/* The fan of two cards on a deck card, and the dragged tile, tilted as in the mock-ups. */
+@utility rotate-fan-back {
+  rotate: 6deg;
+}
+
+@utility rotate-fan-front {
+  rotate: -5deg;
+}
+
+@utility rotate-drag {
+  rotate: -4deg;
 }

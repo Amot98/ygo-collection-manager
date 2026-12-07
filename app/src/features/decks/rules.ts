@@ -8,7 +8,7 @@
  * Advanced format would never allow (a fourth copy, a Forbidden card, a full zone, a Main Deck
  * card dropped on the Extra Deck). Genesys is a check, never a refusal.
  */
-import type { Card_Serialize as Card, DeckIssue } from "@/bindings";
+import type { Card_Serialize as Card, DatabaseItem_Serialize as DatabaseItem, DeckIssue } from "@/bindings";
 
 export type Zone = "main" | "extra" | "side";
 export const ZONES: readonly Zone[] = ["main", "extra", "side"];
@@ -16,6 +16,13 @@ export const ZONES: readonly Zone[] = ["main", "extra", "side"];
 /** A card as the rules see it: the Database card, copies owned (every printing), cheapest trend. */
 export type DeckCardInfo = { card: Card; owned: number; priceCents: number | null };
 export type CardMap = ReadonlyMap<number, DeckCardInfo>;
+
+/** A Database search result as the rules see it. */
+export const infoOf = (item: DatabaseItem): DeckCardInfo => ({
+  card: item.card,
+  owned: item.owned,
+  priceCents: item.price?.trendCents ?? null,
+});
 
 /** The three lists of a deck: passcodes, one per copy, in display order. */
 export type DeckLists = { main: number[]; extra: number[]; side: number[] };

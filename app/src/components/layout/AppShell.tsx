@@ -1,9 +1,10 @@
-import { Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Database,
   HardDrive,
   HelpCircle,
   History,
+  LayoutGrid,
   Layers,
   Plus,
   Redo2,
@@ -16,6 +17,7 @@ import {
   isRunning,
   useAppInfo,
   useDatabaseStatus,
+  useDecks,
   useCollectionSummary,
   useHistory,
   useImportJobs,
@@ -33,6 +35,10 @@ import { useStoredWidths } from "@/lib/storedWidths";
 import { CardFormSheet } from "@/features/card-form/CardFormSheet";
 import { CollectionSidebar, CollectionSearchField } from "@/features/collection/CollectionSidebar";
 import { DatabaseSidebar, DatabaseSearchField } from "@/features/database/DatabaseSidebar";
+import { DecksSidebar, DeckSearchField } from "@/features/decks/DecksSidebar";
+import { DeckSessionProvider, useDeckSession } from "@/features/decks/session";
+import { ExportDeckDialog } from "@/features/decks/ExportDeckDialog";
+import { ImportDeckDialog } from "@/features/decks/ImportDeckDialog";
 import { HelpDialog } from "@/features/help/HelpDialog";
 import { HistoryDialog } from "@/features/history/HistoryDialog";
 import { CloseGuard } from "@/features/shell/CloseGuard";
@@ -47,7 +53,9 @@ import { cn } from "@/lib/cn";
 export function AppShell() {
   return (
     <UiStateProvider>
-      <Shell />
+      <DeckSessionProvider>
+        <Shell />
+      </DeckSessionProvider>
     </UiStateProvider>
   );
 }
@@ -60,7 +68,10 @@ function Shell() {
   const { t } = useTranslation();
   const space = useSpace();
   const { widths, setWidth, reset } = useStoredWidths("ygo.layout.sidebar", SIDEBAR_DEFAULT, SIDEBAR_LIMITS);
-  const fullPage = useRouterState({ select: (s) => s.location.pathname.startsWith("/settings/themes/") });
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const fullPage = pathname.startsWith("/settings/themes/");
+  // The deck builder lays out its own columns: the deck scrolls, the Database panel beside it.
+  const builder = pathname.startsWith("/decks/");
   // The theme editor takes the whole window: it needs the width for its preview.
   if (fullPage) {
     return (
@@ -93,17 +104,24 @@ function Shell() {
         <div className="flex min-h-0 flex-1 flex-col">
           {space === "collection" && <CollectionSidebar />}
           {space === "database" && <DatabaseSidebar />}
+          {space === "decks" && <DecksSidebar />}
           {space === null && <div className="flex-1" />}
         </div>
         <SidebarFooter />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar />
-        <main className="min-h-0 flex-1 overflow-auto bg-background px-8 py-6">
-          <IntegrityBanner />
-          <UpdateBanner />
-          <Outlet />
-        </main>
+        {builder ? (
+          <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
+            <Outlet />
+          </main>
+        ) : (
+          <main className="min-h-0 flex-1 overflow-auto bg-background px-8 py-6">
+            <IntegrityBanner />
+            <UpdateBanner />
+            <Outlet />
+          </main>
+        )}
       </div>
       <Overlays />
     </div>
@@ -145,10 +163,11 @@ function SpaceSwitch() {
   const format = useFormat();
   const summary = useCollectionSummary();
   const status = useDatabaseStatus();
+  const decks = useDecks();
   const space = useSpace();
   const item = (active: boolean) =>
     cn(
-      "flex min-w-0 flex-1 flex-col items-start gap-0.5 rounded-sm px-2 py-2 text-left transition-colors",
+      "flex min-w-0 flex-col items-start gap-0.5 rounded-sm px-1.5 py-2 text-left transition-colors",
       active
         ? "border border-border bg-surface-elevated shadow-e2"
         : "border border-transparent text-fg-secondary hover:bg-surface-hover",
@@ -156,18 +175,18 @@ function SpaceSwitch() {
   return (
     <nav
       aria-label={t("nav.spaces")}
-      className="flex gap-1 rounded-md border border-border bg-surface-sunken p-1"
+      className="grid grid-cols-3 gap-1 rounded-md border border-border bg-surface-sunken p-1"
     >
       <Link
         to="/collection"
         className={item(space === "collection")}
         aria-current={space === "collection" ? "page" : undefined}
       >
-        <span className="flex items-center gap-1.5 text-body-strong whitespace-nowrap">
-          <Layers aria-hidden className="size-4 text-primary-text" />
-          {t("nav.collection")}
+        <span className="flex items-center gap-1 text-caption font-semibold whitespace-nowrap">
+          <Layers aria-hidden className="size-3.5 shrink-0 text-primary-text" />
+          {t("nav.collectionShort")}
         </span>
-        <span className="font-mono text-caption text-fg-secondary tabular-nums">
+        <span className="max-w-full truncate font-mono text-caption whitespace-nowrap text-fg-secondary tabular-nums">
           {t("nav.collectionCount", {
             count: summary.data?.totalCards ?? 0,
             formatted: format.number(summary.data?.totalCards ?? 0),
@@ -179,14 +198,30 @@ function SpaceSwitch() {
         className={item(space === "database")}
         aria-current={space === "database" ? "page" : undefined}
       >
-        <span className="flex items-center gap-1.5 text-body-strong whitespace-nowrap">
-          <Database aria-hidden className="size-4 text-primary-text" />
+        <span className="flex items-center gap-1 text-caption font-semibold whitespace-nowrap">
+          <Database aria-hidden className="size-3.5 shrink-0 text-primary-text" />
           {t("nav.database")}
         </span>
-        <span className="font-mono text-caption text-fg-secondary tabular-nums">
+        <span className="max-w-full truncate font-mono text-caption whitespace-nowrap text-fg-secondary tabular-nums">
           {t("nav.databaseCount", {
             count: status.data?.cards ?? 0,
             formatted: format.number(status.data?.cards ?? 0),
+          })}
+        </span>
+      </Link>
+      <Link
+        to="/decks"
+        className={item(space === "decks")}
+        aria-current={space === "decks" ? "page" : undefined}
+      >
+        <span className="flex items-center gap-1 text-caption font-semibold whitespace-nowrap">
+          <LayoutGrid aria-hidden className="size-3.5 shrink-0 text-primary-text" />
+          {t("nav.decks")}
+        </span>
+        <span className="max-w-full truncate font-mono text-caption whitespace-nowrap text-fg-secondary tabular-nums">
+          {t("nav.decksCount", {
+            count: decks.data?.length ?? 0,
+            formatted: format.number(decks.data?.length ?? 0),
           })}
         </span>
       </Link>
@@ -252,48 +287,64 @@ function ImportPill() {
 function TopBar() {
   const { t } = useTranslation();
   const space = useSpace();
+  const navigate = useNavigate();
   const { openCardForm, setHistoryOpen } = useUiState();
+  const { openDeck } = useDeckSession();
   const history = useHistory();
   const undo = useUndo();
   const redo = useRedo();
   const status = useDatabaseStatus();
   const pending = undo.isPending || redo.isPending;
-  const canUndo = Boolean(history.data?.canUndo) && !pending;
-  const canRedo = Boolean(history.data?.canRedo) && !pending;
-  useUndoShortcuts({ canUndo, canRedo });
+  // While a deck is open, undo and redo act on it, not on the collection.
+  const canUndo = openDeck ? openDeck.canUndo : Boolean(history.data?.canUndo) && !pending;
+  const canRedo = openDeck ? openDeck.canRedo : Boolean(history.data?.canRedo) && !pending;
+  useUndoShortcuts({ canUndo, canRedo, deck: openDeck });
   const databaseEmpty = status.data?.cards === 0;
+  const undoLabel = openDeck ? t("topbar.undoDeck") : t("topbar.undo");
+  const redoLabel = openDeck ? t("topbar.redoDeck") : t("topbar.redo");
 
   return (
     <header className="flex h-topbar shrink-0 items-center gap-4 border-b border-border bg-background px-8">
       <div className="flex min-w-0 flex-1 items-center">
         {space === "collection" && <CollectionSearchField />}
         {space === "database" && <DatabaseSearchField disabled={databaseEmpty} />}
+        {space === "decks" && openDeck && <DeckSearchField disabled={databaseEmpty} />}
       </div>
       <div className="flex items-center gap-1 rounded-md border border-border p-1">
         <IconButton
-          label={t("topbar.undo")}
-          hint={canUndo ? t("topbar.undo") : t("topbar.nothingToUndo")}
+          label={undoLabel}
+          hint={canUndo ? undoLabel : t("topbar.nothingToUndo")}
           disabled={!canUndo}
-          onClick={() => undo.mutate()}
+          onClick={() => (openDeck ? openDeck.undo() : undo.mutate())}
         >
           <Undo2 aria-hidden className="size-5" />
         </IconButton>
         <IconButton
-          label={t("topbar.redo")}
-          hint={canRedo ? t("topbar.redo") : t("topbar.nothingToRedo")}
+          label={redoLabel}
+          hint={canRedo ? redoLabel : t("topbar.nothingToRedo")}
           disabled={!canRedo}
-          onClick={() => redo.mutate()}
+          onClick={() => (openDeck ? openDeck.redo() : redo.mutate())}
         >
           <Redo2 aria-hidden className="size-5" />
         </IconButton>
-        <IconButton label={t("topbar.history")} onClick={() => setHistoryOpen(true)}>
+        <IconButton
+          label={space === "decks" ? t("topbar.historyCollection") : t("topbar.history")}
+          onClick={() => setHistoryOpen(true)}
+        >
           <History aria-hidden className="size-5" />
         </IconButton>
       </div>
-      <Button size="lg" onClick={() => openCardForm()} disabled={databaseEmpty}>
-        <Plus aria-hidden className="size-5" />
-        {t("topbar.addCard")}
-      </Button>
+      {space === "decks" ? (
+        <Button size="lg" onClick={() => void navigate({ to: "/decks/nouveau" })}>
+          <Plus aria-hidden className="size-5" />
+          {t("topbar.newDeck")}
+        </Button>
+      ) : (
+        <Button size="lg" onClick={() => openCardForm()} disabled={databaseEmpty}>
+          <Plus aria-hidden className="size-5" />
+          {t("topbar.addCard")}
+        </Button>
+      )}
     </header>
   );
 }
@@ -305,6 +356,8 @@ function Overlays() {
       <HistoryDialog />
       <WelcomeDialog />
       <HelpDialog />
+      <ImportDeckDialog />
+      <ExportDeckDialog />
       <CloseGuard />
     </>
   );

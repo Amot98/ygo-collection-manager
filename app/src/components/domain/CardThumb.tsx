@@ -7,7 +7,17 @@ import { artworkUrl } from "@/api/core";
 import { FRAME_COLOR } from "@/domain/vocabulary";
 import { cn } from "@/lib/cn";
 
-const SIZES = { sm: "w-7.5 h-11", md: "w-23 h-33.5", lg: "w-full aspect-[59/86]" } as const;
+const SIZES = {
+  sm: "w-7.5 h-11",
+  /** The Database panel's rows in the deck builder. */
+  row: "w-8.5 h-12.5",
+  /** The fan of a deck card. */
+  fan: "w-15.5 h-22.5",
+  /** One copy in a deck. */
+  tile: "w-deck-tile-w h-deck-tile-h rounded-sm",
+  md: "w-23 h-33.5",
+  lg: "w-full aspect-[59/86]",
+} as const;
 
 /**
  * A card's artwork from the local cache (fetched on demand by the core). While it loads, or

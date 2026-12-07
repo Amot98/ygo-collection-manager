@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 test.describe("shell", () => {
   test("opens on the collection, in French, dark Dark Magician", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("link", { name: /Ma collection/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^Collection \d/ })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "darkMagician");
     await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
     await expect(page.locator("html")).toHaveAttribute("lang", "fr");

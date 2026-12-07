@@ -5,6 +5,7 @@
 //! Decks are not in the collection's journal: the deck builder keeps its own undo while a deck is
 //! open, and a deleted deck is restored by creating it again.
 
+pub mod files;
 pub mod rules;
 
 #[cfg(test)]

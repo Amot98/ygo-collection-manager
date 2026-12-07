@@ -153,6 +153,8 @@ qu'ignoré. `ownership` compte les exemplaires du set avec `set`, de toutes les 
 | `update_deck` | `{ id, deck: DeckInput }` | `Deck` (remplace nom et listes) | VALIDATION, NOT_FOUND |
 | `duplicate_deck` | `{ id, name }` | `Deck`, nouvel id, nommé par le front (« Copie de … ») | NOT_FOUND |
 | `delete_deck` | `{ id }` | — ; « Annuler » recrée le deck par `create_deck` (nouvel id) | NOT_FOUND |
+| `read_deck_file` | `path` | le texte du fichier (`.ydk`, liste) ; 1 Mo au plus, sinon VALIDATION (`path`, `too_large`) ; FILE_IO (absent, pas en UTF-8) | VALIDATION, FILE_IO |
+| `write_deck_file` | `{ path, text }` | — ; écrit un export | VALIDATION, FILE_IO |
 | `get_deck_cards` 🌐 | `passcodes (≤ 500), lang` | `DeckCard[] { card: Card, owned, priceCents? }`, chacun une fois, dans l'ordre demandé ; inconnus omis. `owned` : toutes impressions ; `priceCents` : tendance la plus basse | VALIDATION |
 
 ```ts

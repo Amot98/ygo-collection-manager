@@ -32,8 +32,8 @@ describe("the screens on the real application", () => {
   });
 
   it("shows the copy in the collection with its total", async () => {
-    await $("a*=Ma collection").click();
+    await $("a*=Collection").click();
     await expect($("button*=Magicien Sombre")).toBeDisplayed();
-    await expect($("a*=Ma collection")).toHaveText(expect.stringContaining("1 ex."));
+    await expect($("a*=Collection")).toHaveText(expect.stringContaining("1 ex."));
   });
 });

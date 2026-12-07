@@ -1,0 +1,134 @@
+/**
+ * The deck being edited: a name and three lists, with its own undo stack (adding, removing,
+ * moving, reordering, sorting, renaming). It starts empty at every opening of a deck and never
+ * reaches the collection's history.
+ */
+import type { DeckLists, Zone } from "@/features/decks/rules";
+
+export type Snapshot = { name: string; lists: DeckLists };
+export type EditorState = { present: Snapshot; past: Snapshot[]; future: Snapshot[]; base: Snapshot };
+
+/** How many steps Ctrl+Z can go back. */
+const UNDO_DEPTH = 200;
+
+export type EditorAction =
+  | { type: "reset"; snapshot: Snapshot }
+  | { type: "apply"; change: (current: Snapshot) => Snapshot }
+  | { type: "undo" }
+  | { type: "redo" }
+  | { type: "saved"; snapshot: Snapshot }
+  | { type: "restore"; snapshot: Snapshot };
+
+export const initialEditor = (snapshot: Snapshot): EditorState => ({
+  present: snapshot,
+  past: [],
+  future: [],
+  base: snapshot,
+});
+
+export function editorReducer(state: EditorState, action: EditorAction): EditorState {
+  switch (action.type) {
+    case "reset":
+      return initialEditor(action.snapshot);
+    case "apply": {
+      const next = action.change(state.present);
+      if (sameSnapshot(next, state.present)) return state;
+      return { ...state, present: next, past: [...state.past, state.present].slice(-UNDO_DEPTH), future: [] };
+    }
+    case "undo": {
+      const previous = state.past.at(-1);
+      if (!previous) return state;
+      return {
+        ...state,
+        present: previous,
+        past: state.past.slice(0, -1),
+        future: [state.present, ...state.future],
+      };
+    }
+    case "redo": {
+      const [next, ...rest] = state.future;
+      if (!next) return state;
+      return { ...state, present: next, past: [...state.past, state.present], future: rest };
+    }
+    case "saved": {
+      // What was sent may differ from the screen by the name's surrounding spaces only.
+      const same =
+        sameLists(state.present.lists, action.snapshot.lists) &&
+        state.present.name.trim() === action.snapshot.name;
+      return { ...state, base: action.snapshot, present: same ? action.snapshot : state.present };
+    }
+    case "restore":
+      return { ...state, present: action.snapshot, past: [...state.past, state.present], future: [] };
+  }
+}
+
+export const sameLists = (a: DeckLists, b: DeckLists) =>
+  a.main.length === b.main.length &&
+  a.extra.length === b.extra.length &&
+  a.side.length === b.side.length &&
+  a.main.every((p, i) => p === b.main[i]) &&
+  a.extra.every((p, i) => p === b.extra[i]) &&
+  a.side.every((p, i) => p === b.side[i]);
+
+export const sameSnapshot = (a: Snapshot, b: Snapshot) => a.name === b.name && sameLists(a.lists, b.lists);
+
+// ── changes ─────────────────────────────────────────────────────────────────────────────────
+
+const withZone = (lists: DeckLists, zone: Zone, list: number[]): DeckLists => ({ ...lists, [zone]: list });
+
+/** One copy of `passcode` at `index` of `zone` (the end by default). */
+export const addCopy =
+  (passcode: number, zone: Zone, index?: number) =>
+  (s: Snapshot): Snapshot => {
+    const list = [...s.lists[zone]];
+    list.splice(index ?? list.length, 0, passcode);
+    return { ...s, lists: withZone(s.lists, zone, list) };
+  };
+
+/** The copy at `index` of `zone`. */
+export const removeAt =
+  (zone: Zone, index: number) =>
+  (s: Snapshot): Snapshot => ({
+    ...s,
+    lists: withZone(
+      s.lists,
+      zone,
+      s.lists[zone].filter((_, i) => i !== index),
+    ),
+  });
+
+/** Every copy of `passcode`, in every zone. */
+export const removeAll =
+  (passcode: number) =>
+  (s: Snapshot): Snapshot => ({
+    ...s,
+    lists: {
+      main: s.lists.main.filter((p) => p !== passcode),
+      extra: s.lists.extra.filter((p) => p !== passcode),
+      side: s.lists.side.filter((p) => p !== passcode),
+    },
+  });
+
+/** The copy at `fromIndex` of `from`, to `toIndex` of `to` (the end by default): a move between
+ * zones or a reordering within one. `toIndex` counts positions before the copy is taken out. */
+export const moveCopy =
+  (from: Zone, fromIndex: number, to: Zone, toIndex?: number) =>
+  (s: Snapshot): Snapshot => {
+    const passcode = s.lists[from][fromIndex];
+    if (passcode === undefined) return s;
+    const source = s.lists[from].filter((_, i) => i !== fromIndex);
+    const lists = withZone(s.lists, from, source);
+    const target = [...lists[to]];
+    let at = toIndex ?? target.length;
+    if (from === to && toIndex !== undefined && toIndex > fromIndex) at -= 1;
+    target.splice(Math.max(0, Math.min(at, target.length)), 0, passcode);
+    return { ...s, lists: withZone(lists, to, target) };
+  };
+
+export const rename =
+  (name: string) =>
+  (s: Snapshot): Snapshot => ({ ...s, name });
+
+export const replaceZone =
+  (zone: Zone, list: number[]) =>
+  (s: Snapshot): Snapshot => ({ ...s, lists: withZone(s.lists, zone, list) });

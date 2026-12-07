@@ -102,6 +102,10 @@ export const commands = {
 	 *  cheapest market trend.
 	 */
 	getDeckCards: (passcodes: number[], lang: CardLanguage, options?: InvokeOptions) => __TAURI_INVOKE<DeckCard_Serialize[]>("get_deck_cards", { passcodes, lang }, options),
+	/**  A deck file chosen in the native dialog (`.ydk`, a text list), as text (1 MB at most). */
+	readDeckFile: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("read_deck_file", { path }, options),
+	/**  Writes an exported deck where the native dialog said. */
+	writeDeckFile: (path: string, text: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("write_deck_file", { path, text }, options),
 	/**
 	 *  What a chosen file is, so each of the three slots can say at once whether it holds the right
 	 *  one. `path` comes from the native file dialog.

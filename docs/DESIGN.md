@@ -25,7 +25,7 @@ Comment l'interface est pensée et ce qu'elle doit garder. Les règles d'écritu
 7. **Rien d'inventé.** Une donnée que le cœur ne fournit pas n'est pas affichée : l'élément se
    masque proprement.
 8. **Hors périmètre** : comptes, partage social, cloud, achat/vente intégré (on renvoie vers
-   Cardmarket), mobile, deck builder.
+   Cardmarket), mobile.
 
 ## 2. Couleurs
 
@@ -98,7 +98,8 @@ quantités et compteurs ; montants formatés par `Intl.NumberFormat` dans la lan
 └──────────────┴──────────────────────────────────────────────────────────────┘
 ```
 
-- **Barre latérale** : logo ; bascule **Ma collection / Database** avec compteurs ; « Filtres et
+- **Barre latérale** : logo ; bascule **Collection / Database / Decks** (trois colonnes, compteurs
+  en mono) ; « Filtres et
   tri » + compteur ; filtres enregistrés ; groupes de filtres repliables (zone défilante) ;
   « Réinitialiser » (désactivé sans filtre) ; Paramètres, Aide, dossier des données et version.
   Pendant un import, une pastille de progression mène à Paramètres › Données. Sa largeur se règle
@@ -237,6 +238,53 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   son fichier est d'un autre type —, tâches
   récentes) ; Nouveautés (les notes de la version installée et des précédentes, la plus récente
   en tête, marquée « Installée »).
+- **Decks — accueil** (« Mes decks ») : tri (modifié récemment, nom, valeur), « Importer un deck »,
+  « Nouveau deck » ; une carte par deck : deux illustrations en éventail, nom (→ édition), état
+  (« Valide · modifié … » ou le problème principal en warning, « Main incomplet : 23/40 »),
+  « Main n · Extra n · Side n », menu ⋯ (Ouvrir, Renommer, Dupliquer, Exporter, Supprimer) et en
+  pied Possession `n/N`, Valeur (or), Genesys (`n pts`, « n interdites », — sans liste). Dans
+  l'espace Decks, la barre latérale liste les decks à la place des filtres (vignette, nom,
+  `42 · 15 · 9`, « Avancé » ou le problème, point or tant que des modifications ne sont pas
+  enregistrées, icône de validité) ; la barre du haut cherche les cartes à ajouter, Annuler /
+  Rétablir agissent sur le deck ouvert (l'historique reste celui de la collection) et l'action
+  principale devient « Nouveau deck ».
+- **Decks — édition** : trois colonnes — barre latérale | deck | panneau Database (420 px).
+  En-tête : nom (renommé en place : Entrée garde, Échap renonce), « Deck valide » ou « n problèmes ▾ »
+  (la liste en popover), « Modifications non enregistrées » / « Enregistré », Importer, Exporter,
+  Dupliquer, ⋯ (Renommer, Supprimer), **Enregistrer** (Ctrl S, désactivé sans changement) ; format,
+  date de la banlist, et « Vérifier : Normal / Possession / Genesys ». Bandeau : composition (trois
+  jauges, marque à 40 sur le Main, couleur selon l'état), possession, valeur (en or) remplacée par
+  les points Genesys pendant cette vérification. Zones Main / Extra / Side : compteur `42 / 40–60`,
+  répartition, « Trier » (type, niveau, nom), une tuile 74×108 par exemplaire, cadre pointillé
+  « Glissez des cartes ici » quand elle est vide. Une tuile ouvre son menu au clic, au clic droit
+  ou à Entrée (aperçu, Déplacer vers le Side / le Main — **S** —, Retirer un exemplaire — **Suppr**
+  —, Voir dans la Database, Retirer les n exemplaires) ; les flèches passent d'une tuile à l'autre.
+  Le panneau : nombre de cartes trouvées, Tout / Monstres / Magies / Pièges / Extra, « Possédées
+  uniquement » (activé d'office pendant la vérification Possession), une ligne par carte avec son
+  compteur `n/max` (warning à la limite) et « + Main » (« + Extra » pour un monstre d'Extra) /
+  « + Side », désactivés quand la carte ne peut plus entrer.
+- **Decks — glisser-déposer** : depuis le panneau (copie) ou une tuile (déplacement, ordre). La
+  carte suit le curseur (inclinée, anneau, « nom · n/max ») ; la zone visée prend une bordure
+  pointillée et « + 1 nom », un trait de 3 px montre où elle entrera ; un monstre d'Extra lâché sur
+  le Main va dans l'Extra (c'est l'Extra qui s'allume). Un dépôt refusé (4e exemplaire, Limitée,
+  Interdite, zone pleine, carte du Main sur l'Extra) passe la zone en rouge, « Dépôt impossible »,
+  et le toast dit pourquoi (« Mettre dans le Side » quand la zone est pleine). Au clavier :
+  Espace saisit, flèches, Espace dépose, Échap annule, avec des annonces. Les boutons et le menu
+  font tout ce que fait le glisser.
+- **Decks — Possession** : exemplaires possédés attribués au Main, puis à l'Extra, puis au Side ;
+  tuile possédée cochée, tuile manquante pâlie, en gris, contour pointillé et bandeau
+  « Manquante » ; bandeau « Il vous manque n cartes (X €) », « Copier la liste des manquantes »,
+  « Exporter en CSV ».
+- **Decks — Genesys** : points en pastille or sur les tuiles, Lien et Pendule pâlies avec
+  « Interdite », banlist masquée ; bandeau jouable ou non, plafond (100, 50, 200 ou un autre,
+  mémorisé dans les préférences), rappel des règles et date de la liste, jauge, les cinq cartes qui
+  coûtent le plus, les interdites. Sans liste importée : « Points Genesys non importés » et un lien
+  vers Paramètres › Données, portée « Points Genesys ».
+- **Decks — Importer / Exporter** : import d'un `.ydk` (choisi ou déposé), d'un lien `ydke://` ou
+  d'une liste texte (« 3 Nom », « Nom x3 », sections) ; aperçu `Main n · Extra n · Side n`, cartes
+  introuvables listées (un passcode mène à l'import de cette carte), « Importer sans les n
+  cartes » ; l'import crée un nouveau deck et l'ouvre. Export en `.ydk`, `ydke://`, liste texte ou
+  liste d'achat CSV (les manquantes, avec les prix), Side inclus ou non, Copier ou Télécharger.
 - **Accueil** : au premier lancement et depuis l'Aide — ce qu'est ygo, où sont les données, et
   « Importer la Database ».
 
@@ -253,6 +301,10 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
 | Envoi en cours | bouton en chargement, largeur stable, double envoi impossible |
 | Erreur d'enregistrement | **le formulaire garde tout** ; alerte en tête avec Réessayer |
 | Imports | en cours / terminé / échec (Réessayer, étapes suivantes « Non exécuté ») / interrompu (Relancer) |
+| Aucun deck | « Aucun deck pour l'instant », « Nouveau deck », « Importer un deck » (`no-decks`) |
+| Deck introuvable | « Ce deck n'existe plus », « Retour à mes decks » |
+| Deck modifié | quitter le deck ou fermer la fenêtre demande « Enregistrer les modifications ? » (Ne pas enregistrer, Annuler, Enregistrer) ; un brouillon en `sessionStorage` survit à un rechargement et se propose à la réouverture ; un enregistrement raté garde tout et propose Réessayer |
+| Points Genesys absents | état vide de la vérification Genesys (`genesys-missing`) |
 
 Chaque état a un scénario du cœur simulé (`?scenario=`), testé et capturé.
 

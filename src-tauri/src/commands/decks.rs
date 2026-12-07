@@ -1,5 +1,7 @@
 //! Decks: list, read, create, save, duplicate, delete, and the cards the deck builder shows.
 
+use std::path::PathBuf;
+
 use tauri::State;
 use ygo_core::Core;
 use ygo_core::decks::{self, Deck, DeckCard, DeckInput, DeckSummary};
@@ -64,4 +66,18 @@ pub async fn get_deck_cards(
     lang: CardLanguage,
 ) -> CommandResult<Vec<DeckCard>> {
     decks::deck_cards(core.db(), &passcodes, lang)
+}
+
+/// A deck file chosen in the native dialog (`.ydk`, a text list), as text (1 MB at most).
+#[tauri::command]
+#[specta::specta]
+pub async fn read_deck_file(path: String) -> CommandResult<String> {
+    decks::files::read(&PathBuf::from(path))
+}
+
+/// Writes an exported deck where the native dialog said.
+#[tauri::command]
+#[specta::specta]
+pub async fn write_deck_file(path: String, text: String) -> CommandResult<()> {
+    decks::files::write(&PathBuf::from(path), &text)
 }

@@ -38,6 +38,7 @@ import { useCore } from "@/api/CoreProvider";
 import { notifyError, notifySuccess } from "@/api/notify";
 import i18n from "@/i18n";
 import { availableThemes } from "@/theme/library";
+import type { DeckCardInfo } from "@/features/decks/rules";
 
 export const queryKeys = {
   appInfo: ["app-info"] as const,
@@ -729,4 +730,69 @@ export function useDeleteDeck() {
     },
     onError: notifyError,
   });
+}
+
+/** Reads a saved deck once (to export, rename or restore it outside the editor). */
+export function useFetchDeck() {
+  const core = useCore();
+  const queryClient = useQueryClient();
+  return (id: string) =>
+    queryClient.fetchQuery({ queryKey: queryKeys.deck(id), queryFn: () => core.getDeck(id) });
+}
+
+/** Reads the cards of a deck once, for exports made outside the editor. */
+export function useFetchDeckCards() {
+  const core = useCore();
+  const queryClient = useQueryClient();
+  return (passcodes: number[], lang: CardLanguage) => {
+    const distinct = [...new Set(passcodes)].sort((a, b) => a - b);
+    return queryClient.fetchQuery({
+      queryKey: queryKeys.deckCards(distinct, lang),
+      queryFn: () => core.getDeckCards(distinct, lang),
+    });
+  };
+}
+
+/** Reads a deck file chosen in the dialog (errors shown by the import dialog). */
+export function useReadDeckFile() {
+  const core = useCore();
+  return useMutation({ mutationFn: (path: string) => core.readDeckFile(path) });
+}
+
+export function useWriteDeckFile() {
+  const core = useCore();
+  return useMutation({
+    mutationFn: ({ path, text }: { path: string; text: string }) => core.writeDeckFile(path, text),
+    onError: notifyError,
+  });
+}
+
+/**
+ * Finds the passcode behind each card name of a text list: an exact name in the card language,
+ * then in English, then the best match of a search. `null`: not found.
+ */
+export function useResolveNames() {
+  const core = useCore();
+  const queryClient = useQueryClient();
+  return async (names: string[], lang: CardLanguage): Promise<Map<string, DeckCardInfo | null>> => {
+    const found = new Map<string, DeckCardInfo | null>();
+    const search = (q: string, language: CardLanguage) => {
+      const query: DatabaseQuery = { q, lang: language, page: 0, pageSize: 1, sort: [], filters: {} };
+      return queryClient.fetchQuery({
+        queryKey: queryKeys.database(query),
+        queryFn: () => core.searchDatabase(query),
+      });
+    };
+    for (const name of [...new Set(names)]) {
+      const quoted = `"${name.replace(/"/g, "")}"`;
+      let item = (await search(quoted, lang)).items[0];
+      if (!item && lang !== "en") item = (await search(quoted, "en")).items[0];
+      if (!item) item = (await search(name, lang)).items[0];
+      found.set(
+        name,
+        item ? { card: item.card, owned: item.owned, priceCents: item.price?.trendCents ?? null } : null,
+      );
+    }
+    return found;
+  };
 }

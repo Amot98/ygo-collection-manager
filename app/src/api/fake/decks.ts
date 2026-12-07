@@ -46,16 +46,16 @@ function sampleDecks(): Deck[] {
       extra: [...copies(6983839, 2), 44508094, 23995346, 86066372, 63288573],
       side: [...copies(16178681, 2), 27204311],
       createdAt: "2026-11-20T18:00:00.000000Z",
-      updatedAt: "2026-12-06T21:12:00.000000Z",
+      updatedAt: "2026-11-29T21:12:00.000000Z",
     },
     {
       id: "0193a3c4-0000-7000-8000-00000000d002",
       name: "Yeux Bleus classique",
-      main: [...copies(89631139, 3), ...legalMain.slice(6, 43)],
+      main: [...copies(89631139, 3), ...legalMain.slice(3, 40)],
       extra: copies(23995346, 2),
       side: [],
       createdAt: "2026-11-10T18:00:00.000000Z",
-      updatedAt: "2026-12-02T10:30:00.000000Z",
+      updatedAt: "2026-11-25T10:30:00.000000Z",
     },
     {
       id: "0193a3c4-0000-7000-8000-00000000d003",
@@ -63,8 +63,8 @@ function sampleDecks(): Deck[] {
       main: legalMain.slice(0, 23),
       extra: [],
       side: [],
-      createdAt: "2026-12-05T09:00:00.000000Z",
-      updatedAt: "2026-12-05T09:40:00.000000Z",
+      createdAt: "2026-11-30T09:00:00.000000Z",
+      updatedAt: "2026-11-30T09:40:00.000000Z",
     },
   ];
 }
@@ -77,6 +77,8 @@ export class FakeDecks {
     private readonly database: FakeDatabase,
     empty = false,
     private readonly lang: () => CardLanguage = () => "fr",
+    /** The simulated computer's files, by path (shared with the collection's CSV). */
+    private readonly files: Map<string, string> = new Map(),
   ) {
     this.decks = empty ? [] : sampleDecks();
   }
@@ -146,6 +148,17 @@ export class FakeDecks {
   delete(id: string): null {
     this.get(id);
     this.decks = this.decks.filter((d) => d.id !== id);
+    return null;
+  }
+
+  readFile(path: string): string {
+    const text = this.files.get(path);
+    if (text === undefined) throw new CoreError({ code: "FILE_IO", message: "File not found", fields: [] });
+    return text;
+  }
+
+  writeFile(path: string, text: string): null {
+    this.files.set(path, text);
     return null;
   }
 

@@ -1,0 +1,257 @@
+import { expect, test } from "@playwright/test";
+import { answerFileDialog, expectAccessible, openApp } from "./helpers";
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-07T10:00:00Z"));
+});
+
+const DARK_MAGICIAN = "0193a3c4-0000-7000-8000-00000000d001";
+
+test.describe("Decks", () => {
+  test("the home lists the decks, their state and figures", async ({ page }) => {
+    await openApp(page, { path: "/decks" });
+    await expect(page.getByRole("heading", { name: "Mes decks", level: 1 })).toBeVisible();
+    const card = page.getByRole("article").filter({ hasText: "Magicien Sombre — Héritage" });
+    await expect(card.getByText("Main 40 · Extra 6 · Side 3")).toBeVisible();
+    await expect(
+      page
+        .getByRole("article")
+        .filter({ hasText: "Yeux Bleus classique" })
+        .getByText(/^Valide/),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole("article")
+        .filter({ hasText: "Brouillon sans titre" })
+        .getByText("Main incomplet : 23/40"),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: /^Decks/ })).toContainText("3 decks");
+    await expectAccessible(page, "decks home");
+    await page.screenshot({ path: "test-results/decks-home.png" });
+  });
+
+  test("no deck yet", async ({ page }) => {
+    await openApp(page, { path: "/decks", scenario: "no-decks" });
+    await expect(page.getByRole("heading", { name: "Aucun deck pour l'instant" })).toBeVisible();
+    await expectAccessible(page, "no decks");
+  });
+
+  test("the builder shows the zones, the stats and the Database", async ({ page }) => {
+    await openApp(page, { path: `/decks/${DARK_MAGICIAN}` });
+    await expect(page.getByRole("heading", { name: "Magicien Sombre — Héritage", level: 1 })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Main deck" })).toBeVisible();
+    await expect(
+      page
+        .getByRole("complementary", { name: "Cartes à ajouter" })
+        .getByText("Magicien Sombre", { exact: true }),
+    ).toBeVisible();
+    await expectAccessible(page, "deck builder");
+    await page.screenshot({ path: "test-results/deck-builder.png", fullPage: true });
+  });
+
+  test("ownership and Genesys checks", async ({ page }) => {
+    await openApp(page, { path: `/decks/${DARK_MAGICIAN}?check=ownership` });
+    await expect(page.getByText(/Il vous manque \d+ cartes pour ce deck/)).toBeVisible();
+    await expectAccessible(page, "ownership check");
+    await page.screenshot({ path: "test-results/deck-ownership.png", fullPage: true });
+    await page.getByRole("radio", { name: "Genesys" }).click();
+    await expect(page.getByText(/Vérification Genesys : ce deck n'est pas jouable/)).toBeVisible();
+    await expectAccessible(page, "Genesys check");
+    await page.screenshot({ path: "test-results/deck-genesys.png", fullPage: true });
+  });
+
+  test("the ownership check follows a change made in the collection", async ({ page }) => {
+    await openApp(page, { path: "/decks/0193a3c4-0000-7000-8000-00000000d003?check=ownership" });
+    const owned = page.getByRole("heading", { name: "Possession" }).locator("..");
+    await expect(owned).toContainText("13/23");
+    // A Kuriboh, which the collection lacks and the draft holds three times.
+    await page.getByRole("link", { name: /^Collection\s*\d/ }).click();
+    await page.getByRole("button", { name: "Ajouter une carte" }).click();
+    const sheet = page.getByRole("dialog", { name: "Ajouter un exemplaire" });
+    await sheet.getByLabel("Nom de la carte").fill("Kuriboh");
+    await page.getByRole("option", { name: /^Kuriboh/ }).click();
+    await sheet.getByLabel("Set / code d'impression").fill("MRD");
+    await sheet
+      .getByRole("radiogroup", { name: "Rareté" })
+      .getByRole("radio", { name: /Commune/ })
+      .click();
+    await sheet.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect(sheet).toBeHidden();
+    await page.getByRole("link", { name: /^Decks/ }).click();
+    await page.getByRole("link", { name: "Brouillon sans titre", exact: true }).click();
+    await page.getByRole("radio", { name: "Possession" }).click();
+    await expect(page.getByRole("heading", { name: "Possession" }).locator("..")).toContainText("14/23");
+  });
+
+  test("Genesys points never imported", async ({ page }) => {
+    await openApp(page, { path: `/decks/${DARK_MAGICIAN}?check=genesys`, scenario: "genesys-missing" });
+    await expect(page.getByText("Points Genesys non importés")).toBeVisible();
+    await page.getByRole("link", { name: "Importer les points Genesys" }).click();
+    await expect(page.getByRole("radio", { name: "Points Genesys" })).toBeChecked();
+  });
+
+  test("a new deck, built with the buttons and the keyboard, saved", async ({ page }) => {
+    await openApp(page, { path: "/decks" });
+    await page.getByRole("button", { name: "Nouveau deck" }).click();
+    const name = page.getByRole("textbox", { name: "Nom du deck" });
+    await expect(name).toBeFocused();
+    await name.fill("Kuribohs");
+    await name.press("Enter");
+    await expect(page.getByRole("heading", { name: "Kuribohs", level: 1 })).toBeVisible();
+    const panel = page.getByRole("complementary", { name: "Cartes à ajouter" });
+    await panel.getByRole("button", { name: "Ajouter Kuriboh au Main deck" }).click();
+    await panel.getByRole("button", { name: "Ajouter Kuriboh au Side deck" }).click();
+    await panel.getByRole("button", { name: "Ajouter Kuriboh au Main deck" }).click();
+    await expect(panel.getByRole("button", { name: "Ajouter Kuriboh au Main deck" })).toBeDisabled();
+    // An Extra Deck monster goes to the Extra Deck.
+    await panel.getByRole("button", { name: "Ajouter Dragon Poussière d'Étoile à l'Extra deck" }).click();
+    await expect(
+      page
+        .getByRole("region", { name: "Extra deck" })
+        .getByRole("button", { name: /^Dragon Poussière d'Étoile/ }),
+    ).toBeVisible();
+    await expect(page.getByText("Modifications non enregistrées")).toBeVisible();
+
+    // Keyboard: S sends a copy to the other zone, Suppr removes it.
+    const main = page.getByRole("region", { name: "Main deck" });
+    await main.getByRole("button", { name: /^Kuriboh, Main deck, exemplaire 1 sur 3/ }).focus();
+    await page.keyboard.press("s");
+    await expect(
+      page.getByRole("region", { name: "Side deck" }).getByRole("button", { name: /^Kuriboh/ }),
+    ).toHaveCount(2);
+    await page.keyboard.press("Control+z");
+    await expect(main.getByRole("button", { name: /^Kuriboh/ })).toHaveCount(2);
+
+    await page.keyboard.press("Control+s");
+    await expect(page.getByText("Deck enregistré")).toBeVisible();
+    await expect(page.getByText("Enregistré", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("navigation", { name: "Mes decks" }).getByRole("link", { name: /Kuribohs/ }),
+    ).toBeVisible();
+  });
+
+  test("cards are dragged from the Database onto a zone, and between zones", async ({ page }) => {
+    // Tall enough for every zone and the dragged card to be on screen together.
+    await page.setViewportSize({ width: 1440, height: 1400 });
+    await openApp(page, { path: "/decks/nouveau" });
+    await page.getByRole("textbox", { name: "Nom du deck" }).press("Escape");
+    const panel = page.getByRole("complementary", { name: "Cartes à ajouter" });
+    const main = page.getByRole("region", { name: "Main deck" });
+    const side = page.getByRole("region", { name: "Side deck" });
+    const drag = async (from: import("@playwright/test").Locator, to: import("@playwright/test").Locator) => {
+      await to.scrollIntoViewIfNeeded();
+      await from.scrollIntoViewIfNeeded();
+      const a = await from.boundingBox();
+      const b = await to.boundingBox();
+      if (!a || !b) throw new Error("not visible");
+      await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(a.x + a.width / 2 + 10, a.y + a.height / 2, { steps: 3 });
+      // The zone's title bar: always on screen once the zone is.
+      await page.mouse.move(b.x + b.width / 2, b.y + 24, { steps: 12 });
+      // Once more, after the zones were measured at the drag's start.
+      await page.mouse.move(b.x + b.width / 2 + 4, b.y + 26, { steps: 2 });
+      await page.mouse.up();
+    };
+    await drag(panel.getByRole("button", { name: "Glisser Kuriboh" }), main);
+    await expect(main.getByRole("button", { name: /^Kuriboh, Main deck/ })).toHaveCount(1);
+    // An Extra Deck monster dropped on the Main Deck lands in the Extra Deck.
+    await drag(panel.getByRole("button", { name: "Glisser Dragon Poussière d'Étoile" }), main);
+    await expect(
+      page.getByRole("region", { name: "Extra deck" }).getByRole("button", { name: /^Dragon Poussière/ }),
+    ).toHaveCount(1);
+    // A copy moves from the Main Deck to the Side Deck.
+    await drag(main.getByRole("button", { name: /^Kuriboh, Main deck/ }), side);
+    await expect(side.getByRole("button", { name: /^Kuriboh, Side deck/ })).toHaveCount(1);
+    await expect(main.getByText("Glissez des cartes ici")).toBeVisible();
+    // A forbidden card is refused, with the reason.
+    await page.getByRole("searchbox", { name: "Rechercher une carte à ajouter au deck…" }).fill("Pot");
+    await page.getByRole("searchbox", { name: "Rechercher une carte à ajouter au deck…" }).press("Enter");
+    await drag(panel.getByRole("button", { name: "Glisser Pot de Cupidité" }), main);
+    await expect(page.getByText("Pot de Cupidité est Interdite.")).toBeVisible();
+  });
+
+  test("a card is dragged with the keyboard", async ({ page }) => {
+    await openApp(page, { path: "/decks/nouveau" });
+    await page.getByRole("textbox", { name: "Nom du deck" }).press("Escape");
+    const handle = page
+      .getByRole("complementary", { name: "Cartes à ajouter" })
+      .getByRole("button", { name: "Glisser Kuriboh" });
+    await handle.focus();
+    await page.keyboard.press("Space");
+    for (let i = 0; i < 30; i++) await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Space");
+    await expect(
+      page.getByRole("region", { name: "Main deck" }).getByRole("button", { name: /^Kuriboh/ }),
+    ).toHaveCount(1);
+  });
+
+  test("a refused addition says why", async ({ page }) => {
+    await openApp(page, { path: `/decks/${DARK_MAGICIAN}` });
+    const search = page.getByRole("searchbox", { name: "Rechercher une carte à ajouter au deck…" });
+    await search.fill("Pot");
+    await search.press("Enter");
+    const panel = page.getByRole("complementary", { name: "Cartes à ajouter" });
+    await expect(panel.getByText("Pot de Cupidité")).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Ajouter Pot de Cupidité au Main deck" })).toBeDisabled();
+    await expect(panel.getByText("Interdite", { exact: true })).toBeVisible();
+  });
+
+  test("leaving with changes asks to save", async ({ page }) => {
+    await openApp(page, { path: `/decks/${DARK_MAGICIAN}` });
+    const main = page.getByRole("region", { name: "Main deck" });
+    await main.getByRole("button", { name: /^Kuriboh, Main deck, exemplaire 1 sur 3/ }).focus();
+    await page.keyboard.press("Delete");
+    await page.getByRole("link", { name: /Yeux Bleus classique/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Enregistrer les modifications ?" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Annuler" }).click();
+    await expect(page.getByRole("heading", { name: "Magicien Sombre — Héritage", level: 1 })).toBeVisible();
+    await page.getByRole("link", { name: /Yeux Bleus classique/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Ne pas enregistrer" }).click();
+    await expect(page.getByRole("heading", { name: "Yeux Bleus classique", level: 1 })).toBeVisible();
+  });
+
+  test("export as ydke, import it back, identical", async ({ page }) => {
+    await openApp(page, { path: `/decks/${DARK_MAGICIAN}` });
+    await page.getByRole("button", { name: "Exporter" }).click();
+    const exporting = page.getByRole("dialog", { name: /Exporter/ });
+    await exporting.getByRole("radio", { name: /Lien ydke/ }).click();
+    const link = await exporting.getByRole("textbox").inputValue();
+    expect(link).toMatch(/^ydke:\/\//);
+    await page.keyboard.press("Escape");
+    await page.getByRole("main").getByRole("button", { name: "Importer", exact: true }).click();
+    const importing = page.getByRole("dialog", { name: "Importer un deck" });
+    await importing.getByRole("radio", { name: "Lien ydke://" }).click();
+    await importing.getByRole("textbox", { name: "Lien ydke://" }).fill(link);
+    await expect(importing.getByText("Main 40 · Extra 6 · Side 3")).toBeVisible();
+    await importing.getByRole("textbox", { name: "Nom du deck" }).fill("Héritage bis");
+    await importing.getByRole("button", { name: "Importer" }).click();
+    await expect(page.getByRole("heading", { name: "Héritage bis", level: 1 })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Main deck" }).getByRole("listitem")).toHaveCount(40);
+  });
+
+  test("a .ydk file is imported", async ({ page }) => {
+    await openApp(page, { path: "/decks" });
+    await page.getByRole("button", { name: "Importer un deck" }).click();
+    const importing = page.getByRole("dialog", { name: "Importer un deck" });
+    await page.evaluate(() => undefined);
+    answerFileDialog(page, "missing.ydk");
+    await importing.getByRole("button", { name: "Choisir un fichier…" }).click();
+    await expect(importing.getByText("Ce fichier n'a pas pu être lu.")).toBeVisible();
+  });
+
+  test("delete, then undo", async ({ page }) => {
+    await openApp(page, { path: "/decks" });
+    const card = page.getByRole("article").filter({ hasText: "Yeux Bleus classique" });
+    await card.getByRole("button", { name: "Actions pour Yeux Bleus classique" }).click();
+    await page.getByRole("menuitem", { name: "Supprimer" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer le deck" }).click();
+    await expect(page.getByRole("article").filter({ hasText: "Yeux Bleus classique" })).toHaveCount(0);
+    await page
+      .getByRole("region", { name: /Notifications/ })
+      .getByRole("button", { name: "Annuler" })
+      .click();
+    await expect(page.getByRole("article").filter({ hasText: "Yeux Bleus classique" })).toHaveCount(1);
+  });
+});

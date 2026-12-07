@@ -1,0 +1,436 @@
+import { useDraggable, useDroppable } from "@dnd-kit/core";
+import * as PopoverPrimitive from "@radix-ui/react-popover";
+import { ArrowDownUp, Check, CircleCheck, Search, Trash2, TriangleAlert, Undo2 } from "lucide-react";
+import { memo, useRef, useState, type KeyboardEvent } from "react";
+import { useTranslation } from "react-i18next";
+import { AttributeIcon, LevelIndicator } from "@/components/domain/chips";
+import { CardThumb } from "@/components/domain/CardThumb";
+import { Button } from "@/components/ui/button";
+import { listener, slotId, tileId, zoneId, type DragSource, type DropPreview } from "@/features/decks/dnd";
+import {
+  countCopies,
+  forbiddenInGenesys,
+  LIMITS,
+  maxCopies,
+  otherZone,
+  ZONE_MAX,
+  zoneBreakdown,
+  type CardMap,
+  type DeckCardInfo,
+  type DeckLists,
+  type Zone,
+} from "@/features/decks/rules";
+import type { DeckCheck } from "@/features/decks/search";
+import { cn } from "@/lib/cn";
+
+export type ZoneActions = {
+  removeAt: (zone: Zone, index: number) => void;
+  removeAll: (passcode: number) => void;
+  /** Main ↔ Side, Extra ↔ Side. */
+  moveTo: (zone: Zone, index: number, to: Zone) => void;
+  sort: (zone: Zone) => void;
+  showInDatabase: (name: string) => void;
+};
+
+/** One zone: its title, size against its limits, what it holds, its copies, and a drop target. */
+export function ZoneSection({
+  zone,
+  lists,
+  cards,
+  check,
+  owned,
+  preview,
+  dragging,
+  actions,
+}: {
+  zone: Zone;
+  lists: DeckLists;
+  cards: CardMap;
+  check: DeckCheck;
+  /** Which copies the collection covers, in order (the ownership check). */
+  owned: boolean[];
+  preview: DropPreview | null;
+  dragging: boolean;
+  actions: ZoneActions;
+}) {
+  const { t } = useTranslation();
+  const list = lists[zone];
+  const { setNodeRef } = useDroppable({ id: zoneId(zone), data: { zone } });
+  const count = list.length;
+  const max = ZONE_MAX[zone];
+  const out = count > max || (zone === "main" && count < LIMITS.mainMin);
+  const breakdown = zoneBreakdown(list, cards);
+  const here = preview?.zone === zone && !preview.same ? preview : null;
+  const title = t(`decks.zones.${zone}`);
+  const tiles = useRef<(HTMLButtonElement | null)[]>([]);
+
+  return (
+    <section
+      ref={setNodeRef}
+      aria-label={title}
+      className={cn(
+        "flex flex-col gap-3 rounded-lg border bg-paper px-4 pt-3.5 pb-4 transition-colors",
+        here
+          ? here.refusal
+            ? "border-2 border-dashed border-error bg-error/7"
+            : "border-2 border-dashed border-border-active bg-primary/8"
+          : "border-border",
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-2.5">
+        <h3 className="font-display text-h3">{title}</h3>
+        <span
+          aria-live="polite"
+          aria-label={t("decks.zone.count", { zone: title, count })}
+          className="inline-flex items-baseline gap-1 font-mono"
+        >
+          <b
+            className={cn("text-body-strong", count > max ? "text-error" : out ? "text-warning" : "text-fg")}
+          >
+            {count}
+          </b>
+          <span className="text-caption text-fg-secondary">{t(`decks.zone.limits.${zone}`)}</span>
+        </span>
+        {out ? (
+          <TriangleAlert role="img" aria-label={t("decks.zone.problem")} className="size-4 text-warning" />
+        ) : (
+          <CircleCheck role="img" aria-label={t("decks.zone.ok")} className="size-4 text-success" />
+        )}
+        {here && (
+          <span
+            className={cn(
+              "inline-flex h-6 items-center rounded-full px-2 text-caption font-semibold",
+              here.refusal ? "bg-error/15 text-error" : "bg-primary/15 text-primary-text",
+            )}
+          >
+            {here.refusal ? t("decks.zone.dropRefused") : t("decks.zone.dropAdd", { name: here.name })}
+          </span>
+        )}
+        <span className="ml-auto text-caption text-fg-secondary">
+          {zone === "extra"
+            ? t("decks.zone.breakdownExtra", breakdown)
+            : t("decks.zone.breakdownMain", breakdown)}
+        </span>
+        <Button
+          variant="text"
+          size="sm"
+          onClick={() => actions.sort(zone)}
+          disabled={count < 2}
+          aria-label={t("decks.zone.sortLabel", { zone: title })}
+        >
+          <ArrowDownUp aria-hidden className="size-4" />
+          {t("decks.zone.sort")}
+        </Button>
+      </div>
+      {count === 0 && !here ? (
+        <p className="flex h-deck-tile-h items-center justify-center rounded-md border border-dashed border-border text-body text-fg-secondary">
+          {t("decks.zone.dropHere")}
+        </p>
+      ) : (
+        <ul
+          aria-label={t("decks.tile.tiles", { zone: title })}
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          {list.map((passcode, index) => (
+            <li key={`${index}-${passcode}`} className="flex items-center gap-1.5">
+              {here?.index === index && <InsertionMark refused={Boolean(here.refusal)} />}
+              <Tile
+                ref={(node) => {
+                  tiles.current[index] = node;
+                }}
+                zone={zone}
+                index={index}
+                info={cards.get(passcode) ?? null}
+                passcode={passcode}
+                lists={lists}
+                check={check}
+                owned={owned[index] ?? false}
+                dragging={dragging}
+                actions={actions}
+                focusAt={(i) => tiles.current[Math.max(0, Math.min(list.length - 1, i))]?.focus()}
+              />
+            </li>
+          ))}
+          {here && (here.index === undefined || here.index >= count) && (
+            <li className="flex">
+              <InsertionMark refused={Boolean(here.refusal)} />
+            </li>
+          )}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function InsertionMark({ refused }: { refused: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn("h-deck-tile-h w-0.75 rounded-full", refused ? "bg-error" : "bg-primary")}
+    />
+  );
+}
+
+const Tile = memo(function Tile({
+  ref,
+  zone,
+  index,
+  info,
+  passcode,
+  lists,
+  check,
+  owned,
+  dragging,
+  actions,
+  focusAt,
+}: {
+  ref: (node: HTMLButtonElement | null) => void;
+  zone: Zone;
+  index: number;
+  info: DeckCardInfo | null;
+  passcode: number;
+  lists: DeckLists;
+  check: DeckCheck;
+  owned: boolean;
+  dragging: boolean;
+  actions: ZoneActions;
+  focusAt: (index: number) => void;
+}) {
+  const { t } = useTranslation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const name = info?.card.name ?? String(passcode);
+  const data: DragSource | undefined = info ? { kind: "tile", zone, index, info } : undefined;
+  const {
+    setNodeRef: setDragRef,
+    attributes,
+    listeners,
+    isDragging,
+  } = useDraggable({ id: tileId(zone, index), data, disabled: !info });
+  const { setNodeRef: setDropRef } = useDroppable({ id: slotId(zone, index), data: { zone, index } });
+  const all = [...lists.main, ...lists.extra, ...lists.side];
+  const before = [...lists.main, ...lists.extra, ...lists.side].slice(
+    0,
+    (zone === "main" ? 0 : zone === "extra" ? lists.main.length : lists.main.length + lists.extra.length) +
+      index,
+  );
+  const copyIndex = before.filter((p) => p === passcode).length + 1;
+  const copies = all.filter((p) => p === passcode).length;
+  const forbidden = check === "genesys" && info != null && forbiddenInGenesys(info.card);
+  const missing = check === "ownership" && !owned;
+  const points = check === "genesys" && info && !forbidden ? info.card.genesysPoints : 0;
+  const state =
+    check === "ownership"
+      ? `, ${owned ? t("decks.tile.owned") : t("decks.tile.missing")}`
+      : forbidden
+        ? `, ${t("decks.tile.forbidden")}`
+        : points > 0
+          ? `, ${t("decks.tile.points", { points })}`
+          : check === "normal" && info && info.card.limit < 3
+            ? `, ${t(`limits.${info.card.limit}`)}`
+            : "";
+  const label = `${t("decks.tile.label", { name, zone: t(`decks.zones.${zone}`), index: copyIndex, total: copies })}${state}`;
+  const target = info ? otherZone(info.card, zone) : "side";
+
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (dragging) return;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      event.preventDefault();
+      focusAt(index + 1);
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      event.preventDefault();
+      focusAt(index - 1);
+    } else if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
+      actions.removeAt(zone, index);
+      focusAt(index);
+    } else if (event.key.toLowerCase() === "s" && !event.ctrlKey && !event.metaKey && info) {
+      event.preventDefault();
+      actions.moveTo(zone, index, target);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      setMenuOpen(true);
+    }
+  };
+
+  return (
+    <PopoverPrimitive.Root open={menuOpen} onOpenChange={setMenuOpen}>
+      <PopoverPrimitive.Anchor asChild>
+        <button
+          type="button"
+          ref={(node) => {
+            ref(node);
+            setDragRef(node);
+            setDropRef(node);
+          }}
+          aria-label={label}
+          title={name}
+          aria-haspopup="dialog"
+          aria-expanded={menuOpen}
+          {...attributes}
+          role="button"
+          onPointerDown={listener<React.PointerEvent<HTMLButtonElement>>(listeners, "onPointerDown")}
+          onKeyDown={(event) => {
+            if (event.code === "Space") listener<typeof event>(listeners, "onKeyDown")?.(event);
+            else onKeyDown(event);
+          }}
+          onClick={() => setMenuOpen(true)}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            setMenuOpen(true);
+          }}
+          className={cn(
+            "relative shrink-0 cursor-grab rounded-sm",
+            isDragging && "opacity-40",
+            missing && "outline-2 outline-offset-1 outline-error outline-dashed",
+          )}
+        >
+          <span className={cn("block", missing && "opacity-42 grayscale", forbidden && "opacity-50")}>
+            <CardThumb passcode={passcode} name={name} frame={info?.card.frame ?? null} size="tile" />
+          </span>
+          {check === "normal" && info && info.card.limit < 3 && <LimitBadge limit={info.card.limit} />}
+          {check === "ownership" && owned && (
+            <span className="absolute top-1 right-1 flex size-4.5 items-center justify-center rounded-full border border-success bg-paper text-success shadow-e2">
+              <Check aria-hidden className="size-3" />
+            </span>
+          )}
+          {points > 0 && (
+            <span
+              aria-hidden
+              className="absolute top-1 right-1 rounded-full border border-accent bg-paper px-1.5 font-mono text-overline text-accent-text shadow-e2"
+            >
+              {points}
+            </span>
+          )}
+          {(missing || forbidden) && (
+            <span className="absolute inset-x-0 bottom-0 rounded-b-sm bg-error py-0.5 text-center text-caption font-semibold text-error-fg">
+              {missing ? t("decks.tile.missingBand") : t("decks.tile.forbiddenBand")}
+            </span>
+          )}
+        </button>
+      </PopoverPrimitive.Anchor>
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Content
+          side="right"
+          align="start"
+          sideOffset={8}
+          collisionPadding={16}
+          aria-label={name}
+          className="z-50 flex w-deck-menu flex-col gap-2 rounded-md border border-border bg-surface-elevated p-2 shadow-e2"
+        >
+          {info && <CardMenuPreview info={info} lists={lists} />}
+          <div role="group" className="flex flex-col">
+            <MenuButton
+              onClick={() => {
+                actions.moveTo(zone, index, target);
+                setMenuOpen(false);
+              }}
+              shortcut="S"
+            >
+              <Undo2 aria-hidden className="size-4" />
+              {target === "side"
+                ? t("decks.menu.toSide")
+                : target === "extra"
+                  ? t("decks.menu.toExtra")
+                  : t("decks.menu.toMain")}
+            </MenuButton>
+            <MenuButton
+              onClick={() => {
+                actions.removeAt(zone, index);
+                setMenuOpen(false);
+              }}
+              shortcut="Suppr"
+            >
+              <Trash2 aria-hidden className="size-4" />
+              {t("decks.menu.removeOne")}
+            </MenuButton>
+            <MenuButton
+              onClick={() => {
+                actions.showInDatabase(name);
+                setMenuOpen(false);
+              }}
+            >
+              <Search aria-hidden className="size-4" />
+              {t("decks.menu.showInDatabase")}
+            </MenuButton>
+            <MenuButton
+              danger
+              onClick={() => {
+                actions.removeAll(passcode);
+                setMenuOpen(false);
+              }}
+            >
+              <Trash2 aria-hidden className="size-4" />
+              {t("decks.menu.removeAll", { count: copies })}
+            </MenuButton>
+          </div>
+        </PopoverPrimitive.Content>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
+  );
+});
+
+function LimitBadge({ limit }: { limit: number }) {
+  const tone = ["border-error text-error", "border-warning text-warning", "border-info text-info"][limit];
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "absolute bottom-1 left-1 flex size-4.5 items-center justify-center rounded-full border bg-paper font-mono text-overline shadow-e2",
+        tone,
+      )}
+    >
+      {limit}
+    </span>
+  );
+}
+
+function CardMenuPreview({ info, lists }: { info: DeckCardInfo; lists: DeckLists }) {
+  const { t } = useTranslation();
+  const { card } = info;
+  const counts = countCopies(lists, card.passcode);
+  return (
+    <div className="flex items-start gap-3 rounded-sm bg-surface-sunken p-2">
+      <CardThumb passcode={card.passcode} name={card.name} frame={card.frame} />
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="truncate text-body-strong">{card.name}</span>
+        <span className="flex flex-wrap items-center gap-2 text-caption text-fg-secondary">
+          {t(`frames.${card.frame}`)}
+          {card.attribute && <AttributeIcon attribute={card.attribute} withLabel={false} />}
+          <LevelIndicator frame={card.frame} level={card.level} />
+        </span>
+        <span className="font-mono text-caption text-fg-secondary tabular-nums">
+          {t("decks.menu.counts", { ...counts, max: maxCopies(card) })}
+        </span>
+        <span className={cn("text-caption", info.owned > 0 ? "text-success" : "text-fg-secondary")}>
+          {info.owned > 0 ? t("decks.panel.owned", { count: info.owned }) : t("decks.panel.notOwned")}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function MenuButton({
+  children,
+  onClick,
+  shortcut,
+  danger = false,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  shortcut?: string;
+  danger?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex h-control-md items-center gap-2 rounded-sm px-2 text-left text-body hover:bg-surface-hover",
+        danger ? "text-error" : "text-fg",
+      )}
+    >
+      {children}
+      {shortcut && <kbd className="ml-auto font-mono text-caption text-fg-secondary">{shortcut}</kbd>}
+    </button>
+  );
+}

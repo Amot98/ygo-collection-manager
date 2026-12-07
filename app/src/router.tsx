@@ -12,6 +12,9 @@ import { ComponentGallery } from "@/features/gallery/ComponentGallery";
 import { CollectionPage } from "@/features/collection/CollectionPage";
 import { parseCollectionSearch } from "@/features/collection/search";
 import { DatabasePage } from "@/features/database/DatabasePage";
+import { DeckBuilderPage } from "@/features/decks/DeckBuilderPage";
+import { DecksHome } from "@/features/decks/DecksHome";
+import { parseDeckSearch } from "@/features/decks/search";
 import { parseDatabaseSearch } from "@/features/database/search";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { SETTINGS_TABS, type SettingsTab } from "@/features/settings/tabs";
@@ -43,6 +46,27 @@ export const databaseRoute = createRoute({
   path: "/database",
   validateSearch: (search: Record<string, unknown>) => parseDatabaseSearch(search),
   component: DatabasePage,
+});
+
+export const decksRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/decks",
+  component: DecksHome,
+});
+
+/** A new deck: it exists only here until its first save. */
+export const newDeckRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/decks/nouveau",
+  validateSearch: (search: Record<string, unknown>) => parseDeckSearch(search),
+  component: DeckBuilderPage,
+});
+
+export const deckRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/decks/$deckId",
+  validateSearch: (search: Record<string, unknown>) => parseDeckSearch(search),
+  component: DeckBuilderPage,
 });
 
 const IMPORT_SCOPES: readonly ImportScope[] = ["DATABASE", "SET", "CARD", "BANLIST", "GENESYS"];
@@ -95,6 +119,9 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   collectionRoute,
   databaseRoute,
+  decksRoute,
+  newDeckRoute,
+  deckRoute,
   settingsRoute,
   newThemeRoute,
   editThemeRoute,

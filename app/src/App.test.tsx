@@ -7,7 +7,7 @@ import { App } from "@/App";
 describe("application shell on the simulated core", () => {
   it("applies the stored preferences to the document", async () => {
     render(<App core={createFakeCore({ settings: { mode: "light", theme: "blueEyes" } })} />);
-    expect(await screen.findByRole("link", { name: /Ma collection/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /^Collection\s*\d/ })).toBeInTheDocument();
     expect(document.documentElement.dataset.mode).toBe("light");
     expect(document.documentElement.dataset.theme).toBe("blueEyes");
   });
@@ -34,7 +34,7 @@ describe("application shell on the simulated core", () => {
   it("applies a custom theme from rules derived from its four colours", async () => {
     const [sample] = (await createFakeCore().listThemes()).themes;
     render(<App core={createFakeCore({ settings: { theme: sample?.id } })} />);
-    expect(await screen.findByRole("link", { name: /Ma collection/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /^Collection\s*\d/ })).toBeInTheDocument();
     expect(document.documentElement.dataset.theme).toBe(sample?.id);
     const rules = document.getElementById("ygo-custom-themes")?.textContent ?? "";
     expect(rules).toContain(`[data-theme="${sample?.id}"][data-theme][data-mode="dark"]`);

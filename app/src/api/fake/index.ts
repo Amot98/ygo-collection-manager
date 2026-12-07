@@ -119,7 +119,12 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     options.importStep,
     fresh || scenario === "genesys-missing",
   );
-  const decks = new FakeDecks(database, fresh || scenario === "no-decks", () => settings.cardLanguage);
+  const decks = new FakeDecks(
+    database,
+    fresh || scenario === "no-decks",
+    () => settings.cardLanguage,
+    collection.files,
+  );
   const themes = new FakeThemes(options.themes ?? (fresh ? [] : SAMPLE_THEMES), () =>
     new Date().toISOString().replace("Z", "000Z"),
   );
@@ -373,6 +378,8 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     duplicateDeck: (id, name) => call(() => decks.duplicate(id, name, now()), write),
     deleteDeck: (id) => call(() => decks.delete(id), write),
     getDeckCards: (passcodes, lang) => call(() => database.deckCards(passcodes, lang)),
+    readDeckFile: (path) => call(() => decks.readFile(path)),
+    writeDeckFile: (path, text) => call(() => decks.writeFile(path, text)),
 
     inspectPriceFile: (path) => call(() => database.prices.inspect(path)),
     importPrices: (request) => call(() => database.importPrices(request), write),

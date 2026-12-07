@@ -25,7 +25,8 @@ regenerates it), so both implementations follow the Rust commands:
 - `createFakeCore()` (`src/api/fake/`) — the same contract **in memory**, with fixtures and
   **scenarios** (`?scenario=` in the web build, an option in tests): `first-launch`,
   `empty-collection`, `core-unavailable`, `save-error`, `import-failing`, `slow`,
-  `update-available`, `themes-unavailable`, `missing-theme`, `backup-failing`. `?path=` opens a screen. A new UI state gets a scenario, not a mock in a test.
+  `update-available`, `themes-unavailable`, `missing-theme`, `backup-failing`, `genesys-missing`,
+  `no-decks`. `?path=` opens a screen. A new UI state gets a scenario, not a mock in a test.
 
 Mutations invalidate what they affect (`invalidateCollection`); errors are toasts translated by
 `ErrorCode` (`api/notify.ts`), except `{ silent: true }` calls whose screen shows the error inline

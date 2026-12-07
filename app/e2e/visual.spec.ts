@@ -21,7 +21,7 @@ test.describe("screens look like they did", () => {
   ] as const) {
     test(`collection and Database, ${slug}`, async ({ page }) => {
       await choose(page, mode, theme);
-      await page.getByRole("link", { name: /Ma collection/ }).click();
+      await page.getByRole("link", { name: /^Collection \d/ }).click();
       await expect(page.getByText("20 résultats")).toBeVisible();
       await expect(page).toHaveScreenshot(`collection-${slug}.png`);
       await expectAccessible(page, `collection ${slug}`);
@@ -38,7 +38,7 @@ test.describe("screens look like they did", () => {
   ] as const) {
     test(`estimated value over time, ${slug}`, async ({ page }) => {
       await choose(page, mode, "Magicien Sombre");
-      await page.getByRole("link", { name: /Ma collection/ }).click();
+      await page.getByRole("link", { name: /^Collection \d/ }).click();
       await page.getByRole("button", { name: "Évolution de la valeur estimée" }).click();
       const dialog = page.getByRole("dialog", { name: "Évolution de la valeur estimée" });
       const chart = dialog.getByRole("img", { name: /^Valeur estimée :/ });
@@ -140,6 +140,75 @@ test.describe("screens look like they did", () => {
     await expect(page.getByRole("heading", { name: "Composants" })).toBeVisible();
     await expect(page.getByRole("main")).toHaveScreenshot("gallery.png");
     await expectAccessible(page, "gallery");
+  });
+
+  // The deck builder's reference screens (docs/DESIGN.md › Decks).
+  const DECK = "/decks/0193a3c4-0000-7000-8000-00000000d001";
+
+  test("decks, home", async ({ page }) => {
+    await openApp(page, { path: "/decks" });
+    await expect(page.getByRole("heading", { name: "Mes decks", level: 1 })).toBeVisible();
+    await expect(page).toHaveScreenshot("decks-home.png");
+  });
+
+  for (const [check, slug] of [
+    [undefined, "deck-builder"],
+    ["ownership", "deck-ownership"],
+    ["genesys", "deck-genesys"],
+  ] as const) {
+    test(`decks, ${slug}`, async ({ page }) => {
+      await openApp(page, { path: check ? `${DECK}?check=${check}` : DECK });
+      await expect(page.getByRole("region", { name: "Main deck" }).getByRole("listitem")).toHaveCount(40);
+      await expect(
+        page.getByRole("complementary", { name: "Cartes à ajouter" }).getByText(/^\d+ cartes$/),
+      ).toBeVisible();
+      await expect(page).toHaveScreenshot(`${slug}.png`);
+    });
+  }
+
+  test("decks, dragging onto a full zone", async ({ page }) => {
+    await openApp(page, { path: DECK });
+    const panel = page.getByRole("complementary", { name: "Cartes à ajouter" });
+    const from = await panel.getByRole("button", { name: "Glisser Cyber Dragon" }).boundingBox();
+    const to = await page.getByRole("region", { name: "Main deck" }).boundingBox();
+    if (!from || !to) throw new Error("not on screen");
+    await page.mouse.move(from.x + 7, from.y + 7);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 20, from.y, { steps: 3 });
+    await page.mouse.move(to.x + to.width / 2, to.y + 20, { steps: 12 });
+    await expect(page.getByText("Dépôt impossible", { exact: true })).toBeVisible();
+    await expect(page).toHaveScreenshot("deck-drag-refused.png");
+    await page.mouse.up();
+  });
+
+  test("decks, import and validation", async ({ page }) => {
+    await openApp(page, { path: "/decks/0193a3c4-0000-7000-8000-00000000d003" });
+    await page.getByRole("button", { name: /problème/ }).click();
+    await expect(page.getByRole("dialog", { name: "Problèmes du deck" })).toBeVisible();
+    await expect(page).toHaveScreenshot("deck-validation.png");
+    await page.keyboard.press("Escape");
+    await page.getByRole("main").getByRole("button", { name: "Importer", exact: true }).click();
+    const importing = page.getByRole("dialog", { name: "Importer un deck" });
+    await importing.getByRole("radio", { name: "Liste texte" }).click();
+    await importing
+      .getByRole("textbox", { name: "Liste" })
+      .fill("3 Magicien Sombre\nPot of Greed x1\nCarte inconnue\n\nExtra\n1 Stardust Dragon");
+    await expect(importing.getByText("Main 4 · Extra 1 · Side 0")).toBeVisible();
+    await expect(page).toHaveScreenshot("deck-import.png");
+  });
+
+  test("decks, a narrower window", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openApp(page, { path: DECK });
+    await expect(page.getByRole("region", { name: "Main deck" }).getByRole("listitem")).toHaveCount(40);
+    // The deck's column and the window: the tiles wrap onto more lines instead.
+    const overflow = await page.evaluate(() => {
+      const main = document.querySelector("main");
+      const column = main?.firstElementChild?.firstElementChild;
+      return [document.documentElement, main, column].some((el) => el && el.scrollWidth > el.clientWidth + 1);
+    });
+    expect(overflow, "no horizontal scroll at 1280 px").toBe(false);
+    await expect(page).toHaveScreenshot("deck-builder-1280.png");
   });
 
   test("a narrower window, in French", async ({ page }) => {
