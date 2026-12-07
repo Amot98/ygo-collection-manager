@@ -1,8 +1,9 @@
 //! Reading the Database: search, autocompletion, one card in detail, sets, archetypes.
 //!
-//! Text rules are the collection's (passcode first, every word a prefix, accents ignored), over
-//! the English name **and** the requested language's, the latter weighing double; `"Dark
-//! Magician"` in quotes is an exact name. Names, descriptions and pendulum texts come in the
+//! Text rules are the collection's (passcode first, then the search syntax of
+//! [`crate::search_syntax`], accents ignored), over the English name **and** the requested
+//! language's, the latter weighing double; a query that is one quoted block, `"Dark Magician"`, is
+//! an exact name. Names, descriptions and pendulum texts come in the
 //! requested language and fall back to English field by field.
 //!
 //! With a set filter, results are that set's *printings* (one per collector number, with the
@@ -15,11 +16,12 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use crate::collection::cards::CardOwnership;
-use crate::collection::search::{Sort, SortDirection, prefix_terms};
+use crate::collection::search::{Sort, SortDirection};
 use crate::collection::{cards, store as collection_store};
 use crate::database::model::Card;
 use crate::error::{AppError, AppResult, FieldError};
 use crate::prices::query::{PrintingPrice, best_prices_in};
+use crate::search_syntax::fts_expression;
 use crate::settings::CardLanguage;
 use crate::storage::Db;
 use crate::vocabulary::{Attribute, CardType, DatabaseRarity, Frame, Subtype};
@@ -234,7 +236,7 @@ pub fn search(db: &Db, query: DatabaseQuery) -> AppResult<DatabaseResults> {
                 let n = args.len();
                 conditions.push(format!("(c.name_sort = fold(?{n}) or t.name_sort = fold(?{n}))"));
             } else {
-                let Some(terms) = prefix_terms(q) else { return Ok(empty(&query)) };
+                let Some(terms) = fts_expression(q) else { return Ok(empty(&query)) };
                 args.push(Value::Text(format!("name : ({terms})")));
                 let n = args.len();
                 // bm25() cannot run inside an aggregate, and SQLite would flatten a plain subquery
@@ -405,9 +407,11 @@ fn with_prices(
     Ok(items)
 }
 
-/// `"Dark Magician"` (outer quotes, something inside) → `Dark Magician`.
+/// `"Dark Magician"` (one quoted block, the whole query) → `Dark Magician`. Quotes among other
+/// terms (`"Despia" OR "Marqué"`) are phrases of the search syntax instead.
 fn exact_name(q: &str) -> Option<&str> {
-    (q.len() > 2 && q.starts_with('"') && q.ends_with('"')).then(|| &q[1..q.len() - 1])
+    let inner = q.strip_prefix('"')?.strip_suffix('"')?;
+    (!inner.is_empty() && !inner.contains('"')).then_some(inner)
 }
 
 fn order_by(sort: &[Sort<DatabaseSortField>], ranked: bool, in_set: bool) -> String {

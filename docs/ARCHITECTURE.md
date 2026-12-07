@@ -236,12 +236,20 @@ version plus récente de l'application refuse de s'ouvrir avec `DATABASE_TOO_NEW
 - **Journal** : chaque commande qui modifie ouvre une transaction, appelle le service et enregistre
   le changement avant `COMMIT`. Restaurer = `INSERT` avec l'id et `created_at` d'origine. Les
   suppressions d'un changement passent avant ses restaurations. 100 changements gardés.
-- **Recherche collection** : `q` numérique → passcode exact d'abord ; sinon chaque mot ≥ 2
-  caractères devient `"mot"*` sur la colonne `name`, combinés en ET. Filtre commentaire : même
-  découpage sur `comment`. Totaux (`Σ quantité`, valeur déclarée, valeur estimée) calculés par la
+- **Recherche collection** : `q` numérique → passcode exact d'abord ; sinon la syntaxe de
+  recherche (`search_syntax.rs`) sur la colonne `name` : chaque mot ≥ 2 caractères devient
+  `"mot"*`, combinés en ET ; `OR` **en majuscules** (« or » est un mot français) ou `|` entre
+  deux alternatives, plus prioritaire que le ET (`despia OR marqué dragon` = `(despia OR marqué)
+  dragon`) ; `"mots entre guillemets"` → ces mots dans cet ordre, le dernier en préfixe, les mots
+  d'une lettre gardés ; `-mot` exclut, seulement à côté d'un terme cherché (`-mot` seul ne trouve
+  rien). Le texte saisi n'atteint jamais FTS5 tel quel : chaque mot est reconstruit entre
+  guillemets, aucune saisie ne fait échouer la requête. Filtre commentaire : même syntaxe sur
+  `comment`. Totaux (`Σ quantité`, valeur déclarée, valeur estimée) calculés par la
   même requête filtrée, sans pagination.
 - **Recherche Database** : idem sur `cards_fts`, langue demandée **ou** anglais, le nom traduit
-  pesant double (`bm25` pondéré) ; `"nom exact"` → égalité sur `fold(name)`. Tri `NAME` sur le nom
+  pesant double (`bm25` pondéré) ; une requête faite d'**un seul** bloc entre guillemets,
+  `"nom exact"`, → égalité sur `fold(name)` ; des guillemets parmi d'autres termes (`"Despia" OR
+  "Marqué"`) sont des groupes de mots de la syntaxe. Tri `NAME` sur le nom
   de la langue demandée, repli anglais.
 - **Tris** : liste de `(champ, sens)` ; absents en dernier dans les deux sens ; départage final
   par id/passcode.

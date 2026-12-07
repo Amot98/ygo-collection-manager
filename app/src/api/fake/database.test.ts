@@ -21,6 +21,10 @@ describe("simulated database", () => {
     expect(await names('"dark magician"', "en")).toEqual(["Dark Magician"]);
     expect(await names("89631139", "en")).toEqual(["Blue-Eyes White Dragon"]);
     expect(await names("k")).toEqual([]);
+    expect(await names('"Blue" OR "Dark Magician"', "en")).toEqual(
+      expect.arrayContaining(["Blue-Eyes White Dragon", "Dark Magician"]),
+    );
+    expect(await names("dark -girl", "en")).not.toContain("Dark Magician Girl");
   });
 
   it("lists a set's printings with their rarities and the copies owned in that set", async () => {

@@ -32,6 +32,7 @@ import type {
 } from "@/bindings";
 import { CONDITIONS, LANGUAGES, RARITIES } from "@/domain/vocabulary";
 import { CoreError } from "@/api/core";
+import { matches, parse } from "@/api/fake/searchSyntax";
 
 const MAX_CHANGES = 100;
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -224,25 +225,16 @@ export class FakeCollection {
       if (hits.length) return this.page(hits, 0, hits.length);
     }
     const f = query.filters ?? {};
-    const words = (text: string | null | undefined) =>
-      (text ?? "")
-        .split(/[^\p{L}\p{N}]+/u)
-        .filter((w) => w.length >= 2)
-        .map(fold);
-    const matches = (text: string | null, terms: string[]) => {
-      const tokens = fold(text ?? "").split(/[^\p{L}\p{N}]+/u);
-      return terms.every((t) => tokens.some((token) => token.startsWith(t)));
-    };
-    const nameTerms = words(q);
-    const commentTerms = words(f.comment);
-    if ((q && !nameTerms.length) || (blank(f.comment) && !commentTerms.length))
-      return this.page([], query.page, query.pageSize);
+    const comment = blank(f.comment);
+    const nameQuery = q ? parse(q) : null;
+    const commentQuery = comment ? parse(comment) : null;
+    if ((q && !nameQuery) || (comment && !commentQuery)) return this.page([], query.page, query.pageSize);
 
     const inList = <T>(list: T[] | undefined, value: T) => !list?.length || list.includes(value);
     const hits = [...this.rows.values()].filter(
       (r) =>
-        matches(r.name, nameTerms) &&
-        matches(r.comment, commentTerms) &&
+        (!nameQuery || matches(nameQuery, r.name)) &&
+        (!commentQuery || matches(commentQuery, r.comment)) &&
         inList(
           f.set?.map((s) => s.toUpperCase()),
           r.set,

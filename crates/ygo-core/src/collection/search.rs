@@ -3,9 +3,10 @@
 //! Rules:
 //! * a purely numeric `q` is first an exact passcode: on a hit, every row of that passcode comes
 //!   back as one page, filters and pagination ignored; on a miss, text search runs;
-//! * text: every word must match the start of a word of the name (AND), accents and case
-//!   ignored; one-letter words are ignored when another word remains, a lone one matches
-//!   nothing; no upper bound on word length;
+//! * text: the search syntax of [`crate::search_syntax`] — every word must match the start of a
+//!   word of the name (AND), `OR` or `|` between alternatives, `"…"` for words in order, `-word`
+//!   to exclude; accents and case ignored; one-letter words are ignored when another word
+//!   remains, a lone one matches nothing; no upper bound on word length;
 //! * sort: any number of keys, values that can be absent sort last in both directions, a final
 //!   tie-break on the id keeps pages stable; no sort → relevance with `q`, name otherwise.
 
@@ -17,6 +18,7 @@ use crate::collection::model::{CARD_COLUMNS, CollectionCard};
 use crate::collection::store;
 use crate::error::{AppError, AppResult, FieldError};
 use crate::prices::query::{MarketPrice, ROW_TREND, row_market};
+use crate::search_syntax::fts_expression;
 use crate::storage::Db;
 use crate::vocabulary::{CollectionRarity, Condition, Language};
 
@@ -385,16 +387,16 @@ pub(crate) enum FullText {
     Match(String),
 }
 
-/// Builds one FTS5 expression for the name words and the comment words together (one MATCH per
-/// table and query).
+/// Builds one FTS5 expression for the name search and the comment filter together (one MATCH per
+/// table and query), each in the search bar's syntax ([`crate::search_syntax`]).
 fn full_text(q: Option<&str>, comment: Option<&str>) -> FullText {
     let mut parts = Vec::new();
     for (column, text) in [("name", q), ("comment", comment)] {
         let Some(text) = text.map(str::trim).filter(|t| !t.is_empty()) else {
             continue;
         };
-        match prefix_terms(text) {
-            Some(terms) => parts.push(format!("{column} : ({terms})")),
+        match fts_expression(text) {
+            Some(expression) => parts.push(format!("{column} : ({expression})")),
             None => return FullText::NoMatch,
         }
     }
@@ -402,23 +404,5 @@ fn full_text(q: Option<&str>, comment: Option<&str>) -> FullText {
         FullText::None
     } else {
         FullText::Match(parts.join(" AND "))
-    }
-}
-
-/// `dark mag` → `"dark"* AND "mag"*`. `None` when no word of two characters or more remains.
-pub(crate) fn prefix_terms(text: &str) -> Option<String> {
-    let words: Vec<&str> = text
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty())
-        .collect();
-    let kept: Vec<String> = words
-        .iter()
-        .filter(|w| w.chars().count() >= 2)
-        .map(|w| format!("\"{}\"*", w.replace('"', "\"\"")))
-        .collect();
-    if kept.is_empty() {
-        None
-    } else {
-        Some(kept.join(" AND "))
     }
 }

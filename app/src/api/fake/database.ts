@@ -1,5 +1,5 @@
 /**
- * The simulated Database: search with the core's visible rules (passcode, word prefixes over the
+ * The simulated Database: search with the core's visible rules (passcode, the search syntax over the
  * English and requested-language names, exact quoted names, filters, set printings, ownership,
  * sort), card detail, sets, and imports that progress over time and report through the same
  * listener the real core's events feed.
@@ -23,12 +23,9 @@ import { CoreError } from "@/api/core";
 import type { FakeCollection } from "@/api/fake/collection";
 import { SAMPLE_DATABASE, SAMPLE_SETS, type FakeDatabaseCard } from "@/api/fake/databaseFixtures";
 import { FakePrices } from "@/api/fake/prices";
+import { matches, parse } from "@/api/fake/searchSyntax";
 
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-const words = (text: string) =>
-  fold(text)
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean);
 const fail = (code: CoreError["code"], message: string) => new CoreError({ code, message, fields: [] });
 
 type Listener = (job: ImportJob) => void;
@@ -99,9 +96,10 @@ export class FakeDatabase {
           totalPages: 1,
         };
     }
-    const exact = q.length > 2 && q.startsWith('"') && q.endsWith('"') ? fold(q.slice(1, -1)) : null;
-    const terms = exact ? [] : words(q).filter((w) => w.length >= 2);
-    if (q && !exact && terms.length === 0)
+    const inner = q.length > 2 && q.startsWith('"') && q.endsWith('"') ? q.slice(1, -1) : null;
+    const exact = inner && !inner.includes('"') ? fold(inner) : null;
+    const parsed = q && !exact ? parse(q) : null;
+    if (q && !exact && !parsed)
       return { items: [], totalCount: 0, page: query.page, pageSize: query.pageSize, totalPages: 0 };
 
     const names = (c: FakeDatabaseCard) => [c.name, ...(query.lang === "fr" && c.nameFr ? [c.nameFr] : [])];
@@ -109,7 +107,7 @@ export class FakeDatabase {
       !q ||
       (exact
         ? names(c).some((n) => fold(n) === exact)
-        : names(c).some((n) => terms.every((t) => words(n).some((w) => w.startsWith(t)))));
+        : parsed !== null && names(c).some((n) => matches(parsed, n)));
     const inList = <T>(list: T[] | undefined, value: T) => !list?.length || list.includes(value);
     const range = (value: number | null, min?: number | null, max?: number | null) =>
       (min == null && max == null) ||

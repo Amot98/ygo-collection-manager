@@ -13,6 +13,7 @@ pub mod home;
 pub mod images;
 pub mod imports;
 pub mod prices;
+mod search_syntax;
 pub mod settings;
 pub mod settings_file;
 pub mod storage;

@@ -376,6 +376,37 @@ fn search_by_passcode_text_filters_sort_and_totals() {
     assert!(q("d").is_empty(), "a lone one-letter query matches nothing");
     assert!(q("magicianxyz").is_empty());
 
+    // The search syntax: alternatives, words in order, exclusions.
+    assert_eq!(
+        q(r#""Blue" OR "Élan""#),
+        ["Blue-Eyes White Dragon", "Élan du Magicien"]
+    );
+    assert_eq!(q("girl | elan"), ["Dark Magician Girl", "Élan du Magicien"]);
+    assert_eq!(q("girl OR elan magicien"), ["Élan du Magicien"]);
+    assert_eq!(
+        q(r#""magician dark""#),
+        Vec::<String>::new(),
+        "quotes keep the order"
+    );
+    assert_eq!(q(r#""dark magician g""#), ["Dark Magician Girl"]);
+    assert_eq!(q("magician -girl"), ["Dark Magician", "Dark Magician"]);
+    assert!(q("-girl").is_empty(), "an exclusion alone matches nothing");
+    assert_eq!(q("dark (").len(), 3, "stray syntax never fails the query");
+    assert_eq!(
+        names(
+            &core,
+            CollectionQuery {
+                filters: CollectionFilters {
+                    comment: Some("japan OR nothing".into()),
+                    ..Default::default()
+                },
+                ..query()
+            }
+        ),
+        ["Blue-Eyes White Dragon"],
+        "the comment filter reads the same syntax"
+    );
+
     // Filters.
     let filtered =
         |filters: CollectionFilters| names(&core, CollectionQuery { filters, ..query() });

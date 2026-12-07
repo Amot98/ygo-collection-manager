@@ -348,6 +348,13 @@ fn search_in_every_language_with_filters_sets_and_ownership() {
         "quotes: the exact name"
     );
     assert_eq!(
+        fr(r#""Pot" OR "Magicien""#),
+        ["Magicien Sombre", "Pot of Greed"],
+        "quotes among other terms are no exact name"
+    );
+    assert_eq!(fr("pot | girl"), ["Dark Magician Girl", "Pot of Greed"]);
+    assert_eq!(fr("dark -girl"), ["Magicien Sombre"]);
+    assert_eq!(
         fr("89631139"),
         ["Dragon Blanc aux Yeux Bleus"],
         "a passcode"
