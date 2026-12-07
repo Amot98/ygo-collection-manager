@@ -5,6 +5,8 @@ import {
   Clock,
   Download,
   ExternalLink,
+  FileUp,
+  FolderOpen,
   Info,
   Loader2,
   RotateCcw,
@@ -12,13 +14,11 @@ import {
   TriangleAlert,
   Upload,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   ImportJob_Serialize as ImportJob,
   ImportStatus,
-  PriceFileInfo_Serialize as PriceFileInfo,
-  PriceFileKind,
   StageProgress_Serialize as StageProgress,
 } from "@/bindings";
 import {
@@ -33,8 +33,18 @@ import { Button } from "@/components/ui/button";
 import { Alert, Progress } from "@/components/ui/misc";
 import { cn } from "@/lib/cn";
 import { openExternal } from "@/lib/external";
-import { pickFileToOpen } from "@/lib/files";
+import { onFilesDropped, pickFileToOpen, pickFilesToOpen } from "@/lib/files";
 import { DatabaseImport } from "@/features/settings/DatabaseImport";
+import {
+  SLOTS,
+  SLOT_KIND,
+  allPlaced,
+  fileName,
+  placeFiles,
+  type Slot,
+  type SlotState,
+  type Slots,
+} from "@/features/settings/priceFiles";
 import { jobPercent } from "@/features/settings/progress";
 import { useFormat } from "@/lib/format";
 
@@ -49,12 +59,6 @@ export function DataSettings() {
   );
 }
 
-type Slot = "priceGuide" | "singles" | "nonSingles";
-const SLOT_KIND: Record<Slot, PriceFileKind> = {
-  priceGuide: "PRICE_GUIDE",
-  singles: "SINGLES",
-  nonSingles: "NON_SINGLES",
-};
 const SLOT_FILE: Record<Slot, string> = {
   priceGuide: "price_guide",
   singles: "products_singles",
@@ -72,16 +76,63 @@ const SLOT_URL: Record<Slot, string> = {
   singles: `${CARDMARKET_FILES}/productList/products_singles_3.json`,
   nonSingles: `${CARDMARKET_FILES}/productList/products_nonsingles_3.json`,
 };
-type SlotState = { path: string; info: PriceFileInfo | null; error: string | null };
 
+/**
+ * The three files, chosen together or dropped on the window, each put in its slot by what the
+ * core reads in it; when one gesture brings all three, the import starts at once. A slot can
+ * still be filled on its own, and then says when its file is of another kind.
+ */
 function PriceImport() {
   const { t } = useTranslation();
   const jobs = useImportJobs();
   const inspect = useInspectPriceFile();
   const importPrices = useImportPrices();
-  const [slots, setSlots] = useState<Partial<Record<Slot, SlotState>>>({});
+  const [slots, setSlots] = useState<Slots>({});
+  const [unreadable, setUnreadable] = useState<string[]>([]);
+  const [dragging, setDragging] = useState(false);
   const running = Boolean(jobs.data?.some((j) => j.kind === "PRICES" && isRunning(j)));
-  const ready = (Object.keys(SLOT_KIND) as Slot[]).every((slot) => slots[slot]?.info && !slots[slot]?.error);
+  const ready = allPlaced(slots);
+
+  const start = (files: Slots) =>
+    importPrices.mutate({
+      priceGuidePath: files.priceGuide?.path ?? "",
+      singlesPath: files.singles?.path ?? "",
+      nonSinglesPath: files.nonSingles?.path ?? "",
+    });
+
+  const place = async (paths: string[]) => {
+    const inspected = await Promise.all(
+      paths.map((path) =>
+        inspect.mutateAsync(path).then(
+          (info) => ({ path, info }),
+          () => ({ path, info: null }),
+        ),
+      ),
+    );
+    const placed = placeFiles(slots, inspected);
+    setSlots(placed.slots);
+    setUnreadable(placed.unreadable);
+    const complete = SLOTS.every((slot) => inspected.some((f) => f.info?.kind === SLOT_KIND[slot]));
+    if (complete && !running && !importPrices.isPending) start(placed.slots);
+  };
+
+  // The drop listener is registered once and calls the latest `place`.
+  const placeLatest = useRef(place);
+  useEffect(() => {
+    placeLatest.current = place;
+  });
+  useEffect(
+    () => onFilesDropped({ over: setDragging, drop: (paths) => void placeLatest.current(paths) }),
+    [],
+  );
+
+  const chooseAll = async () => {
+    const paths = await pickFilesToOpen(
+      [{ name: t("data.jsonFiles"), extensions: ["json"] }],
+      SLOTS.map((slot) => SLOT_FALLBACK[slot]),
+    );
+    if (paths.length) await place(paths);
+  };
 
   const choose = async (slot: Slot) => {
     const path = await pickFileToOpen(
@@ -124,23 +175,41 @@ function PriceImport() {
       >
         {t("data.pricesWhereBody")}
       </Alert>
+      <div
+        className={cn(
+          "flex items-center gap-4 rounded-md border-2 border-dashed px-5 py-4 transition-colors",
+          dragging ? "border-primary bg-primary/8" : "border-border",
+        )}
+      >
+        <FileUp
+          aria-hidden
+          className={cn("size-6 shrink-0", dragging ? "text-primary-text" : "text-fg-secondary")}
+        />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-body-strong">{dragging ? t("data.dropNow") : t("data.dropFiles")}</span>
+          <span className="text-caption text-fg-secondary">{t("data.dropHint")}</span>
+        </div>
+        <Button variant="tonal" disabled={running} onClick={() => void chooseAll()}>
+          <FolderOpen aria-hidden className="size-4" />
+          {t("data.chooseFiles")}
+        </Button>
+      </div>
+      {unreadable.length > 0 && (
+        <Alert
+          tone="error"
+          icon={<TriangleAlert aria-hidden className="size-4 text-error" />}
+          title={t("data.notPriceFiles", { count: unreadable.length })}
+        >
+          {unreadable.map(fileName).join(", ")}
+        </Alert>
+      )}
       <div className="flex flex-col gap-2">
-        {(Object.keys(SLOT_KIND) as Slot[]).map((slot) => (
+        {SLOTS.map((slot) => (
           <PriceSlot key={slot} slot={slot} state={slots[slot]} onChoose={() => void choose(slot)} />
         ))}
       </div>
       <div>
-        <Button
-          disabled={!ready || running}
-          loading={importPrices.isPending}
-          onClick={() =>
-            importPrices.mutate({
-              priceGuidePath: slots.priceGuide?.path ?? "",
-              singlesPath: slots.singles?.path ?? "",
-              nonSinglesPath: slots.nonSingles?.path ?? "",
-            })
-          }
-        >
+        <Button disabled={!ready || running} loading={importPrices.isPending} onClick={() => start(slots)}>
           <Download aria-hidden className="size-4" />
           {running ? t("data.running") : t("data.importPrices")}
         </Button>
@@ -160,7 +229,7 @@ function PriceSlot({
 }) {
   const { t } = useTranslation();
   const format = useFormat();
-  const name = state?.path.split(/[\\/]/).pop();
+  const name = state ? fileName(state.path) : undefined;
   const Icon = state?.error ? TriangleAlert : state?.info ? CircleCheck : Upload;
   return (
     <div

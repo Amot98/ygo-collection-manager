@@ -104,6 +104,9 @@ const fr = {
     pricedRows_other: "{{count}} cartes cotées",
   },
   stats: {
+    pricesStale_one: "Prix vieux de {{count}} jour ·",
+    pricesStale_other: "Prix vieux de {{count}} jours ·",
+    updatePrices: "Mettre à jour les prix",
     estimatedValue: "Valeur estimée",
     estimatedHint: "Prix tendance Cardmarket · mis à jour le {{date}}",
     estimatedNoPrices: "Vos prix · importez les prix Cardmarket pour l'estimer",
@@ -640,7 +643,14 @@ const fr = {
     pricesTitle: "Import des prix Cardmarket",
     pricesWhere: "Où trouver ces fichiers ?",
     pricesWhereBody:
-      "Cardmarket publie chaque jour trois fichiers JSON : le guide des prix (price_guide), les cartes à l'unité (products_singles) et les produits scellés (products_nonsingles). « Télécharger » ouvre chaque fichier dans le navigateur : enregistrez-le, puis choisissez-le ici. Importez d'abord la Database : les prix sont rapprochés des sets qu'elle connaît.",
+      "Cardmarket publie chaque jour trois fichiers JSON : le guide des prix (price_guide), les cartes à l'unité (products_singles) et les produits scellés (products_nonsingles). « Télécharger » ouvre chaque fichier dans le navigateur : enregistrez-les, puis donnez-les ici tous les trois d'un coup. Importez d'abord la Database : les prix sont rapprochés des sets qu'elle connaît.",
+    dropFiles: "Déposez les trois fichiers ici",
+    dropNow: "Relâchez pour ranger les fichiers",
+    dropHint:
+      "Ou choisissez-les ensemble : chacun est reconnu et rangé, et l'import démarre dès que les trois y sont.",
+    chooseFiles: "Choisir les fichiers…",
+    notPriceFiles_one: "Ce fichier n'est pas un export Cardmarket",
+    notPriceFiles_other: "Ces fichiers ne sont pas des exports Cardmarket",
     download: "Télécharger",
     downloadFile: "Télécharger « {{file}} » depuis Cardmarket",
     slots: { priceGuide: "Guide des prix", singles: "Cartes à l'unité", nonSingles: "Produits scellés" },

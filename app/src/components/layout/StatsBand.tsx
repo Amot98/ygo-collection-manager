@@ -1,10 +1,15 @@
+import { Link } from "@tanstack/react-router";
 import { Coins } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCollectionSummary } from "@/api/queries";
 import { StatCard } from "@/components/domain/layout";
 import { ValueTrend } from "@/features/value/ValueHistory";
 import { WHOLE_COLLECTION, type ValueScope } from "@/features/value/scope";
 import { useFormat } from "@/lib/format";
+
+/** Cardmarket publishes its prices every day: past this, the band suggests importing them again. */
+const STALE_AFTER_DAYS = 7;
 
 /** What a filtered collection search adds up to: the core's totals over every matching row. */
 export type NarrowedTotals = { estimatedValueCents: number; declaredValueCents: number; totalCards: number };
@@ -33,6 +38,10 @@ export function StatsBand({
   const dash = t("common.none");
   const shown = narrowed ?? summary;
   const declared = shown ? t("stats.declared", { value: format.money(shown.declaredValueCents) }) : "";
+  const pricesAt = summary?.pricesUpdatedAt;
+  // Read once: a day's precision does not need the band to re-render as time passes.
+  const [now] = useState(() => Date.now());
+  const age = pricesAt ? Math.floor((now - Date.parse(pricesAt)) / 86_400_000) : 0;
   return (
     <div className="grid grid-cols-[1.7fr_1fr_1fr] gap-4">
       <StatCard
@@ -42,11 +51,25 @@ export function StatsBand({
         value={shown ? format.money(shown.estimatedValueCents) : dash}
         aside={<ValueTrend scope={narrowed ? valueScope : WHOLE_COLLECTION} narrowed={Boolean(narrowed)} />}
         hint={
-          narrowed && summary
-            ? `${t("stats.estimatedNarrowed", { value: format.money(summary.estimatedValueCents) })} · ${declared}`
-            : summary?.pricesUpdatedAt
-              ? `${t("stats.estimatedHint", { date: format.date(summary.pricesUpdatedAt) })} · ${declared}`
-              : t("stats.estimatedNoPrices")
+          <>
+            {narrowed && summary
+              ? `${t("stats.estimatedNarrowed", { value: format.money(summary.estimatedValueCents) })} · ${declared}`
+              : pricesAt
+                ? `${t("stats.estimatedHint", { date: format.date(pricesAt) })} · ${declared}`
+                : t("stats.estimatedNoPrices")}
+            {age > STALE_AFTER_DAYS && (
+              <span className="block text-warning">
+                {t("stats.pricesStale", { count: age })}{" "}
+                <Link
+                  to="/settings/$tab"
+                  params={{ tab: "data" }}
+                  className="font-semibold underline underline-offset-2 hover:text-fg"
+                >
+                  {t("stats.updatePrices")}
+                </Link>
+              </span>
+            )}
+          </>
         }
       />
       <StatCard

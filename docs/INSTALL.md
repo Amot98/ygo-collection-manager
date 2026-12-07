@@ -29,7 +29,8 @@ une connexion internet. Les cartes et illustrations viennent de YGOPRODeck, les 
 YAML Yugi ; rien de tout cela n'est livré dans l'installeur.
 
 Les prix viennent des trois fichiers que Cardmarket publie chaque jour : dans Paramètres › Données,
-« Télécharger » ouvre chacun dans le navigateur ; enregistrez-les, puis choisissez-les.
+« Télécharger » ouvre chacun dans le navigateur ; enregistrez-les, puis déposez-les tous les trois
+sur la fenêtre (ou « Choisir les fichiers… ») : l'import démarre seul.
 
 ## Vos données
 

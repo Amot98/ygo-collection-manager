@@ -76,6 +76,37 @@ test.describe("Paramètres", () => {
     await expectAccessible(page, "settings data");
   });
 
+  test("three price files chosen together are filed by kind and imported at once", async ({ page }) => {
+    await openApp(page, { path: "/settings/data" });
+    answerFileDialog(
+      page,
+      "C:/dl/products_nonsingles_3.json;C:/dl/notes.json;C:/dl/price_guide_3.json;C:/dl/products_singles_3.json",
+    );
+    await page.getByRole("button", { name: "Choisir les fichiers…" }).click();
+    for (const slot of ["Guide des prix", "Cartes à l'unité", "Produits scellés"])
+      await expect(page.getByRole("group", { name: slot })).toContainText("lignes");
+    await expect(page.getByText("Ce fichier n'est pas un export Cardmarket")).toBeVisible();
+    await expect(page.getByText("notes.json")).toBeVisible();
+    const tasks = page.getByRole("region", { name: "Tâches récentes" });
+    await expect(tasks).toContainText("Prix Cardmarket");
+    await expectAccessible(page, "settings data, files chosen together");
+  });
+
+  test("price files dropped on the window are filed and imported", async ({ page }) => {
+    await openApp(page, { path: "/settings/data" });
+    await page.evaluate(() => {
+      const files = new DataTransfer();
+      for (const name of ["price_guide_3.json", "products_singles_3.json", "products_nonsingles_3.json"])
+        files.items.add(new File(["{}"], name, { type: "application/json" }));
+      window.dispatchEvent(new DragEvent("dragover", { dataTransfer: files, cancelable: true }));
+      window.dispatchEvent(new DragEvent("drop", { dataTransfer: files, cancelable: true }));
+    });
+    await expect(page.getByRole("group", { name: "Produits scellés" })).toContainText(
+      "products_nonsingles_3.json",
+    );
+    await expect(page.getByRole("region", { name: "Tâches récentes" })).toContainText("Prix Cardmarket");
+  });
+
   test("the Database import names what each scope will import", async ({ page }) => {
     await openApp(page, { path: "/settings/data" });
     const scopes = page.getByRole("radiogroup", { name: "Que voulez-vous importer ?" });

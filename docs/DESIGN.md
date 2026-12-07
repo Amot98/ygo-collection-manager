@@ -109,7 +109,8 @@ quantités et compteurs ; montants formatés par `Intl.NumberFormat` dans la lan
   Échap ou quand le champ perd le focus, et décrit le champ pour les lecteurs d'écran) ; Annuler / Rétablir / Historique (désactivés sans historique, l'infobulle dit
   pourquoi) ; action principale « Ajouter une carte ».
 - **Bandeau de stats** : la valeur estimée domine (or, sous-titre « Prix tendance Cardmarket · mis
-  à jour le … ») ; présent dans les deux espaces. À côté de la valeur, dès deux imports de prix,
+  à jour le … ») ; présent dans les deux espaces. Des prix de plus de 7 jours ajoutent « Prix vieux
+  de N jours · Mettre à jour les prix » (→ Paramètres › Données). À côté de la valeur, dès deux imports de prix,
   sa tendance (sparkline et variation depuis le plus ancien import gardé, celle de la recherche
   quand elle est filtrée) ouvre **Évolution de la valeur estimée** (D15) : valeur actuelle et écart,
   courbe — une série en or, un repère par import, la dernière valeur écrite, axe des montants qui ne
@@ -183,7 +184,11 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   dossier des données) ; Données (import de la Database : état — à jour du, sets et cartes —, une carte par
   portée — toute la Database, un set avec ses suggestions, une carte par passcode à 8 chiffres
   reconnue ou non, banlist seule avec ses comptes —, « Forcer la mise à jour », ce qui va se
-  passer, un bouton qui nomme ce qu'il lance et dit pourquoi il est désactivé ; import des prix Cardmarket en trois fichiers avec liens de téléchargement, tâches
+  passer, un bouton qui nomme ce qu'il lance et dit pourquoi il est désactivé ; import des prix Cardmarket en trois fichiers avec liens de téléchargement — les trois choisis
+  ensemble (« Choisir les fichiers… ») ou déposés sur la fenêtre sont rangés chacun dans sa case
+  selon ce que le cœur y lit, un fichier qui n'est pas un export est nommé en alerte, et l'import
+  démarre dès qu'un même geste apporte les trois ; une case se remplit aussi seule et dit alors si
+  son fichier est d'un autre type —, tâches
   récentes) ; Nouveautés (les notes de la version installée et des précédentes, la plus récente
   en tête, marquée « Installée »).
 - **Accueil** : au premier lancement et depuis l'Aide — ce qu'est ygo, où sont les données, et

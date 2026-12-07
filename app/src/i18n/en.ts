@@ -100,6 +100,9 @@ const en: Messages = {
     pricedRows_other: "{{count}} priced cards",
   },
   stats: {
+    pricesStale_one: "Prices {{count}} day old ·",
+    pricesStale_other: "Prices {{count}} days old ·",
+    updatePrices: "Update the prices",
     estimatedValue: "Estimated value",
     estimatedHint: "Cardmarket trend prices · updated on {{date}}",
     estimatedNoPrices: "Your prices · import Cardmarket prices to estimate it",
@@ -634,7 +637,14 @@ const en: Messages = {
     pricesTitle: "Cardmarket price import",
     pricesWhere: "Where do these files come from?",
     pricesWhereBody:
-      "Cardmarket publishes three JSON files every day: the price guide (price_guide), singles (products_singles) and sealed products (products_nonsingles). “Download” opens each file in your browser: save it, then choose it here. Import the Database first: prices are matched to the sets it knows.",
+      "Cardmarket publishes three JSON files every day: the price guide (price_guide), singles (products_singles) and sealed products (products_nonsingles). “Download” opens each file in your browser: save them, then give all three here at once. Import the Database first: prices are matched to the sets it knows.",
+    dropFiles: "Drop the three files here",
+    dropNow: "Release to file them",
+    dropHint:
+      "Or choose them together: each one is recognised and filed, and the import starts as soon as all three are there.",
+    chooseFiles: "Choose the files…",
+    notPriceFiles_one: "This file is not a Cardmarket export",
+    notPriceFiles_other: "These files are not Cardmarket exports",
     download: "Download",
     downloadFile: "Download “{{file}}” from Cardmarket",
     slots: { priceGuide: "Price guide", singles: "Singles", nonSingles: "Sealed products" },
