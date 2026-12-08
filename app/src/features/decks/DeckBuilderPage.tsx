@@ -527,7 +527,7 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
       </div>
       <DragOverlay dropAnimation={null}>
         {dragged && (
-          <span className="block rotate-drag rounded-sm shadow-e3 ring-2 ring-primary">
+          <span className="block w-fit rotate-drag rounded-sm shadow-e3 ring-2 ring-primary">
             <CardThumb
               passcode={dragged.info.card.passcode}
               name={dragged.info.card.name}
