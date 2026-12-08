@@ -175,6 +175,46 @@ test.describe("Decks", () => {
     await expect(page.getByText("Pot de Cupidité est Interdite.")).toBeVisible();
   });
 
+  test("nothing in a zone moves while a card is dragged across it", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1400 });
+    await openApp(page, { path: "/decks/0193a3c4-0000-7000-8000-00000000d001" });
+    const main = page.getByRole("region", { name: "Main deck" });
+    const tiles = main.getByRole("listitem");
+    await expect(tiles).toHaveCount(40);
+    const layout = async () =>
+      JSON.stringify([
+        await main.boundingBox(),
+        ...(await tiles.evaluateAll((els) =>
+          els.map((el) => {
+            const r = el.getBoundingClientRect();
+            return [r.x, r.y];
+          }),
+        )),
+      ]);
+    const before = await layout();
+
+    const handle = page
+      .getByRole("complementary", { name: "Cartes à ajouter" })
+      .getByRole("button", { name: "Glisser Dragon Blanc aux Yeux Bleus" });
+    const a = await handle.boundingBox();
+    const first = await tiles.first().boundingBox();
+    const last = await tiles.nth(9).boundingBox();
+    if (!a || !first || !last) throw new Error("not visible");
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(a.x + a.width / 2 + 10, a.y + a.height / 2, { steps: 3 });
+    // Along the first row, through every tile and every gap between two of them.
+    const y = first.y + first.height / 2;
+    await page.mouse.move(first.x + 4, y, { steps: 12 });
+    await expect(main.getByText("+ 1 Dragon Blanc aux Yeux Bleus")).toBeVisible();
+    for (let x = first.x; x <= last.x + last.width; x += 4) {
+      await page.mouse.move(x, y);
+      expect(await layout()).toBe(before);
+    }
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+  });
+
   test("a card is dragged with the keyboard", async ({ page }) => {
     await openApp(page, { path: "/decks/nouveau" });
     await page.getByRole("textbox", { name: "Nom du deck" }).press("Escape");

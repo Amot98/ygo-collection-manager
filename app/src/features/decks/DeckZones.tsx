@@ -90,10 +90,12 @@ export function ZoneSection({
       aria-label={title}
       className={cn(
         "flex flex-col gap-3 rounded-lg border bg-paper px-4 pt-3.5 pb-4 transition-colors",
+        // The highlight is an outline over the 1px border, not a thicker border: the zone's
+        // content does not move when a card is dragged over it.
         here
           ? here.refusal
-            ? "border-2 border-dashed border-error bg-error/7"
-            : "border-2 border-dashed border-border-active bg-primary/8"
+            ? "border-transparent bg-error/7 outline-2 -outline-offset-1 outline-error outline-dashed"
+            : "border-transparent bg-primary/8 outline-2 -outline-offset-1 outline-border-active outline-dashed"
           : "border-border",
       )}
     >
@@ -154,50 +156,67 @@ export function ZoneSection({
           {t("decks.zone.dropHere")}
         </p>
       ) : (
+        // Tiles touch, each padded by half the gap, so the pointer is always over one of them
+        // (no gap where the drop falls back to the zone's end), and the insertion mark is drawn
+        // over the padding: nothing moves while dragging, so what is under the pointer stays put.
         <ul
           aria-label={t("decks.tile.tiles", { zone: title })}
-          className="flex flex-wrap items-center gap-1.5"
+          className="-m-0.75 flex flex-wrap items-center"
         >
-          {list.map((passcode, index) => (
-            <li key={`${index}-${passcode}`} className="flex items-center gap-1.5">
-              {here?.index === index && <InsertionMark refused={Boolean(here.refusal)} />}
-              <Tile
-                ref={(node) => {
-                  tiles.current[index] = node;
-                }}
-                zone={zone}
-                index={index}
-                info={cards.get(passcode) ?? null}
-                passcode={passcode}
-                lists={lists}
-                check={check}
-                owned={owned[index] ?? false}
-                cover={cover === passcode}
-                dragging={dragging}
-                actions={actions}
-                focusAt={(i) => tiles.current[Math.max(0, Math.min(list.length - 1, i))]?.focus()}
-              />
-            </li>
-          ))}
-          {here && (here.index === undefined || here.index >= count) && (
-            <li className="flex">
+          {count === 0 && here && (
+            <li className="flex p-0.75">
               <InsertionMark refused={Boolean(here.refusal)} />
             </li>
           )}
+          {list.map((passcode, index) => (
+            <Tile
+              key={`${index}-${passcode}`}
+              ref={(node) => {
+                tiles.current[index] = node;
+              }}
+              zone={zone}
+              index={index}
+              info={cards.get(passcode) ?? null}
+              passcode={passcode}
+              lists={lists}
+              check={check}
+              owned={owned[index] ?? false}
+              cover={cover === passcode}
+              dragging={dragging}
+              mark={
+                !here
+                  ? null
+                  : here.index === index
+                    ? here.refusal
+                      ? "before-refused"
+                      : "before"
+                    : index === count - 1 && (here.index === undefined || here.index >= count)
+                      ? here.refusal
+                        ? "after-refused"
+                        : "after"
+                      : null
+              }
+              actions={actions}
+              focusAt={(i) => tiles.current[Math.max(0, Math.min(list.length - 1, i))]?.focus()}
+            />
+          ))}
         </ul>
       )}
     </section>
   );
 }
 
-function InsertionMark({ refused }: { refused: boolean }) {
+function InsertionMark({ refused, className }: { refused: boolean; className?: string }) {
   return (
     <span
       aria-hidden
-      className={cn("h-deck-tile-h w-0.75 rounded-full", refused ? "bg-error" : "bg-primary")}
+      className={cn("h-deck-tile-h w-0.75 rounded-full", refused ? "bg-error" : "bg-primary", className)}
     />
   );
 }
+
+/** Where a drop would land, drawn on a tile: in the gap before it, or after the last one. */
+type Mark = "before" | "before-refused" | "after" | "after-refused" | null;
 
 const Tile = memo(function Tile({
   ref,
@@ -210,6 +229,7 @@ const Tile = memo(function Tile({
   owned,
   cover,
   dragging,
+  mark,
   actions,
   focusAt,
 }: {
@@ -224,6 +244,7 @@ const Tile = memo(function Tile({
   /** This card illustrates the deck. */
   cover: boolean;
   dragging: boolean;
+  mark: Mark;
   actions: ZoneActions;
   focusAt: (index: number) => void;
 }) {
@@ -284,147 +305,157 @@ const Tile = memo(function Tile({
   };
 
   return (
-    <PopoverPrimitive.Root open={menuOpen} onOpenChange={setMenuOpen}>
-      <PopoverPrimitive.Anchor asChild>
-        <button
-          type="button"
-          ref={(node) => {
-            ref(node);
-            setDragRef(node);
-            setDropRef(node);
-          }}
-          aria-label={label}
-          title={name}
-          aria-haspopup="dialog"
-          aria-expanded={menuOpen}
-          {...attributes}
-          role="button"
-          onPointerDown={listener<React.PointerEvent<HTMLButtonElement>>(listeners, "onPointerDown")}
-          onKeyDown={(event) => {
-            if (event.code === "Space") listener<typeof event>(listeners, "onKeyDown")?.(event);
-            else onKeyDown(event);
-          }}
-          onClick={() => setMenuOpen(true)}
-          onContextMenu={(event) => {
-            event.preventDefault();
-            setMenuOpen(true);
-          }}
+    <li ref={setDropRef} className="relative flex p-0.75">
+      {mark && (
+        <InsertionMark
+          refused={mark.endsWith("refused")}
           className={cn(
-            "relative shrink-0 cursor-grab rounded-sm",
-            isDragging && "opacity-40",
-            missing && "outline-2 outline-offset-1 outline-error outline-dashed",
+            "absolute top-0.75",
+            mark.startsWith("before") ? "left-0 -translate-x-1/2" : "right-0 translate-x-1/2",
           )}
-        >
-          <span className={cn("block", missing && "opacity-42 grayscale", forbidden && "opacity-50")}>
-            <CardThumb passcode={passcode} name={name} frame={info?.card.frame ?? null} size="tile" />
-          </span>
-          {check === "normal" && info && info.card.limit < 3 && <LimitBadge limit={info.card.limit} />}
-          {cover && (
-            <span
-              aria-hidden
-              className="absolute top-1 left-1 flex size-4.5 items-center justify-center rounded-full border border-accent bg-paper text-accent-text shadow-e2"
-            >
-              <ImageIcon className="size-3" />
+        />
+      )}
+      <PopoverPrimitive.Root open={menuOpen} onOpenChange={setMenuOpen}>
+        <PopoverPrimitive.Anchor asChild>
+          <button
+            type="button"
+            ref={(node) => {
+              ref(node);
+              setDragRef(node);
+            }}
+            aria-label={label}
+            title={name}
+            aria-haspopup="dialog"
+            aria-expanded={menuOpen}
+            {...attributes}
+            role="button"
+            onPointerDown={listener<React.PointerEvent<HTMLButtonElement>>(listeners, "onPointerDown")}
+            onKeyDown={(event) => {
+              if (event.code === "Space") listener<typeof event>(listeners, "onKeyDown")?.(event);
+              else onKeyDown(event);
+            }}
+            onClick={() => setMenuOpen(true)}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              setMenuOpen(true);
+            }}
+            className={cn(
+              "relative shrink-0 cursor-grab rounded-sm",
+              isDragging && "opacity-40",
+              missing && "outline-2 outline-offset-1 outline-error outline-dashed",
+            )}
+          >
+            <span className={cn("block", missing && "opacity-42 grayscale", forbidden && "opacity-50")}>
+              <CardThumb passcode={passcode} name={name} frame={info?.card.frame ?? null} size="tile" />
             </span>
-          )}
-          {check === "ownership" && owned && (
-            <span className="absolute top-1 right-1 flex size-4.5 items-center justify-center rounded-full border border-success bg-paper text-success shadow-e2">
-              <Check aria-hidden className="size-3" />
-            </span>
-          )}
-          {points > 0 && (
-            <span
-              aria-hidden
-              className="absolute top-1 right-1 rounded-full border border-accent bg-paper px-1.5 font-mono text-overline text-accent-text shadow-e2"
-            >
-              {points}
-            </span>
-          )}
-          {(missing || forbidden) && (
-            <span className="absolute inset-x-0 bottom-0 rounded-b-sm bg-error py-0.5 text-center text-caption font-semibold text-error-fg">
-              {missing ? t("decks.tile.missingBand") : t("decks.tile.forbiddenBand")}
-            </span>
-          )}
-        </button>
-      </PopoverPrimitive.Anchor>
-      <PopoverPrimitive.Portal>
-        <PopoverPrimitive.Content
-          side="right"
-          align="start"
-          sideOffset={8}
-          collisionPadding={16}
-          aria-label={name}
-          className="z-50 flex w-deck-menu flex-col gap-2 rounded-md border border-border bg-surface-elevated p-2 shadow-e2"
-        >
-          {info && <CardMenuPreview info={info} lists={lists} />}
-          <div role="group" className="flex flex-col">
-            <MenuButton
-              onClick={() => {
-                actions.moveTo(zone, index, target);
-                setMenuOpen(false);
-              }}
-              shortcut="S"
-            >
-              <Undo2 aria-hidden className="size-4" />
-              {target === "side"
-                ? t("decks.menu.toSide")
-                : target === "extra"
-                  ? t("decks.menu.toExtra")
-                  : t("decks.menu.toMain")}
-            </MenuButton>
-            <MenuButton
-              onClick={() => {
-                actions.removeAt(zone, index);
-                setMenuOpen(false);
-              }}
-              shortcut="Suppr"
-            >
-              <Trash2 aria-hidden className="size-4" />
-              {t("decks.menu.removeOne")}
-            </MenuButton>
-            <MenuButton
-              onClick={() => {
-                actions.setCover(cover ? null : passcode);
-                setMenuOpen(false);
-              }}
-            >
-              <ImageIcon aria-hidden className="size-4" />
-              {cover ? t("decks.menu.uncover") : t("decks.menu.cover")}
-            </MenuButton>
-            {info && (
+            {check === "normal" && info && info.card.limit < 3 && <LimitBadge limit={info.card.limit} />}
+            {cover && (
+              <span
+                aria-hidden
+                className="absolute top-1 left-1 flex size-4.5 items-center justify-center rounded-full border border-accent bg-paper text-accent-text shadow-e2"
+              >
+                <ImageIcon className="size-3" />
+              </span>
+            )}
+            {check === "ownership" && owned && (
+              <span className="absolute top-1 right-1 flex size-4.5 items-center justify-center rounded-full border border-success bg-paper text-success shadow-e2">
+                <Check aria-hidden className="size-3" />
+              </span>
+            )}
+            {points > 0 && (
+              <span
+                aria-hidden
+                className="absolute top-1 right-1 rounded-full border border-accent bg-paper px-1.5 font-mono text-overline text-accent-text shadow-e2"
+              >
+                {points}
+              </span>
+            )}
+            {(missing || forbidden) && (
+              <span className="absolute inset-x-0 bottom-0 rounded-b-sm bg-error py-0.5 text-center text-caption font-semibold text-error-fg">
+                {missing ? t("decks.tile.missingBand") : t("decks.tile.forbiddenBand")}
+              </span>
+            )}
+          </button>
+        </PopoverPrimitive.Anchor>
+        <PopoverPrimitive.Portal>
+          <PopoverPrimitive.Content
+            side="right"
+            align="start"
+            sideOffset={8}
+            collisionPadding={16}
+            aria-label={name}
+            className="z-50 flex w-deck-menu flex-col gap-2 rounded-md border border-border bg-surface-elevated p-2 shadow-e2"
+          >
+            {info && <CardMenuPreview info={info} lists={lists} />}
+            <div role="group" className="flex flex-col">
               <MenuButton
                 onClick={() => {
+                  actions.moveTo(zone, index, target);
                   setMenuOpen(false);
-                  actions.addToCollection(info);
+                }}
+                shortcut="S"
+              >
+                <Undo2 aria-hidden className="size-4" />
+                {target === "side"
+                  ? t("decks.menu.toSide")
+                  : target === "extra"
+                    ? t("decks.menu.toExtra")
+                    : t("decks.menu.toMain")}
+              </MenuButton>
+              <MenuButton
+                onClick={() => {
+                  actions.removeAt(zone, index);
+                  setMenuOpen(false);
+                }}
+                shortcut="Suppr"
+              >
+                <Trash2 aria-hidden className="size-4" />
+                {t("decks.menu.removeOne")}
+              </MenuButton>
+              <MenuButton
+                onClick={() => {
+                  actions.setCover(cover ? null : passcode);
+                  setMenuOpen(false);
                 }}
               >
-                <Plus aria-hidden className="size-4" />
-                {t("decks.menu.addToCollection")}
+                <ImageIcon aria-hidden className="size-4" />
+                {cover ? t("decks.menu.uncover") : t("decks.menu.cover")}
               </MenuButton>
-            )}
-            <MenuButton
-              onClick={() => {
-                actions.showInDatabase(name);
-                setMenuOpen(false);
-              }}
-            >
-              <Search aria-hidden className="size-4" />
-              {t("decks.menu.showInDatabase")}
-            </MenuButton>
-            <MenuButton
-              danger
-              onClick={() => {
-                actions.removeAll(passcode);
-                setMenuOpen(false);
-              }}
-            >
-              <Trash2 aria-hidden className="size-4" />
-              {t("decks.menu.removeAll", { count: copies })}
-            </MenuButton>
-          </div>
-        </PopoverPrimitive.Content>
-      </PopoverPrimitive.Portal>
-    </PopoverPrimitive.Root>
+              {info && (
+                <MenuButton
+                  onClick={() => {
+                    setMenuOpen(false);
+                    actions.addToCollection(info);
+                  }}
+                >
+                  <Plus aria-hidden className="size-4" />
+                  {t("decks.menu.addToCollection")}
+                </MenuButton>
+              )}
+              <MenuButton
+                onClick={() => {
+                  actions.showInDatabase(name);
+                  setMenuOpen(false);
+                }}
+              >
+                <Search aria-hidden className="size-4" />
+                {t("decks.menu.showInDatabase")}
+              </MenuButton>
+              <MenuButton
+                danger
+                onClick={() => {
+                  actions.removeAll(passcode);
+                  setMenuOpen(false);
+                }}
+              >
+                <Trash2 aria-hidden className="size-4" />
+                {t("decks.menu.removeAll", { count: copies })}
+              </MenuButton>
+            </div>
+          </PopoverPrimitive.Content>
+        </PopoverPrimitive.Portal>
+      </PopoverPrimitive.Root>
+    </li>
   );
 });
 
