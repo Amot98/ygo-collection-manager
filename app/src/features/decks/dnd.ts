@@ -28,7 +28,34 @@ export type DropPreview = {
   /** Dropping where it came from changes nothing. */
   same: boolean;
   name: string;
+  /** The dragged copy's index when it is moved within this zone. */
+  from?: number;
 };
+
+/**
+ * How a zone makes room for a drop, as slots (positions in its grid): `moves` gives the slot each
+ * tile goes to, for the tiles that move; `gap` is the empty slot left for a card coming from
+ * elsewhere. Within a zone, the dragged copy itself goes to where it would land.
+ */
+export function makeRoom(
+  count: number,
+  preview: DropPreview | null,
+): { moves: Map<number, number>; gap?: number } {
+  const moves = new Map<number, number>();
+  if (!preview || preview.same || preview.refusal) return { moves };
+  const at = Math.min(preview.index ?? count, count);
+  const from = preview.from;
+  if (from === undefined) {
+    for (let i = at; i < count; i++) moves.set(i, i + 1);
+    return { moves, gap: at };
+  }
+  const to = at > from ? at - 1 : at;
+  for (let i = Math.min(from, to); i <= Math.max(from, to); i++) {
+    if (i === from) moves.set(i, to);
+    else moves.set(i, from < to ? i - 1 : i + 1);
+  }
+  return { moves };
+}
 
 export const zoneId = (zone: Zone) => `zone:${zone}`;
 export const slotId = (zone: Zone, index: number) => `slot:${zone}:${index}`;
@@ -39,10 +66,19 @@ export const rowId = (passcode: number) => `row:${passcode}`;
 function insertionIndex(event: DragOverEvent | DragMoveEvent, target: DropTarget): number | undefined {
   if (target.index === undefined) return undefined;
   const over = event.over?.rect;
+  if (!over) return target.index;
+  // The pointer, where there is one: the dragged element can be much wider than a tile (a row of
+  // the Database panel), so its centre is not where the user points.
+  const start = event.activatorEvent;
   const dragged = event.active.rect.current.translated;
-  if (!over || !dragged) return target.index;
-  const centre = dragged.left + dragged.width / 2;
-  return centre > over.left + over.width / 2 ? target.index + 1 : target.index;
+  const x =
+    start && "clientX" in start && typeof start.clientX === "number"
+      ? start.clientX + event.delta.x
+      : dragged
+        ? dragged.left + dragged.width / 2
+        : undefined;
+  if (x === undefined) return target.index;
+  return x > over.left + over.width / 2 ? target.index + 1 : target.index;
 }
 
 export function previewDrop(event: DragOverEvent | DragMoveEvent, lists: DeckLists): DropPreview | null {
@@ -58,6 +94,7 @@ export function previewDrop(event: DragOverEvent | DragMoveEvent, lists: DeckLis
       refusal: null,
       same: index === source.index || index === source.index + 1,
       name: card.name,
+      from: source.index,
     };
   }
   const { zone, refusal } = canAdd(lists, card, target.zone, { moving: source.kind === "tile" });

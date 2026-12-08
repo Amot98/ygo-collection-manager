@@ -175,7 +175,7 @@ test.describe("Decks", () => {
     await expect(page.getByText("Pot de Cupidité est Interdite.")).toBeVisible();
   });
 
-  test("nothing in a zone moves while a card is dragged across it", async ({ page }) => {
+  test("a zone's tiles slide aside for a dragged card, its drop targets staying put", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1400 });
     await openApp(page, { path: "/decks/0193a3c4-0000-7000-8000-00000000d001" });
     const main = page.getByRole("region", { name: "Main deck" });
@@ -211,6 +211,16 @@ test.describe("Decks", () => {
       await page.mouse.move(x, y);
       expect(await layout()).toBe(before);
     }
+    // Over the left half of the third tile: it and those after it slide one slot on, the first
+    // two stay.
+    const third = await tiles.nth(2).boundingBox();
+    if (!third) throw new Error("not visible");
+    await page.mouse.move(third.x + 10, y, { steps: 3 });
+    const card = (i: number) => tiles.nth(i).getByRole("button");
+    await expect.poll(async () => (await card(2).boundingBox())?.x).toBeCloseTo(third.x + third.width + 3, 0);
+    expect((await card(1).boundingBox())?.x).toBeCloseTo(first.x + first.width + 3, 0);
+    expect(await layout()).toBe(before);
+    if (process.env.DRAG_SHOT) await page.screenshot({ path: process.env.DRAG_SHOT });
     await page.keyboard.press("Escape");
     await page.mouse.up();
   });

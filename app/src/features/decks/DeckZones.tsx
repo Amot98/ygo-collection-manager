@@ -11,12 +11,20 @@ import {
   TriangleAlert,
   Undo2,
 } from "lucide-react";
-import { memo, useRef, useState, type KeyboardEvent } from "react";
+import { memo, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { AttributeIcon, LevelIndicator } from "@/components/domain/chips";
 import { CardThumb } from "@/components/domain/CardThumb";
 import { Button } from "@/components/ui/button";
-import { listener, slotId, tileId, zoneId, type DragSource, type DropPreview } from "@/features/decks/dnd";
+import {
+  listener,
+  makeRoom,
+  slotId,
+  tileId,
+  zoneId,
+  type DragSource,
+  type DropPreview,
+} from "@/features/decks/dnd";
 import {
   countCopies,
   forbiddenInGenesys,
@@ -83,6 +91,22 @@ export function ZoneSection({
   const here = preview?.zone === zone && !preview.same ? preview : null;
   const title = t(`decks.zones.${zone}`);
   const tiles = useRef<(HTMLButtonElement | null)[]>([]);
+  // The grid is measured as a drag starts: tiles all have the same size and touch.
+  const grid = useRef<HTMLUListElement>(null);
+  const hasTiles = count > 0;
+  const [slot, setSlot] = useState<Slot | null>(null);
+  useLayoutEffect(() => {
+    const ul = grid.current;
+    const li = ul?.firstElementChild as HTMLElement | null | undefined;
+    if (!dragging || !ul || !li?.offsetWidth) return setSlot(null);
+    setSlot({
+      w: li.offsetWidth,
+      h: li.offsetHeight,
+      cols: Math.max(1, Math.floor((ul.clientWidth + 0.5) / li.offsetWidth)),
+    });
+  }, [dragging, view, hasTiles]);
+  const made = makeRoom(count, here);
+  const room = { ...made, extraRow: made.gap !== undefined && slot != null && count % slot.cols === 0 };
 
   return (
     <section
@@ -151,72 +175,73 @@ export function ZoneSection({
       </div>
       {view === "list" && count > 0 ? (
         <ZoneList list={list} cards={cards} title={title} />
-      ) : count === 0 && !here ? (
+      ) : count === 0 ? (
         <p className="flex h-deck-tile-h items-center justify-center rounded-md border border-dashed border-border text-body text-fg-secondary">
           {t("decks.zone.dropHere")}
         </p>
       ) : (
-        // Tiles touch, each padded by half the gap, so the pointer is always over one of them
-        // (no gap where the drop falls back to the zone's end), and the insertion mark is drawn
-        // over the padding: nothing moves while dragging, so what is under the pointer stays put.
+        // Tiles touch, each padded by half the gap, so the pointer is always over one of them (no
+        // gap where the drop falls back to the zone's end). While dragging, tiles slide aside to
+        // make room with a transform: their layout, which the drop targets are measured from, never
+        // changes, so what is under the pointer stays put.
         <ul
+          ref={grid}
           aria-label={t("decks.tile.tiles", { zone: title })}
-          className="-m-0.75 flex flex-wrap items-center"
+          className="relative -m-0.75 flex flex-wrap items-center"
+          style={room.extraRow && slot ? { paddingBottom: slot.h } : undefined} // style-check: allow a row's room
         >
-          {count === 0 && here && (
-            <li className="flex p-0.75">
-              <InsertionMark refused={Boolean(here.refusal)} />
+          {list.map((passcode, index) => {
+            const to = slot ? room.moves.get(index) : undefined;
+            const shift = to === undefined || !slot ? null : offset(slot, index, to);
+            return (
+              <Tile
+                key={`${index}-${passcode}`}
+                ref={(node) => {
+                  tiles.current[index] = node;
+                }}
+                zone={zone}
+                index={index}
+                info={cards.get(passcode) ?? null}
+                passcode={passcode}
+                lists={lists}
+                check={check}
+                owned={owned[index] ?? false}
+                cover={cover === passcode}
+                dragging={dragging}
+                shiftX={shift?.x ?? 0}
+                shiftY={shift?.y ?? 0}
+                actions={actions}
+                focusAt={(i) => tiles.current[Math.max(0, Math.min(list.length - 1, i))]?.focus()}
+              />
+            );
+          })}
+          {room.gap !== undefined && slot && (
+            <li
+              aria-hidden
+              className="absolute top-0 left-0 p-0.75"
+              style={{ transform: translate(position(slot, room.gap)) }} // style-check: allow a slot's position
+            >
+              <span className="block h-deck-tile-h w-deck-tile-w rounded-sm border-2 border-dashed border-border-active bg-primary/8" />
             </li>
           )}
-          {list.map((passcode, index) => (
-            <Tile
-              key={`${index}-${passcode}`}
-              ref={(node) => {
-                tiles.current[index] = node;
-              }}
-              zone={zone}
-              index={index}
-              info={cards.get(passcode) ?? null}
-              passcode={passcode}
-              lists={lists}
-              check={check}
-              owned={owned[index] ?? false}
-              cover={cover === passcode}
-              dragging={dragging}
-              mark={
-                !here
-                  ? null
-                  : here.index === index
-                    ? here.refusal
-                      ? "before-refused"
-                      : "before"
-                    : index === count - 1 && (here.index === undefined || here.index >= count)
-                      ? here.refusal
-                        ? "after-refused"
-                        : "after"
-                      : null
-              }
-              actions={actions}
-              focusAt={(i) => tiles.current[Math.max(0, Math.min(list.length - 1, i))]?.focus()}
-            />
-          ))}
         </ul>
       )}
     </section>
   );
 }
 
-function InsertionMark({ refused, className }: { refused: boolean; className?: string }) {
-  return (
-    <span
-      aria-hidden
-      className={cn("h-deck-tile-h w-0.75 rounded-full", refused ? "bg-error" : "bg-primary", className)}
-    />
-  );
-}
-
-/** Where a drop would land, drawn on a tile: in the gap before it, or after the last one. */
-type Mark = "before" | "before-refused" | "after" | "after-refused" | null;
+/** The size of a tile with its padding and how many fit on a row, measured as a drag starts. */
+type Slot = { w: number; h: number; cols: number };
+const position = (slot: Slot, k: number) => ({
+  x: (k % slot.cols) * slot.w,
+  y: Math.floor(k / slot.cols) * slot.h,
+});
+const offset = (slot: Slot, from: number, to: number) => {
+  const a = position(slot, from);
+  const b = position(slot, to);
+  return { x: b.x - a.x, y: b.y - a.y };
+};
+const translate = ({ x, y }: { x: number; y: number }) => `translate3d(${x}px, ${y}px, 0)`;
 
 const Tile = memo(function Tile({
   ref,
@@ -229,7 +254,8 @@ const Tile = memo(function Tile({
   owned,
   cover,
   dragging,
-  mark,
+  shiftX,
+  shiftY,
   actions,
   focusAt,
 }: {
@@ -244,7 +270,9 @@ const Tile = memo(function Tile({
   /** This card illustrates the deck. */
   cover: boolean;
   dragging: boolean;
-  mark: Mark;
+  /** How far the tile slides aside to make room for a drop, in pixels. */
+  shiftX: number;
+  shiftY: number;
   actions: ZoneActions;
   focusAt: (index: number) => void;
 }) {
@@ -305,156 +333,153 @@ const Tile = memo(function Tile({
   };
 
   return (
-    <li ref={setDropRef} className="relative flex p-0.75">
-      {mark && (
-        <InsertionMark
-          refused={mark.endsWith("refused")}
-          className={cn(
-            "absolute top-0.75",
-            mark.startsWith("before") ? "left-0 -translate-x-1/2" : "right-0 translate-x-1/2",
-          )}
-        />
-      )}
-      <PopoverPrimitive.Root open={menuOpen} onOpenChange={setMenuOpen}>
-        <PopoverPrimitive.Anchor asChild>
-          <button
-            type="button"
-            ref={(node) => {
-              ref(node);
-              setDragRef(node);
-            }}
-            aria-label={label}
-            title={name}
-            aria-haspopup="dialog"
-            aria-expanded={menuOpen}
-            {...attributes}
-            role="button"
-            onPointerDown={listener<React.PointerEvent<HTMLButtonElement>>(listeners, "onPointerDown")}
-            onKeyDown={(event) => {
-              if (event.code === "Space") listener<typeof event>(listeners, "onKeyDown")?.(event);
-              else onKeyDown(event);
-            }}
-            onClick={() => setMenuOpen(true)}
-            onContextMenu={(event) => {
-              event.preventDefault();
-              setMenuOpen(true);
-            }}
-            className={cn(
-              "relative shrink-0 cursor-grab rounded-sm",
-              isDragging && "opacity-40",
-              missing && "outline-2 outline-offset-1 outline-error outline-dashed",
-            )}
-          >
-            <span className={cn("block", missing && "opacity-42 grayscale", forbidden && "opacity-50")}>
-              <CardThumb passcode={passcode} name={name} frame={info?.card.frame ?? null} size="tile" />
-            </span>
-            {check === "normal" && info && info.card.limit < 3 && <LimitBadge limit={info.card.limit} />}
-            {cover && (
-              <span
-                aria-hidden
-                className="absolute top-1 left-1 flex size-4.5 items-center justify-center rounded-full border border-accent bg-paper text-accent-text shadow-e2"
-              >
-                <ImageIcon className="size-3" />
+    // The drop target is the slot, which stays put; only what is drawn in it slides aside.
+    <li ref={setDropRef} className="flex p-0.75">
+      <div
+        className={cn("flex", dragging && "transition-transform duration-200 ease-out")}
+        style={shiftX || shiftY ? { transform: translate({ x: shiftX, y: shiftY }) } : undefined} // style-check: allow a slide
+      >
+        <PopoverPrimitive.Root open={menuOpen} onOpenChange={setMenuOpen}>
+          <PopoverPrimitive.Anchor asChild>
+            <button
+              type="button"
+              ref={(node) => {
+                ref(node);
+                setDragRef(node);
+              }}
+              aria-label={label}
+              title={name}
+              aria-haspopup="dialog"
+              aria-expanded={menuOpen}
+              {...attributes}
+              role="button"
+              onPointerDown={listener<React.PointerEvent<HTMLButtonElement>>(listeners, "onPointerDown")}
+              onKeyDown={(event) => {
+                if (event.code === "Space") listener<typeof event>(listeners, "onKeyDown")?.(event);
+                else onKeyDown(event);
+              }}
+              onClick={() => setMenuOpen(true)}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                setMenuOpen(true);
+              }}
+              className={cn(
+                "relative shrink-0 cursor-grab rounded-sm",
+                isDragging && "opacity-40",
+                missing && "outline-2 outline-offset-1 outline-error outline-dashed",
+              )}
+            >
+              <span className={cn("block", missing && "opacity-42 grayscale", forbidden && "opacity-50")}>
+                <CardThumb passcode={passcode} name={name} frame={info?.card.frame ?? null} size="tile" />
               </span>
-            )}
-            {check === "ownership" && owned && (
-              <span className="absolute top-1 right-1 flex size-4.5 items-center justify-center rounded-full border border-success bg-paper text-success shadow-e2">
-                <Check aria-hidden className="size-3" />
-              </span>
-            )}
-            {points > 0 && (
-              <span
-                aria-hidden
-                className="absolute top-1 right-1 rounded-full border border-accent bg-paper px-1.5 font-mono text-overline text-accent-text shadow-e2"
-              >
-                {points}
-              </span>
-            )}
-            {(missing || forbidden) && (
-              <span className="absolute inset-x-0 bottom-0 rounded-b-sm bg-error py-0.5 text-center text-caption font-semibold text-error-fg">
-                {missing ? t("decks.tile.missingBand") : t("decks.tile.forbiddenBand")}
-              </span>
-            )}
-          </button>
-        </PopoverPrimitive.Anchor>
-        <PopoverPrimitive.Portal>
-          <PopoverPrimitive.Content
-            side="right"
-            align="start"
-            sideOffset={8}
-            collisionPadding={16}
-            aria-label={name}
-            className="z-50 flex w-deck-menu flex-col gap-2 rounded-md border border-border bg-surface-elevated p-2 shadow-e2"
-          >
-            {info && <CardMenuPreview info={info} lists={lists} />}
-            <div role="group" className="flex flex-col">
-              <MenuButton
-                onClick={() => {
-                  actions.moveTo(zone, index, target);
-                  setMenuOpen(false);
-                }}
-                shortcut="S"
-              >
-                <Undo2 aria-hidden className="size-4" />
-                {target === "side"
-                  ? t("decks.menu.toSide")
-                  : target === "extra"
-                    ? t("decks.menu.toExtra")
-                    : t("decks.menu.toMain")}
-              </MenuButton>
-              <MenuButton
-                onClick={() => {
-                  actions.removeAt(zone, index);
-                  setMenuOpen(false);
-                }}
-                shortcut="Suppr"
-              >
-                <Trash2 aria-hidden className="size-4" />
-                {t("decks.menu.removeOne")}
-              </MenuButton>
-              <MenuButton
-                onClick={() => {
-                  actions.setCover(cover ? null : passcode);
-                  setMenuOpen(false);
-                }}
-              >
-                <ImageIcon aria-hidden className="size-4" />
-                {cover ? t("decks.menu.uncover") : t("decks.menu.cover")}
-              </MenuButton>
-              {info && (
+              {check === "normal" && info && info.card.limit < 3 && <LimitBadge limit={info.card.limit} />}
+              {cover && (
+                <span
+                  aria-hidden
+                  className="absolute top-1 left-1 flex size-4.5 items-center justify-center rounded-full border border-accent bg-paper text-accent-text shadow-e2"
+                >
+                  <ImageIcon className="size-3" />
+                </span>
+              )}
+              {check === "ownership" && owned && (
+                <span className="absolute top-1 right-1 flex size-4.5 items-center justify-center rounded-full border border-success bg-paper text-success shadow-e2">
+                  <Check aria-hidden className="size-3" />
+                </span>
+              )}
+              {points > 0 && (
+                <span
+                  aria-hidden
+                  className="absolute top-1 right-1 rounded-full border border-accent bg-paper px-1.5 font-mono text-overline text-accent-text shadow-e2"
+                >
+                  {points}
+                </span>
+              )}
+              {(missing || forbidden) && (
+                <span className="absolute inset-x-0 bottom-0 rounded-b-sm bg-error py-0.5 text-center text-caption font-semibold text-error-fg">
+                  {missing ? t("decks.tile.missingBand") : t("decks.tile.forbiddenBand")}
+                </span>
+              )}
+            </button>
+          </PopoverPrimitive.Anchor>
+          <PopoverPrimitive.Portal>
+            <PopoverPrimitive.Content
+              side="right"
+              align="start"
+              sideOffset={8}
+              collisionPadding={16}
+              aria-label={name}
+              className="z-50 flex w-deck-menu flex-col gap-2 rounded-md border border-border bg-surface-elevated p-2 shadow-e2"
+            >
+              {info && <CardMenuPreview info={info} lists={lists} />}
+              <div role="group" className="flex flex-col">
                 <MenuButton
                   onClick={() => {
+                    actions.moveTo(zone, index, target);
                     setMenuOpen(false);
-                    actions.addToCollection(info);
+                  }}
+                  shortcut="S"
+                >
+                  <Undo2 aria-hidden className="size-4" />
+                  {target === "side"
+                    ? t("decks.menu.toSide")
+                    : target === "extra"
+                      ? t("decks.menu.toExtra")
+                      : t("decks.menu.toMain")}
+                </MenuButton>
+                <MenuButton
+                  onClick={() => {
+                    actions.removeAt(zone, index);
+                    setMenuOpen(false);
+                  }}
+                  shortcut="Suppr"
+                >
+                  <Trash2 aria-hidden className="size-4" />
+                  {t("decks.menu.removeOne")}
+                </MenuButton>
+                <MenuButton
+                  onClick={() => {
+                    actions.setCover(cover ? null : passcode);
+                    setMenuOpen(false);
                   }}
                 >
-                  <Plus aria-hidden className="size-4" />
-                  {t("decks.menu.addToCollection")}
+                  <ImageIcon aria-hidden className="size-4" />
+                  {cover ? t("decks.menu.uncover") : t("decks.menu.cover")}
                 </MenuButton>
-              )}
-              <MenuButton
-                onClick={() => {
-                  actions.showInDatabase(name);
-                  setMenuOpen(false);
-                }}
-              >
-                <Search aria-hidden className="size-4" />
-                {t("decks.menu.showInDatabase")}
-              </MenuButton>
-              <MenuButton
-                danger
-                onClick={() => {
-                  actions.removeAll(passcode);
-                  setMenuOpen(false);
-                }}
-              >
-                <Trash2 aria-hidden className="size-4" />
-                {t("decks.menu.removeAll", { count: copies })}
-              </MenuButton>
-            </div>
-          </PopoverPrimitive.Content>
-        </PopoverPrimitive.Portal>
-      </PopoverPrimitive.Root>
+                {info && (
+                  <MenuButton
+                    onClick={() => {
+                      setMenuOpen(false);
+                      actions.addToCollection(info);
+                    }}
+                  >
+                    <Plus aria-hidden className="size-4" />
+                    {t("decks.menu.addToCollection")}
+                  </MenuButton>
+                )}
+                <MenuButton
+                  onClick={() => {
+                    actions.showInDatabase(name);
+                    setMenuOpen(false);
+                  }}
+                >
+                  <Search aria-hidden className="size-4" />
+                  {t("decks.menu.showInDatabase")}
+                </MenuButton>
+                <MenuButton
+                  danger
+                  onClick={() => {
+                    actions.removeAll(passcode);
+                    setMenuOpen(false);
+                  }}
+                >
+                  <Trash2 aria-hidden className="size-4" />
+                  {t("decks.menu.removeAll", { count: copies })}
+                </MenuButton>
+              </div>
+            </PopoverPrimitive.Content>
+          </PopoverPrimitive.Portal>
+        </PopoverPrimitive.Root>
+      </div>
     </li>
   );
 });
