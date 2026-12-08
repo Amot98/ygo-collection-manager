@@ -62,12 +62,10 @@ import {
   canAdd,
   emptyLists,
   genesysReport,
-  maxCopies,
   sortZone,
   validateDeck,
   valueCents,
   ZONES,
-  countCopies,
   type CardMap,
   type DeckCardInfo,
   type Zone,
@@ -429,7 +427,6 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
   };
 
   // ── rendering ─────────────────────────────────────────────────────────────────────────────
-  const draggedCount = dragged ? countCopies(lists, dragged.info.card.passcode).total : 0;
   return (
     <DndContext
       sensors={sensors}
@@ -530,19 +527,14 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
       </div>
       <DragOverlay dropAnimation={null}>
         {dragged && (
-          <div className="flex flex-col items-start gap-1">
-            <span className="block rotate-drag rounded-sm shadow-e3 ring-2 ring-primary">
-              <CardThumb
-                passcode={dragged.info.card.passcode}
-                name={dragged.info.card.name}
-                frame={dragged.info.card.frame}
-                size="tile"
-              />
-            </span>
-            <span className="rounded-full bg-surface-elevated px-2 py-0.5 text-caption font-semibold shadow-e2">
-              {draggedCount}/{maxCopies(dragged.info.card)}
-            </span>
-          </div>
+          <span className="block rotate-drag rounded-sm shadow-e3 ring-2 ring-primary">
+            <CardThumb
+              passcode={dragged.info.card.passcode}
+              name={dragged.info.card.name}
+              frame={dragged.info.card.frame}
+              size="tile"
+            />
+          </span>
         )}
       </DragOverlay>
       {preview?.refusal && dragged && (
