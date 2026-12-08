@@ -540,7 +540,7 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
               />
             </span>
             <span className="rounded-full bg-surface-elevated px-2 py-0.5 text-caption font-semibold shadow-e2">
-              {dragged.info.card.name} · {draggedCount}/{maxCopies(dragged.info.card)}
+              {draggedCount}/{maxCopies(dragged.info.card)}
             </span>
           </div>
         )}
