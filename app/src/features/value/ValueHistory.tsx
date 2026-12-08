@@ -127,6 +127,15 @@ function ValueChart({ points }: { points: ValuePoint[] }) {
   );
   const last = plotted.length - 1;
   const lastPoint = plotted[last];
+  // The last value's label goes on the side the line does not come from: below the point when the
+  // value fell into it (if that leaves room above the dates), above otherwise. A halo in the
+  // dialog's colour keeps it readable wherever the line still passes.
+  const beforeLast = plotted[last - 1];
+  const labelBelow =
+    lastPoint != null &&
+    beforeLast != null &&
+    beforeLast.y < lastPoint.y &&
+    lastPoint.y + 24 <= CHART.height - CHART.bottom + 12;
   const shown = active == null ? null : plotted[active];
   const previous = active == null ? undefined : plotted[active - 1];
 
@@ -243,9 +252,12 @@ function ValueChart({ points }: { points: ValuePoint[] }) {
           {lastPoint && active !== last && (
             <text
               x={lastPoint.x}
-              y={lastPoint.y - 14}
+              y={labelBelow ? lastPoint.y + 24 : lastPoint.y - 14}
               textAnchor="end"
-              className="fill-accent-text text-caption font-semibold tabular-nums"
+              strokeWidth={4}
+              strokeLinejoin="round"
+              paintOrder="stroke"
+              className="fill-accent-text stroke-surface-elevated text-caption font-semibold tabular-nums"
             >
               {format.money(lastPoint.estimatedValueCents)}
             </text>
