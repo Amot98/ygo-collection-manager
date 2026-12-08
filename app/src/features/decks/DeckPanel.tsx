@@ -252,7 +252,8 @@ const PanelRow = memo(function PanelRow({
   });
 
   // The name has the whole width; below it, what matters for a deck (copies in it, banlist or
-  // Genesys points, copies owned), then the buttons.
+  // Genesys points, copies owned), the buttons always on their right: the details wrap among
+  // themselves instead of pushing the buttons to a line of their own.
   return (
     <li
       ref={setNodeRef}
@@ -277,8 +278,8 @@ const PanelRow = memo(function PanelRow({
         <span className="line-clamp-2 text-body-strong" title={card.name}>
           {card.name}
         </span>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-caption">
+        <div className="flex items-center gap-2">
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-caption *:whitespace-nowrap">
             <span
               title={t("decks.panel.inDeckTitle", { count: inDeck, max })}
               className={cn(
@@ -307,7 +308,7 @@ const PanelRow = memo(function PanelRow({
               {item.owned > 0 ? t("decks.panel.owned", { count: item.owned }) : t("decks.panel.notOwned")}
             </span>
           </span>
-          <span className="ml-auto flex gap-1">{buttons}</span>
+          <span className="flex shrink-0 gap-1">{buttons}</span>
         </div>
       </div>
     </li>
