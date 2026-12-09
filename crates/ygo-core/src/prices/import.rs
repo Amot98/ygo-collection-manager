@@ -313,6 +313,9 @@ pub(crate) fn run(
     Ok(())
 }
 
+/// A (set code, passcode) of the Database.
+type Printing = (String, u32);
+
 /// The rarity of each matched product that can be told (see [`rarity::assign`]), by product id.
 fn product_rarities(
     matched: &HashMap<u64, Matched>,
@@ -323,7 +326,7 @@ fn product_rarities(
         .iter()
         .filter_map(|(price, _)| price.id_product.map(|id| (id, cents(price.trend))))
         .collect();
-    let mut groups: HashMap<(String, u32), Vec<(u64, Option<i64>)>> = HashMap::new();
+    let mut groups: HashMap<Printing, Vec<(u64, Option<i64>)>> = HashMap::new();
     for (id, product) in matched {
         groups
             .entry((product.set_code.clone(), product.passcode))
