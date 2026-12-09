@@ -317,7 +317,13 @@ version plus récente de l'application refuse de s'ouvrir avec `DATABASE_TOO_NEW
   distincts (Commune/Parallèle, Rare, Super à Ultimate, Collector et au-delà) et chaque prix au
   moins double du précédent, le moins cher est la rareté la plus basse — **estimée** et affichée
   comme telle ; sinon aucune. Dans un même palier, le marché ne suit pas la rareté (la Super d'une
-  promotion vaut parfois plus que son Ultra). Les trois fichiers
+  promotion vaut parfois plus que son Ultra). Deux familles de sets sont connues mieux que ça, et
+  leur rareté est **certaine** : les Rarity Collection (RA01–RA05), dont Cardmarket crée les sept
+  produits d'une carte toujours dans le même ordre (Super, Ultra, Secret, Prismatic Collector's,
+  Quarter Century Secret — Starlight pour RA05 —, Platinum Secret, Prismatic Ultimate ; ordre
+  vérifié sur Cardmarket par le propriétaire), pris seulement quand la 5e, la rareté recherchée, est
+  le produit le plus cher de la carte ; et les Winner's Packs (`WI26`…), dont tous les produits
+  sont Ultra Rare. Les trois fichiers
   sont lus **en place** et en flux ; chaque emplacement est vérifié avant de démarrer ; le nouvel
   instantané est écrit en **une transaction** : tant qu'il n'est pas validé, les prix précédents
   restent les prix courants. Ce qui n'est pas rapproché est compté, jamais deviné. Un export dont
