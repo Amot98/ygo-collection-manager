@@ -291,6 +291,11 @@ version plus récente de l'application refuse de s'ouvrir avec `DATABASE_TOO_NEW
   garde ce qu'il a écrit. Un import de prix s'arrête entre deux téléchargements et entre deux
   étapes, sans rien écrire ; une fois l'étape `PRICES` commencée (l'écriture), l'arrêt est refusé
   (`IMPORT_NOT_CANCELLABLE`).
+- **Un code, plusieurs sets** : YGOPRODeck range plusieurs sets sous un même code (`SDY` est
+  « Starter Deck: Yugi » et une promotion d'une carte, `LOB` aussi sa réédition 25e anniversaire),
+  et les impressions du code sont celles de tous. Le set (`sets`, une ligne par code) prend le nom
+  et la date de celui qui a le plus de cartes, puis du plus ancien, puis du premier listé — jamais
+  du dernier lu, qui nommait `SDY` d'après la promotion et faussait le rapprochement des prix.
 - **Prix** : rien dans un export Cardmarket ne porte un passcode ni un code de set ; la seule
   jointure est le nom anglais. Deux passes : les extensions Cardmarket sont rapprochées des sets
   (par les noms de leurs produits), puis chaque produit d'une carte de ce set. Les trois fichiers
