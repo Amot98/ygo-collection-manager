@@ -2,8 +2,10 @@
 //! collection uses for its estimated value (D10).
 //!
 //! The current prices are those of the latest snapshot. A set printed at two rarities is two
-//! Cardmarket products with the same name: both are kept, and the one taken for a (set, card) is
-//! the base printing — lowest artwork version, then lowest product id, Cardmarket's own order.
+//! Cardmarket products with the same name: both are kept, each with its rarity when it can be told
+//! (`prices/rarity.rs`). A collection row takes the product of its rarity; failing that, and for a
+//! (set, card) without a rarity, the base printing — lowest artwork version, then lowest product
+//! id, Cardmarket's own order.
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::Serialize;
@@ -11,6 +13,7 @@ use specta::Type;
 
 use crate::error::{AppError, AppResult, FieldError};
 use crate::storage::Db;
+use crate::vocabulary::{CollectionRarity, DatabaseRarity};
 
 pub const PASSCODES_MAX: usize = 500;
 
@@ -35,6 +38,10 @@ pub struct PrintingPrice {
     pub version: Option<u32>,
     /// The names were equal; otherwise a tolerated near miss (« ≈ rapproché par nom »).
     pub exact_match: bool,
+    /// The product's rarity, when it can be told: Cardmarket's files do not say.
+    pub rarity: Option<DatabaseRarity>,
+    /// Told from the prices of the card's products in the set, not certain.
+    pub rarity_estimated: bool,
     pub avg_cents: Option<u32>,
     pub low_cents: Option<u32>,
     pub trend_cents: Option<u32>,
@@ -60,7 +67,7 @@ pub fn latest_snapshot(conn: &Connection) -> AppResult<Option<(i64, String)>> {
 const COLUMNS: &str =
     "p.id_product, p.passcode, p.set_code, s.name, p.product_name, p.version, p.exact_match,
     p.avg_cents, p.low_cents, p.trend_cents, p.avg1_cents, p.avg7_cents, p.avg30_cents,
-    coalesce(ps.export_created_at, ps.imported_at)";
+    coalesce(ps.export_created_at, ps.imported_at), p.rarity, p.rarity_estimated";
 const FROM: &str = "from card_prices p join price_snapshots ps on ps.id = p.snapshot_id left join sets s on s.code = p.set_code";
 
 fn read(row: &Row<'_>) -> rusqlite::Result<PrintingPrice> {
@@ -79,6 +86,8 @@ fn read(row: &Row<'_>) -> rusqlite::Result<PrintingPrice> {
         avg7_cents: row.get(11)?,
         avg30_cents: row.get(12)?,
         updated_at: row.get(13)?,
+        rarity: row.get(14)?,
+        rarity_estimated: row.get(15)?,
         history: Vec::new(),
     })
 }
@@ -163,13 +172,22 @@ pub(crate) fn best_prices_in(
 /// SQL naming the latest snapshot, for [`row_trend`].
 pub(crate) const LATEST_SNAPSHOT: &str = "(select max(id) from price_snapshots)";
 
-/// SQL for a collection row's market trend (`c` aliases `collection_cards`): its set's base
-/// printing in `snapshot` (an SQL expression: [`LATEST_SNAPSHOT`], a placeholder…).
+/// How a collection row's product is chosen among its set's: the one of its rarity (`rarity`, an
+/// SQL expression), else the base printing.
+fn row_product_order(rarity: &str) -> String {
+    format!(
+        "order by coalesce(p.rarity = {rarity}, 0) desc, (p.version is not null), p.version, p.id_product"
+    )
+}
+
+/// SQL for a collection row's market trend (`c` aliases `collection_cards`): its product (see
+/// [`row_product_order`]) in `snapshot` (an SQL expression: [`LATEST_SNAPSHOT`], a placeholder…).
 pub(crate) fn row_trend(snapshot: &str) -> String {
     format!(
         "(select p.trend_cents from card_prices p
           where p.snapshot_id = {snapshot} and p.set_code = c.set_code and p.passcode = c.passcode
-          order by (p.version is not null), p.version, p.id_product limit 1)"
+          {} limit 1)",
+        row_product_order("c.rarity")
     )
 }
 
@@ -182,15 +200,27 @@ pub struct MarketPrice {
     pub updated_at: String,
 }
 
-/// The market price of a collection row: its set's base printing.
+/// The market price of a collection row: the product of its rarity in its set, else the base
+/// printing — the price [`row_trend`] values it at.
 pub(crate) fn row_market(
     conn: &Connection,
     set_code: &str,
     passcode: u32,
+    rarity: CollectionRarity,
 ) -> AppResult<Option<MarketPrice>> {
-    Ok(best_prices_in(conn, &[passcode], Some(set_code))?
-        .into_iter()
-        .next()
+    let Some((snapshot, _)) = latest_snapshot(conn)? else {
+        return Ok(None);
+    };
+    let mut statement = conn.prepare_cached(&format!(
+        "select {COLUMNS} {FROM} where p.snapshot_id = ?1 and p.passcode = ?2 and p.set_code = ?3 {} limit 1",
+        row_product_order("?4")
+    ))?;
+    Ok(statement
+        .query_row(
+            params![snapshot, passcode, set_code.to_uppercase(), rarity],
+            read,
+        )
+        .optional()?
         .map(|p| MarketPrice {
             trend_cents: p.trend_cents,
             avg30_cents: p.avg30_cents,

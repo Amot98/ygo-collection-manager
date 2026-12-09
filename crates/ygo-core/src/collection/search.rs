@@ -355,7 +355,7 @@ fn with_market(
         .into_iter()
         .map(|card| {
             Ok(CollectionRow {
-                market: row_market(conn, &card.set, card.passcode)?,
+                market: row_market(conn, &card.set, card.passcode, card.rarity)?,
                 kind: card_kind(conn, card.passcode)?,
                 card,
             })

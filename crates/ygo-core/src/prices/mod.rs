@@ -6,6 +6,7 @@ pub mod files;
 pub mod import;
 pub mod names;
 pub mod query;
+pub mod rarity;
 pub mod resolvers;
 
 #[cfg(test)]

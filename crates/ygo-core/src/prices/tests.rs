@@ -83,6 +83,16 @@ fn database(core: &Core) {
                     printing(23893227, "011"),
                 ],
             )?;
+            // Dark Magician's second product in LOB is told apart by its price.
+            store::insert_printings(
+                tx,
+                "LOB",
+                &[PrintingKey {
+                    passcode: 46986414,
+                    number: "005".into(),
+                    rarity: DatabaseRarity::QUARTER_CENTURY_SECRET_RARE,
+                }],
+            )?;
             store::insert_printings(tx, "SDY", &[printing(46986414, "006")])?;
             Ok(())
         })
@@ -252,6 +262,19 @@ fn matches_expansions_then_singles_then_prices_and_drops_the_rest() {
         "newest set first, base printing first"
     );
     assert_eq!(prices[1].avg30_cents, Some(230));
+    let rarities: Vec<_> = prices
+        .iter()
+        .map(|p| (p.rarity, p.rarity_estimated))
+        .collect();
+    assert_eq!(
+        rarities,
+        [
+            (Some(DatabaseRarity::ULTRA_RARE), false),
+            (Some(DatabaseRarity::ULTRA_RARE), true),
+            (Some(DatabaseRarity::QUARTER_CENTURY_SECRET_RARE), true)
+        ],
+        "one product for one rarity: certain; two far apart in price: estimated"
+    );
     assert_eq!(
         prices[1].updated_at, "2026-10-14T00:53:33.000000Z",
         "the export's own date"
@@ -301,30 +324,47 @@ fn each_import_is_a_snapshot_and_history_follows_a_product() {
 #[test]
 fn the_collection_is_valued_at_market_where_priced() {
     let (dir, core) = setup();
-    let owned = |set: &str, passcode: u32, quantity: u32, price_cents: u32| UpsertCard {
-        passcode,
-        name: "x".into(),
-        language: Language::EN,
-        quantity,
-        set: set.into(),
-        rarity: CollectionRarity::ULTRA_RARE,
-        first_edition: false,
-        condition: Condition::NM,
-        archetype: None,
-        price_cents,
-        comment: None,
+    let of_rarity =
+        |set: &str, passcode: u32, quantity: u32, price_cents: u32, rarity| UpsertCard {
+            passcode,
+            name: "x".into(),
+            language: Language::EN,
+            quantity,
+            set: set.into(),
+            rarity,
+            first_edition: false,
+            condition: Condition::NM,
+            archetype: None,
+            price_cents,
+            comment: None,
+        };
+    let owned = |set: &str, passcode: u32, quantity: u32, price_cents: u32| {
+        of_rarity(
+            set,
+            passcode,
+            quantity,
+            price_cents,
+            CollectionRarity::ULTRA_RARE,
+        )
     };
     cards::add_cards(
         core.db(),
         vec![
             owned("LOB", 46986414, 2, 100),
             owned("XYZ", 46986414, 1, 700),
+            of_rarity(
+                "LOB",
+                46986414,
+                1,
+                300,
+                CollectionRarity::QUARTER_CENTURY_SECRET_RARE,
+            ),
         ],
     )
     .unwrap();
     assert_eq!(
         cards::summary(core.db()).unwrap().estimated_value_cents,
-        900,
+        1200,
         "no prices yet: the user's own"
     );
 
@@ -336,7 +376,8 @@ fn the_collection_is_valued_at_market_where_priced() {
             summary.estimated_value_cents,
             summary.priced_rows
         ),
-        (900, 2 * 250 + 700, 1)
+        (1200, 2 * 250 + 999 + 700, 2),
+        "each row at its rarity's product"
     );
     assert_eq!(
         summary.prices_updated_at.as_deref(),
@@ -354,9 +395,20 @@ fn the_collection_is_valued_at_market_where_priced() {
         },
     )
     .unwrap();
-    assert_eq!(page.estimated_value_cents, 1200);
+    assert_eq!(page.estimated_value_cents, 2199);
+    let market = |rarity| {
+        page.items
+            .iter()
+            .find(|r| r.set == "LOB" && r.rarity == rarity)
+            .and_then(|r| r.market.as_ref())
+            .and_then(|m| m.trend_cents)
+    };
+    assert_eq!(market(CollectionRarity::ULTRA_RARE), Some(250));
+    assert_eq!(
+        market(CollectionRarity::QUARTER_CENTURY_SECRET_RARE),
+        Some(999)
+    );
     let lob = page.items.iter().find(|r| r.set == "LOB").unwrap();
-    assert_eq!(lob.market.as_ref().and_then(|m| m.trend_cents), Some(250));
     assert_eq!(lob.kind.as_ref().map(|k| k.frame), Some(Frame::EFFECT));
     assert!(
         page.items

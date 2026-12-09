@@ -717,6 +717,14 @@ function PricesPanel({ passcode }: { passcode: number }) {
                 {row.version != null && (
                   <span className="text-caption text-fg-secondary"> · V{row.version}</span>
                 )}
+                {row.rarity && (
+                  <span className="ml-2 inline-flex items-center gap-2 align-middle">
+                    <RarityName rarity={row.rarity} />
+                    {row.rarityEstimated && (
+                      <span className="text-caption text-fg-secondary">{t("database.rarityEstimated")}</span>
+                    )}
+                  </span>
+                )}
                 {!row.exactMatch && (
                   <span className="ml-2 text-caption text-warning">{t("database.approximate")}</span>
                 )}

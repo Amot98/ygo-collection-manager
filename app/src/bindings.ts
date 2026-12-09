@@ -1323,6 +1323,10 @@ export type PrintingPrice_Deserialize = {
 	version?: number | null,
 	/**  The names were equal; otherwise a tolerated near miss (« ≈ rapproché par nom »). */
 	exactMatch: boolean,
+	/**  The product's rarity, when it can be told: Cardmarket's files do not say. */
+	rarity?: DatabaseRarity | null,
+	/**  Told from the prices of the card's products in the set, not certain. */
+	rarityEstimated: boolean,
 	avgCents?: number | null,
 	lowCents?: number | null,
 	trendCents?: number | null,
@@ -1345,6 +1349,10 @@ export type PrintingPrice_Serialize = {
 	version: number | null,
 	/**  The names were equal; otherwise a tolerated near miss (« ≈ rapproché par nom »). */
 	exactMatch: boolean,
+	/**  The product's rarity, when it can be told: Cardmarket's files do not say. */
+	rarity: DatabaseRarity | null,
+	/**  Told from the prices of the card's products in the set, not certain. */
+	rarityEstimated: boolean,
 	avgCents: number | null,
 	lowCents: number | null,
 	trendCents: number | null,

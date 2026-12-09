@@ -4,6 +4,7 @@
  * recognition by name for the import's three slots.
  */
 import type {
+  DatabaseRarity,
   MarketPrice_Serialize as MarketPrice,
   PriceFileInfo_Serialize as PriceFileInfo,
   PriceFileKind,
@@ -117,6 +118,8 @@ export class FakePrices {
       productName: card.name,
       version: null,
       exactMatch: card.passcode !== 27204311,
+      rarity: rarity as DatabaseRarity,
+      rarityEstimated: index === 1,
       avgCents: trend(latest),
       lowCents: Math.round(trend(latest) * 0.6),
       trendCents: trend(latest),

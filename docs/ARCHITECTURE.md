@@ -16,12 +16,12 @@ Ce document décrit comment l'application est construite et pourquoi. Il complè
 | D7 | Installation | Installeur NSIS **par utilisateur** (sans administrateur), identifiant `app.ygo.desktop` |
 | D8 | Mises à jour | **`tauri-plugin-updater`** : manifeste et installeurs signés sur GitHub Releases, installation seulement quand l'utilisateur clique ; désactivable |
 | D9 | Tests | Cœur testé par `cargo test` ; interface testée sur un cœur simulé (composants, écrans, accessibilité, captures) ; smoke tests sur le binaire réel |
-| D10 | Valeur estimée | **Σ quantité × tendance Cardmarket** de l'impression `(set, passcode)` dans le dernier instantané — impression de base (plus petite `version`, puis plus petit `idProduct`) ; sans prix, le prix saisi. La rareté n'intervient pas : l'export Cardmarket ne la porte pas. La valeur déclarée (Σ prix saisi) reste affichée |
+| D10 | Valeur estimée | **Σ quantité × tendance Cardmarket** de l'impression `(set, passcode)` dans le dernier instantané — le produit de la rareté de la ligne quand elle est connue (`prices/rarity.rs`), sinon l'impression de base (plus petite `version`, puis plus petit `idProduct`) ; sans prix, le prix saisi. L'export Cardmarket ne porte pas la rareté : elle est déduite des impressions de la Database (voir « Prix »). La valeur déclarée (Σ prix saisi) reste affichée |
 | D11 | Historique des prix | Chaque import Cardmarket est un **instantané daté** ; les 12 derniers sont gardés. La sparkline relie les tendances d'une impression d'un instantané à l'autre, plus `avg30 → avg7 → avg1 → trend` du dernier |
 | D12 | Plateformes | **Windows d'abord** ; macOS et Linux compilent, sans installeur pour l'instant |
 | D13 | Distribution | Pas de CI : `scripts/release.ps1` vérifie tout, construit, signe et publie sur **GitHub Releases** (`Amot98/ygo-collection-manager`, public) |
 | D14 | Sauvegarde | **Automatique, en CSV, dans un dossier choisi** (`backup.rs`) : `ygo-collection.csv` réécrit quand le contenu change (empreinte du CSV, vérifiée toutes les 30 s par un fil du cœur et à la fermeture), plus une copie datée par jour (`ygo-collection-AAAA-MM-JJ.csv`, 7 gardées). Pas de réseau ni de compte : un dossier synchronisé (Google Drive, OneDrive…) met la copie en ligne. La base elle-même n'y est jamais copiée (un client de synchronisation qui envoie un SQLite en cours d'écriture peut le corrompre) |
-| D15 | Évolution de la valeur | **Les lignes d'aujourd'hui, au prix de chaque instantané gardé** (`collection/value.rs`) : un point par instantané (D11), daté de l'export, calculé comme D10 (tendance de l'impression de base, sinon le prix saisi) sur les lignes que la recherche et les filtres trouvent. La courbe montre ce que le marché a fait de ce que l'on possède, pas les ajouts ni les retraits ; elle ne remonte pas plus loin que les 12 instantanés gardés. Rien n'est enregistré : tout se déduit de `card_prices` |
+| D15 | Évolution de la valeur | **Les lignes d'aujourd'hui, au prix de chaque instantané gardé** (`collection/value.rs`) : un point par instantané (D11), daté de l'export, calculé comme D10 (tendance du produit de la rareté, sinon de l'impression de base, sinon le prix saisi ; les instantanés antérieurs à la 1.4.2 n'ont pas de rareté) sur les lignes que la recherche et les filtres trouvent. La courbe montre ce que le marché a fait de ce que l'on possède, pas les ajouts ni les retraits ; elle ne remonte pas plus loin que les 12 instantanés gardés. Rien n'est enregistré : tout se déduit de `card_prices` |
 | D16 | Complétion des sets | **Une carte d'un set est possédée dès qu'un exemplaire trouvé porte ce set et ce passcode**, quelles que soient la rareté et le numéro (`collection/completion.rs`). Les cartes d'un set sont les passcodes distincts de `set_cards` ; seuls les sets dont on possède au moins une carte sont listés, les plus avancés d'abord, puis les plus récents. Les exemplaires comptés sont ceux que la recherche et les filtres trouvent (« complet en FR », « en 1re édition »…) ; un exemplaire sous un code de set inconnu, ou d'une carte que la Database n'imprime pas dans ce set, ne compte pas. Coût pour compléter : Σ, sur les cartes manquantes, de la tendance la plus basse de leurs impressions dans le set (dernier instantané) ; les cartes sans prix sont comptées à part |
 | D17 | Prix téléchargés | **Les trois fichiers du catalogue public de Cardmarket** (`downloads.s3.cardmarket.com/productCatalog`, jeu 3) sont téléchargés par le cœur (`prices/download.rs`, étape `DOWNLOAD`, ≈ 30 Mo, délai et taille plafonnés comme pour la Database), dans un dossier à eux du répertoire temporaire du système, supprimé quand la tâche se termine ; puis importés comme des fichiers choisis. Rien n'est écrit dans `~/.ygo` hors l'instantané. L'import de fichiers choisis reste possible. `YGO_UPSTREAM_BASE` sert le catalogue sous `{base}/cardmarket` |
 | D18 | Statistiques de la collection | **Les exemplaires trouvés, répartis par rareté, langue, état, set et archétype** (`collection/breakdown.rs`), chaque part comptée en exemplaires (Σ quantité), en lignes et en valeur estimée (Σ quantité × tendance du dernier instantané, le prix saisi à défaut, D10) — la même valeur que la bande de stats, si bien que les parts d'une dimension s'additionnent à elle. Raretés, langues et états dans l'ordre de leur vocabulaire ; sets et archétypes les plus gros d'abord (les lignes sans archétype à part). Les lignes sont lues une fois et comptées en Rust : cinq `group by` évalueraient cinq fois la tendance de chaque ligne. Le graphique de chaque statistique (barres, histogramme, camembert) est une préférence (`Settings.statsCharts`), exportée et importée avec les autres |
@@ -121,7 +121,8 @@ Migrations dans `crates/ygo-core/src/storage/migrations/`, en ajout seulement : 
 (base), `V2__change_fields.sql` (champs modifiés par un changement), `V3__…` (nettoyage de
 la Database et des raretés), `V4__rename_catalogue_to_database.sql` (le catalogue devient la
 Database : table `database_imports`, portées des filtres enregistrés `COLLECTION` et `DATABASE`),
-`V5__decks_and_genesys.sql` (decks, points Genesys, `cards.pendulum`).
+`V5__decks_and_genesys.sql` (decks, points Genesys, `cards.pendulum`), `V6__price_rarity.sql`
+(rareté des produits Cardmarket).
 
 Connexion : `journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`, `synchronous=NORMAL`.
 Fonction SQL `fold(text)` enregistrée sur chaque connexion (minuscules + suppression des
@@ -240,6 +241,7 @@ create table card_prices (
   id_expansion integer not null, product_name text not null, version integer,
   exact_match integer not null, avg_cents integer, low_cents integer, trend_cents integer,
   avg1_cents integer, avg7_cents integer, avg30_cents integer,
+  rarity text, rarity_estimated integer not null default 0,   -- V6
   primary key (snapshot_id, id_product)
 );
 create index idx_card_prices_set_passcode on card_prices (snapshot_id, set_code, passcode);
@@ -308,7 +310,14 @@ version plus récente de l'application refuse de s'ouvrir avec `DATABASE_TOO_NEW
   ressemblent par hasard. Les produits d'une extension sans set sont comptés à part (`noSet` :
   surtout des éditions asiatiques que la Database ne connaît pas) des vrais échecs (`unmatched`),
   et l'étape `PRICES` compte les impressions de la Database couvertes (`covered`, `uncovered`),
-  la mesure qui compte pour la collection. Les trois fichiers
+  la mesure qui compte pour la collection. **La rareté d'un produit** (l'export ne la porte pas :
+  un set qui imprime une carte à deux raretés, ce sont deux produits du même nom) est lue dans les
+  impressions de la Database (`prices/rarity.rs`) : un produit pour une rareté, elle est
+  **certaine** ; autant de produits que de raretés, tous avec un prix, des raretés de paliers
+  distincts (Commune/Parallèle, Rare, Super à Ultimate, Collector et au-delà) et chaque prix au
+  moins double du précédent, le moins cher est la rareté la plus basse — **estimée** et affichée
+  comme telle ; sinon aucune. Dans un même palier, le marché ne suit pas la rareté (la Super d'une
+  promotion vaut parfois plus que son Ultra). Les trois fichiers
   sont lus **en place** et en flux ; chaque emplacement est vérifié avant de démarrer ; le nouvel
   instantané est écrit en **une transaction** : tant qu'il n'est pas validé, les prix précédents
   restent les prix courants. Ce qui n'est pas rapproché est compté, jamais deviné. Un export dont

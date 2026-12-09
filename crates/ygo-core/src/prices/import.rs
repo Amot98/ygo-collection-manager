@@ -17,11 +17,12 @@ use specta::Type;
 use crate::imports::job::{self, ImportJob, Job, Stop};
 use crate::prices::files::{self, PriceFileKind, PriceRow, Product, SINGLE};
 use crate::prices::names;
+use crate::prices::rarity::{self, ProductRarity};
 use crate::prices::resolvers::{
     CardNameResolver, ContentResolver, ExpansionResolver, NAME_CONTENT_MIN,
 };
 use crate::storage::Db;
-use crate::vocabulary::{ImportKind, ImportStage};
+use crate::vocabulary::{DatabaseRarity, ImportKind, ImportStage};
 use crate::{AppResult, Core, now, timestamp};
 
 pub const SNAPSHOTS_KEPT: i64 = 12;
@@ -107,6 +108,22 @@ pub(crate) fn run(
             by_set.entry(set).or_default().insert(passcode, name);
         }
         Ok(by_set)
+    })?;
+    let rarities: HashMap<(String, u32), Vec<DatabaseRarity>> = db.read(|conn| {
+        let mut statement =
+            conn.prepare("select distinct set_code, passcode, rarity from set_cards")?;
+        let mut by_printing: HashMap<(String, u32), Vec<DatabaseRarity>> = HashMap::new();
+        for row in statement.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, u32>(1)?,
+                row.get::<_, DatabaseRarity>(2)?,
+            ))
+        })? {
+            let (set, passcode, rarity) = row?;
+            by_printing.entry((set, passcode)).or_default().push(rarity);
+        }
+        Ok(by_printing)
     })?;
     let mut sealed_names: HashMap<u32, Vec<String>> = HashMap::new();
     let mut non_tcg: HashSet<u32> = HashSet::new();
@@ -197,6 +214,7 @@ pub(crate) fn run(
     })
     .map_err(|e| Stop::Failed(format!("Price guide file: {e}")))?;
     let export_created_at = created_at.as_deref().and_then(parse_created_at);
+    let rarity_of = product_rarities(&matched, &rows, &rarities);
     let written = rows.len() as u32;
     let unmatched = job
         .snapshot()
@@ -237,13 +255,15 @@ pub(crate) fn run(
         let mut insert = tx.prepare_cached(
             "insert or replace into card_prices
                (snapshot_id, id_product, passcode, set_code, id_expansion, product_name, version, exact_match,
-                avg_cents, low_cents, trend_cents, avg1_cents, avg7_cents, avg30_cents)
-             values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+                avg_cents, low_cents, trend_cents, avg1_cents, avg7_cents, avg30_cents, rarity, rarity_estimated)
+             values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
         )?;
         for (price, product) in &rows {
+            let id = price.id_product.unwrap_or_default();
+            let rarity = rarity_of.get(&id);
             insert.execute(params![
                 snapshot,
-                price.id_product.unwrap_or_default() as i64,
+                id as i64,
                 product.passcode,
                 product.set_code,
                 product.id_expansion,
@@ -255,7 +275,9 @@ pub(crate) fn run(
                 cents(price.trend),
                 cents(price.avg1),
                 cents(price.avg7),
-                cents(price.avg30)
+                cents(price.avg30),
+                rarity.map(|r| r.rarity),
+                rarity.is_some_and(|r| r.estimated)
             ])?;
         }
         tx.execute("delete from price_snapshots where id <= ?1", [snapshot - SNAPSHOTS_KEPT])?;
@@ -289,6 +311,38 @@ pub(crate) fn run(
         (printings - covered) as u32,
     );
     Ok(())
+}
+
+/// The rarity of each matched product that can be told (see [`rarity::assign`]), by product id.
+fn product_rarities(
+    matched: &HashMap<u64, Matched>,
+    rows: &[(PriceRow, &Matched)],
+    rarities: &HashMap<(String, u32), Vec<DatabaseRarity>>,
+) -> HashMap<u64, ProductRarity> {
+    let trends: HashMap<u64, Option<i64>> = rows
+        .iter()
+        .filter_map(|(price, _)| price.id_product.map(|id| (id, cents(price.trend))))
+        .collect();
+    let mut groups: HashMap<(String, u32), Vec<(u64, Option<i64>)>> = HashMap::new();
+    for (id, product) in matched {
+        groups
+            .entry((product.set_code.clone(), product.passcode))
+            .or_default()
+            .push((*id, trends.get(id).copied().flatten()));
+    }
+    let mut out = HashMap::new();
+    for (printing, mut products) in groups {
+        let Some(known) = rarities.get(&printing) else {
+            continue;
+        };
+        products.sort();
+        for ((id, _), found) in products.iter().zip(rarity::assign(&products, known)) {
+            if let Some(found) = found {
+                out.insert(*id, found);
+            }
+        }
+    }
+    out
 }
 
 /// Each expansion's set: by name when its sealed products name one and its cards agree, else by

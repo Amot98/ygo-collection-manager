@@ -468,6 +468,7 @@ const fr = {
     avg30: "Moy. 30 j",
     history: "Évolution",
     approximate: "≈ rapproché par nom",
+    rarityEstimated: "≈ rareté estimée d'après le prix",
     noPrices: "Pas de prix Cardmarket pour cette carte.",
     sparkline: "Tendance de {{from}} à {{to}}",
   },

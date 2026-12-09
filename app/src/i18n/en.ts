@@ -464,6 +464,7 @@ const en: Messages = {
     avg30: "Avg. 30 d",
     history: "Change",
     approximate: "≈ matched by name",
+    rarityEstimated: "≈ rarity estimated from the price",
     noPrices: "No Cardmarket price for this card.",
     sparkline: "Trend from {{from}} to {{to}}",
   },

@@ -64,7 +64,7 @@ champs sont en `camelCase` côté TypeScript.
 | `get_collection_value_history` | `q?, filters: CollectionFilters` | `{ at, estimatedValueCents, pricedRows }[]`, un par instantané gardé, le plus ancien export d'abord (D15) ; vide sans import de prix ou quand le texte ne peut rien trouver | |
 | `get_set_completion` | `q?, filters: CollectionFilters` | `{ code, name, releaseDate?, total, owned, missingCostCents, missingUnpriced }[]`, les sets les plus avancés d'abord (D16) ; vide quand le texte ne peut rien trouver | |
 | `get_collection_breakdown` | `q?, filters: CollectionFilters` | `{ total: Tally, rarities: { rarity, …Tally }[], languages: { language, …Tally }[], conditions: { condition, …Tally }[], sets: { code, name?, …Tally }[], archetypes: { archetype?, …Tally }[] }` avec `Tally = { copies, rows, valueCents }` (D18) ; listes vides quand rien ne correspond | |
-| `search_collection` | `{ q?, page, pageSize, sort: Sort<CollectionSortField>[], filters: CollectionFilters }` | `Page<CollectionRow> & { totalCards, declaredValueCents, estimatedValueCents }` — `CollectionRow` = `CollectionCard` + `market?: { trendCents, avg30Cents, exactMatch, updatedAt }` + `kind?: { frame, cardType?, subtypes }` (absent quand la Database ne connaît pas le passcode) | VALIDATION |
+| `search_collection` | `{ q?, page, pageSize, sort: Sort<CollectionSortField>[], filters: CollectionFilters }` | `Page<CollectionRow> & { totalCards, declaredValueCents, estimatedValueCents }` — `CollectionRow` = `CollectionCard` + `market?: { trendCents, avg30Cents, exactMatch, updatedAt }` (le produit de la rareté de la ligne, sinon l'impression de base) + `kind?: { frame, cardType?, subtypes }` (absent quand la Database ne connaît pas le passcode) | VALIDATION |
 | `add_card` | `UpsertCard` | `{ id, merged: boolean, quantity }` (le toast peut dire « quantité portée à 3 ») | VALIDATION |
 | `add_cards` | `UpsertCard[]` (1–500) | `{ ids: string[], merged: number }` | VALIDATION (`cards[2].priceCents`) |
 | `update_card` | `{ id, expectedVersion, card: UpsertCard }` | `CollectionCard` | NOT_FOUND, CONFLICT_PRINTING (`fields[0].value` = id en conflit), STALE_VERSION, VALIDATION |
@@ -185,7 +185,9 @@ Les decks ne passent pas par le journal (`get_history`).
 | `get_best_prices` | `passcodes (1–500), setCode?` | `PrintingPrice[]` dans l'ordre demandé : impression de base dans le set, sinon la moins chère |
 
 `PrintingPrice = { idProduct, passcode, setCode, setName?, productName, version?, exactMatch,
-avgCents?, lowCents?, trendCents?, avg1Cents?, avg7Cents?, avg30Cents?, updatedAt, history }`.
+rarity?, rarityEstimated, avgCents?, lowCents?, trendCents?, avg1Cents?, avg7Cents?, avg30Cents?,
+updatedAt, history }` — `rarity` absente quand elle ne peut pas être déduite, `rarityEstimated`
+quand elle l'est d'après les prix (ARCHITECTURE, « Prix »).
 « Impression de base » : plus petite `version` (absente d'abord), puis plus petit `idProduct`.
 
 ### Imports
