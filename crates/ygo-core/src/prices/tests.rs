@@ -13,9 +13,9 @@ use crate::database::store;
 use crate::database::upstream::Upstream;
 use crate::error::ErrorCode;
 use crate::imports::job::ImportJob;
-use crate::prices::download;
 use crate::prices::import::{self, PriceImportRequest, SNAPSHOTS_KEPT};
 use crate::prices::query;
+use crate::prices::{choices, download};
 use crate::test_server::Server;
 use crate::vocabulary::{
     CollectionRarity, Condition, DatabaseRarity, Frame, ImportStage, ImportStatus, Language,
@@ -872,4 +872,85 @@ fn a_file_in_the_wrong_slot_is_refused_before_anything_runs() {
         ("singles", Some("nonSingles"))
     );
     assert!(core.imports.jobs.list(None).is_empty());
+}
+
+#[test]
+fn a_rarity_chosen_by_the_user_wins_and_values_the_collection() {
+    let (dir, core) = setup();
+    run(&core, &export(dir.path(), "a", 2.5));
+    cards::add_cards(
+        core.db(),
+        vec![UpsertCard {
+            passcode: 46986414,
+            name: "x".into(),
+            language: Language::EN,
+            quantity: 1,
+            set: "LOB".into(),
+            rarity: CollectionRarity::QUARTER_CENTURY_SECRET_RARE,
+            first_edition: false,
+            condition: Condition::NM,
+            archetype: None,
+            price_cents: 0,
+            comment: None,
+        }],
+    )
+    .unwrap();
+    let in_lob = |core: &Core| -> Vec<(u32, Option<DatabaseRarity>, bool, bool)> {
+        query::card_prices(core.db(), 46986414)
+            .unwrap()
+            .into_iter()
+            .filter(|p| p.set_code == "LOB")
+            .map(|p| (p.id_product, p.rarity, p.rarity_estimated, p.rarity_chosen))
+            .collect()
+    };
+    let value = |core: &Core| cards::summary(core.db()).unwrap().estimated_value_cents;
+    assert_eq!(
+        value(&core),
+        999,
+        "the import's estimate: 101 is the Quarter Century"
+    );
+
+    // The user says 100 is the Quarter Century: 101 loses the import's guess.
+    choices::choose_rarity(
+        core.db(),
+        100,
+        Some(DatabaseRarity::QUARTER_CENTURY_SECRET_RARE),
+    )
+    .unwrap();
+    assert_eq!(
+        in_lob(&core),
+        [
+            (
+                100,
+                Some(DatabaseRarity::QUARTER_CENTURY_SECRET_RARE),
+                false,
+                true
+            ),
+            (101, None, false, false)
+        ]
+    );
+    assert_eq!(value(&core), 250);
+    let lob = query::card_prices(core.db(), 46986414).unwrap();
+    assert_eq!(
+        lob[1].set_rarities,
+        [
+            DatabaseRarity::ULTRA_RARE,
+            DatabaseRarity::QUARTER_CENTURY_SECRET_RARE
+        ],
+        "what can be chosen"
+    );
+
+    // Kept by the next import.
+    run(&core, &export(dir.path(), "b", 2.5));
+    assert_eq!(value(&core), 250);
+
+    let refused =
+        choices::choose_rarity(core.db(), 100, Some(DatabaseRarity::SECRET_RARE)).unwrap_err();
+    assert_eq!(refused.code, ErrorCode::Validation);
+    let unknown =
+        choices::choose_rarity(core.db(), 4242, Some(DatabaseRarity::ULTRA_RARE)).unwrap_err();
+    assert_eq!(unknown.code, ErrorCode::NotFound);
+
+    choices::choose_rarity(core.db(), 100, None).unwrap();
+    assert_eq!(value(&core), 999, "given back to the import");
 }

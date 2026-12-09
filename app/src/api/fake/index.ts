@@ -386,6 +386,7 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     downloadPrices: () => call(() => database.downloadPrices({ fail: scenario === "import-failing" }), write),
     getCardPrices: (passcode) => call(() => database.prices.cardPrices(passcode)),
     getBestPrices: (passcodes, setCode) => call(() => database.prices.best(passcodes, setCode)),
+    choosePriceRarity: (idProduct, rarity) => call(() => database.prices.choose(idProduct, rarity), write),
 
     // `update-available` offers 1.1.0; installing downloads in four steps, then « restarts »
     // (sets `window.__ygoUpdated`, which the browser tests read).

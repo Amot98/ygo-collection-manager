@@ -122,7 +122,7 @@ Migrations dans `crates/ygo-core/src/storage/migrations/`, en ajout seulement : 
 la Database et des raretés), `V4__rename_catalogue_to_database.sql` (le catalogue devient la
 Database : table `database_imports`, portées des filtres enregistrés `COLLECTION` et `DATABASE`),
 `V5__decks_and_genesys.sql` (decks, points Genesys, `cards.pendulum`), `V6__price_rarity.sql`
-(rareté des produits Cardmarket).
+(rareté des produits Cardmarket), `V7__price_rarity_choices.sql` (rareté choisie par l'utilisateur).
 
 Connexion : `journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`, `synchronous=NORMAL`.
 Fonction SQL `fold(text)` enregistrée sur chaque connexion (minuscules + suppression des
@@ -246,6 +246,9 @@ create table card_prices (
 );
 create index idx_card_prices_set_passcode on card_prices (snapshot_id, set_code, passcode);
 create index idx_card_prices_passcode on card_prices (snapshot_id, passcode);
+create table price_rarity_choices (                          -- V7 : la rareté choisie par l'utilisateur
+  id_product integer primary key, rarity text not null, chosen_at text not null
+);
 
 create table settings (key text primary key, value_json text not null);
 ```
@@ -323,7 +326,13 @@ version plus récente de l'application refuse de s'ouvrir avec `DATABASE_TOO_NEW
   Quarter Century Secret — Starlight pour RA05 —, Platinum Secret, Prismatic Ultimate ; ordre
   vérifié sur Cardmarket par le propriétaire), pris seulement quand la 5e, la rareté recherchée, est
   le produit le plus cher de la carte ; et les Winner's Packs (`WI26`…), dont tous les produits
-  sont Ultra Rare. Les trois fichiers
+  sont Ultra Rare. Là où rien ne la dit (quatre produits pour une seule rareté connue, comme le
+  Dragon à Trois Cornes de RA05), **l'utilisateur la choisit** (`prices/choices.rs`,
+  `price_rarity_choices`) parmi les raretés que la Database connaît pour la carte dans le set :
+  son choix passe avant celui de l'import, s'applique tout de suite à tous les instantanés (il est
+  lu, pas recopié) et survit aux imports, l'identifiant d'un produit Cardmarket ne changeant pas ;
+  la même rareté devinée par l'import sur un autre produit de la carte est alors oubliée. Hors
+  journal, comme les decks : il ne change aucun exemplaire, seulement le prix qui le valorise. Les trois fichiers
   sont lus **en place** et en flux ; chaque emplacement est vérifié avant de démarrer ; le nouvel
   instantané est écrit en **une transaction** : tant qu'il n'est pas validé, les prix précédents
   restent les prix courants. Ce qui n'est pas rapproché est compté, jamais deviné. Un export dont

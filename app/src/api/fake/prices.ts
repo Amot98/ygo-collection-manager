@@ -23,6 +23,8 @@ const RARITY_FACTOR: Record<string, number> = { COMMON: 0.2, RARE: 0.6, SUPER_RA
 
 export class FakePrices {
   private snapshots: string[];
+  /** The rarities the user chose, by product id (`choose_price_rarity`). */
+  private readonly chosen = new Map<number, DatabaseRarity>();
 
   constructor(
     private readonly cards: () => FakeDatabaseCard[],
@@ -87,6 +89,29 @@ export class FakePrices {
       : null;
   }
 
+  /** The user's rarity for a product, refused when the Database does not print the card so. */
+  choose(idProduct: number, rarity: DatabaseRarity | null): null {
+    if (rarity === null) {
+      this.chosen.delete(idProduct);
+      return null;
+    }
+    const product = this.cards()
+      .flatMap((card) => this.cardPrices(card.passcode))
+      .find((price) => price.idProduct === idProduct);
+    if (!product) {
+      throw new CoreError({ code: "NOT_FOUND", message: `No priced product ${idProduct}`, fields: [] });
+    }
+    if (!product.setRarities.includes(rarity)) {
+      throw new CoreError({
+        code: "VALIDATION",
+        message: `The Database does not print this card at ${rarity} in ${product.setCode}`,
+        fields: [{ path: "rarity", code: "unknown_value", value: rarity }],
+      });
+    }
+    this.chosen.set(idProduct, rarity);
+    return null;
+  }
+
   inspect(path: string): PriceFileInfo {
     const name = path.toLowerCase();
     const kind: PriceFileKind | null = name.includes("price_guide")
@@ -110,16 +135,23 @@ export class FakePrices {
     const base = ((card.passcode % 997) + 25) * (RARITY_FACTOR[rarity] ?? 4);
     const trend = (snapshot: number) => Math.round(base * (1 + 0.08 * snapshot - 0.03 * index));
     const latest = this.snapshots.length - 1;
+    const idProduct = (card.passcode % 1_000_000) + index;
+    const chosen = this.chosen.get(idProduct);
+    const setRarities = [
+      ...new Set(card.printings.filter(([set]) => set === setCode).map(([, , r]) => r as DatabaseRarity)),
+    ];
     return {
-      idProduct: (card.passcode % 1_000_000) + index,
+      idProduct,
       passcode: card.passcode,
       setCode,
       setName: this.sets().find((s) => s.code === setCode)?.name ?? null,
       productName: card.name,
       version: null,
       exactMatch: card.passcode !== 27204311,
-      rarity: rarity as DatabaseRarity,
-      rarityEstimated: index === 1,
+      rarity: chosen ?? (rarity as DatabaseRarity),
+      rarityEstimated: chosen === undefined && index === 1,
+      rarityChosen: chosen !== undefined,
+      setRarities,
       avgCents: trend(latest),
       lowCents: Math.round(trend(latest) * 0.6),
       trendCents: trend(latest),

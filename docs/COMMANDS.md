@@ -183,11 +183,14 @@ Les decks ne passent pas par le journal (`get_history`).
 |---|---|---|
 | `get_card_prices` | `passcode` | `PrintingPrice[]`, set le plus récent d'abord, impression de base d'abord ; chacun avec `history: { at, trendCents }[]` sur les instantanés gardés (D11) |
 | `get_best_prices` | `passcodes (1–500), setCode?` | `PrintingPrice[]` dans l'ordre demandé : impression de base dans le set, sinon la moins chère |
+| `choose_price_rarity` | `idProduct, rarity?` | `null` — la rareté d'un produit du dernier instantané, choisie par l'utilisateur ; absente : rendue à l'import. NOT_FOUND (`idProduct` `unknown`) si le produit n'a pas de prix, VALIDATION (`rarity` `unknown_value`) si la Database n'imprime pas la carte à cette rareté dans ce set |
 
 `PrintingPrice = { idProduct, passcode, setCode, setName?, productName, version?, exactMatch,
-rarity?, rarityEstimated, avgCents?, lowCents?, trendCents?, avg1Cents?, avg7Cents?, avg30Cents?,
+rarity?, rarityEstimated, rarityChosen, setRarities, avgCents?, lowCents?, trendCents?, avg1Cents?, avg7Cents?, avg30Cents?,
 updatedAt, history }` — `rarity` absente quand elle ne peut pas être déduite, `rarityEstimated`
-quand elle l'est d'après les prix (ARCHITECTURE, « Prix »).
+quand elle l'est d'après les prix, `rarityChosen` quand l'utilisateur l'a choisie ; `setRarities` :
+les raretés que la Database connaît pour la carte dans ce set, celles qu'on peut choisir
+(ARCHITECTURE, « Prix »).
 « Impression de base » : plus petite `version` (absente d'abord), puis plus petit `idProduct`.
 
 ### Imports

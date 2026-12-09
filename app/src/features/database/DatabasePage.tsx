@@ -1,11 +1,30 @@
 import * as CollapsiblePrimitive from "@radix-ui/react-collapsible";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { ChevronDown, ExternalLink, Eye, LayoutGrid, Plus, SearchX, ServerCrash, Table2 } from "lucide-react";
+import {
+  ChevronDown,
+  ExternalLink,
+  Eye,
+  LayoutGrid,
+  PencilLine,
+  Plus,
+  SearchX,
+  ServerCrash,
+  Table2,
+} from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { DatabaseItem_Serialize as DatabaseItem } from "@/bindings";
+import type {
+  DatabaseItem_Serialize as DatabaseItem,
+  PrintingPrice_Serialize as PrintingPrice,
+} from "@/bindings";
 import { toCoreError } from "@/api/core";
-import { useCardPrices, useDatabaseSearch, useDatabaseStatus, useSettings } from "@/api/queries";
+import {
+  useCardPrices,
+  useChoosePriceRarity,
+  useDatabaseSearch,
+  useDatabaseStatus,
+  useSettings,
+} from "@/api/queries";
 import { CardThumb } from "@/components/domain/CardThumb";
 import {
   AttributeIcon,
@@ -32,6 +51,7 @@ import { StatsBand } from "@/components/layout/StatsBand";
 import { useUiState } from "@/components/layout/UiState";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Skeleton, Spinner } from "@/components/ui/misc";
 import { Tooltip } from "@/components/ui/tooltip";
 import { SegmentedGroup } from "@/components/ui/toggle-group";
@@ -717,14 +737,16 @@ function PricesPanel({ passcode }: { passcode: number }) {
                 {row.version != null && (
                   <span className="text-caption text-fg-secondary"> · V{row.version}</span>
                 )}
-                {row.rarity && (
-                  <span className="ml-2 inline-flex items-center gap-2 align-middle">
-                    <RarityName rarity={row.rarity} />
-                    {row.rarityEstimated && (
-                      <span className="text-caption text-fg-secondary">{t("database.rarityEstimated")}</span>
-                    )}
-                  </span>
-                )}
+                <span className="ml-2 inline-flex items-center gap-2 align-middle">
+                  {row.rarity && <RarityName rarity={row.rarity} />}
+                  {row.rarity && row.rarityEstimated && (
+                    <span className="text-caption text-fg-secondary">{t("database.rarityEstimated")}</span>
+                  )}
+                  {row.rarityChosen && (
+                    <span className="text-caption text-fg-secondary">{t("database.rarityChosen")}</span>
+                  )}
+                  <RarityChoice row={row} />
+                </span>
                 {!row.exactMatch && (
                   <span className="ml-2 text-caption text-warning">{t("database.approximate")}</span>
                 )}
@@ -749,6 +771,42 @@ function PricesPanel({ passcode }: { passcode: number }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+/**
+ * « Rareté… »: the user tells which rarity a Cardmarket product is, among those the Database knows
+ * for the card in the set, or gives it back to the import.
+ */
+function RarityChoice({ row }: { row: PrintingPrice }) {
+  const { t } = useTranslation();
+  const choose = useChoosePriceRarity();
+  if (row.setRarities.length === 0) return null;
+  return (
+    <Menu>
+      <MenuTrigger
+        aria-label={t("database.chooseRarity", { set: row.setCode })}
+        className="inline-flex size-control-sm items-center justify-center rounded-md text-fg-secondary hover:bg-surface-hover hover:text-fg"
+      >
+        <PencilLine aria-hidden className="size-4" />
+      </MenuTrigger>
+      <MenuContent align="start">
+        {row.setRarities.map((rarity) => (
+          <MenuItem
+            key={rarity}
+            disabled={row.rarityChosen && row.rarity === rarity}
+            onSelect={() => choose.mutate({ idProduct: row.idProduct, rarity })}
+          >
+            <RarityName rarity={rarity} />
+          </MenuItem>
+        ))}
+        {row.rarityChosen && (
+          <MenuItem onSelect={() => choose.mutate({ idProduct: row.idProduct, rarity: null })}>
+            {t("database.rarityAutomatic")}
+          </MenuItem>
+        )}
+      </MenuContent>
+    </Menu>
   );
 }
 

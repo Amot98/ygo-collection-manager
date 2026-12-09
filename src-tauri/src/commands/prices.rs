@@ -5,10 +5,11 @@ use std::path::PathBuf;
 use tauri::State;
 use ygo_core::Core;
 use ygo_core::imports::job::ImportJob;
-use ygo_core::prices::download;
 use ygo_core::prices::files::{self, PriceFileInfo};
 use ygo_core::prices::import::{self, PriceImportRequest};
 use ygo_core::prices::query::{self, PrintingPrice};
+use ygo_core::prices::{choices, download};
+use ygo_core::vocabulary::DatabaseRarity;
 
 use super::CommandResult;
 
@@ -57,4 +58,16 @@ pub async fn get_best_prices(
     set_code: Option<String>,
 ) -> CommandResult<Vec<PrintingPrice>> {
     query::best_prices(core.db(), &passcodes, set_code.as_deref())
+}
+
+/// The rarity of a Cardmarket product, chosen by the user over the import's; `None` gives it back
+/// to the import.
+#[tauri::command]
+#[specta::specta]
+pub async fn choose_price_rarity(
+    core: State<'_, Core>,
+    id_product: u32,
+    rarity: Option<DatabaseRarity>,
+) -> CommandResult<()> {
+    choices::choose_rarity(core.db(), id_product, rarity)
 }

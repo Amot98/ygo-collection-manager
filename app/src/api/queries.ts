@@ -17,6 +17,7 @@ import type {
   BulkUpdate,
   CardLanguage,
   DatabaseImportRequest,
+  DatabaseRarity,
   DatabaseQuery_Deserialize as DatabaseQuery,
   CollectionQuery_Deserialize as CollectionQuery,
   CollectionFilters_Deserialize as CollectionFilters,
@@ -553,6 +554,23 @@ export function useCardPrices(passcode: number | null) {
     queryKey: queryKeys.cardPrices(passcode ?? 0),
     queryFn: () => core.getCardPrices(passcode ?? 0),
     enabled: passcode != null,
+  });
+}
+
+/** The user's rarity for a Cardmarket product: its prices, and the collection's values, change. */
+export function useChoosePriceRarity() {
+  const core = useCore();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ idProduct, rarity }: { idProduct: number; rarity: DatabaseRarity | null }) =>
+      core.choosePriceRarity(idProduct, rarity),
+    onError: notifyError,
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["prices"] }),
+        queryClient.invalidateQueries({ queryKey: ["collection"] }),
+        queryClient.invalidateQueries({ queryKey: ["database", "search"] }),
+      ]),
   });
 }
 

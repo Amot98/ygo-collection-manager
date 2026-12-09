@@ -42,6 +42,10 @@ pub struct PrintingPrice {
     pub rarity: Option<DatabaseRarity>,
     /// Told from the prices of the card's products in the set, not certain.
     pub rarity_estimated: bool,
+    /// Chosen by the user (`prices/choices.rs`), over whatever the import told.
+    pub rarity_chosen: bool,
+    /// The rarities the Database knows for this card in this set: those the user can choose.
+    pub set_rarities: Vec<DatabaseRarity>,
     pub avg_cents: Option<u32>,
     pub low_cents: Option<u32>,
     pub trend_cents: Option<u32>,
@@ -67,8 +71,10 @@ pub fn latest_snapshot(conn: &Connection) -> AppResult<Option<(i64, String)>> {
 const COLUMNS: &str =
     "p.id_product, p.passcode, p.set_code, s.name, p.product_name, p.version, p.exact_match,
     p.avg_cents, p.low_cents, p.trend_cents, p.avg1_cents, p.avg7_cents, p.avg30_cents,
-    coalesce(ps.export_created_at, ps.imported_at), p.rarity, p.rarity_estimated";
-const FROM: &str = "from card_prices p join price_snapshots ps on ps.id = p.snapshot_id left join sets s on s.code = p.set_code";
+    coalesce(ps.export_created_at, ps.imported_at), coalesce(rc.rarity, p.rarity),
+    case when rc.rarity is null then p.rarity_estimated else 0 end, rc.rarity is not null";
+const FROM: &str = "from card_prices p join price_snapshots ps on ps.id = p.snapshot_id left join sets s on s.code = p.set_code
+    left join price_rarity_choices rc on rc.id_product = p.id_product";
 
 fn read(row: &Row<'_>) -> rusqlite::Result<PrintingPrice> {
     Ok(PrintingPrice {
@@ -88,6 +94,8 @@ fn read(row: &Row<'_>) -> rusqlite::Result<PrintingPrice> {
         updated_at: row.get(13)?,
         rarity: row.get(14)?,
         rarity_estimated: row.get(15)?,
+        rarity_chosen: row.get(16)?,
+        set_rarities: Vec::new(),
         history: Vec::new(),
     })
 }
@@ -106,7 +114,30 @@ pub fn card_prices(db: &Db, passcode: u32) -> AppResult<Vec<PrintingPrice>> {
              from card_prices p join price_snapshots ps on ps.id = p.snapshot_id
              where p.id_product = ?1 order by ps.id",
         )?;
+        // A rarity the user gave one product is no longer the import's guess for another.
+        let chosen: Vec<(String, Option<DatabaseRarity>)> = prices
+            .iter()
+            .filter(|p| p.rarity_chosen)
+            .map(|p| (p.set_code.clone(), p.rarity))
+            .collect();
         for price in &mut prices {
+            if !price.rarity_chosen
+                && chosen.iter().any(|(set, rarity)| *set == price.set_code && *rarity == price.rarity)
+            {
+                price.rarity = None;
+                price.rarity_estimated = false;
+            }
+        }
+        let mut set_rarities = conn.prepare_cached(
+            "select distinct rarity from set_cards where set_code = ?1 and passcode = ?2 and rarity <> 'UNKNOWN'
+             order by rarity",
+        )?;
+        for price in &mut prices {
+            let mut rarities = set_rarities
+                .query_map(params![price.set_code, price.passcode], |row| row.get(0))?
+                .collect::<Result<Vec<DatabaseRarity>, _>>()?;
+            rarities.sort();
+            price.set_rarities = rarities;
             price.history = history
                 .query_map([price.id_product], |row| Ok(PricePoint { at: row.get(0)?, trend_cents: row.get(1)? }))?
                 .collect::<Result<_, _>>()?;
@@ -172,11 +203,13 @@ pub(crate) fn best_prices_in(
 /// SQL naming the latest snapshot, for [`row_trend`].
 pub(crate) const LATEST_SNAPSHOT: &str = "(select max(id) from price_snapshots)";
 
-/// How a collection row's product is chosen among its set's: the one of its rarity (`rarity`, an
-/// SQL expression), else the base printing.
+/// How a collection row's product is chosen among its set's: the one the user gave its rarity
+/// (`rarity`, an SQL expression), else the one the import gave it, else the base printing.
 fn row_product_order(rarity: &str) -> String {
+    let chosen = "(select r.rarity from price_rarity_choices r where r.id_product = p.id_product)";
     format!(
-        "order by coalesce(p.rarity = {rarity}, 0) desc, (p.version is not null), p.version, p.id_product"
+        "order by coalesce({chosen} = {rarity}, 0) desc, coalesce(coalesce({chosen}, p.rarity) = {rarity}, 0) desc,
+                  (p.version is not null), p.version, p.id_product"
     )
 }
 

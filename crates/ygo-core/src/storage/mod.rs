@@ -25,6 +25,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/V4__rename_catalogue_to_database.sql"),
     include_str!("migrations/V5__decks_and_genesys.sql"),
     include_str!("migrations/V6__price_rarity.sql"),
+    include_str!("migrations/V7__price_rarity_choices.sql"),
 ];
 
 pub struct Db {

@@ -67,6 +67,14 @@ test.describe("La Database", () => {
     await card.getByRole("button", { name: "Prix par impression" }).click();
     await expect(card.getByRole("table")).toContainText("LOB");
     await expect(card.getByRole("table")).toContainText("≈ rareté estimée d'après le prix");
+    // The user tells a product's rarity, then gives it back to the import.
+    await card.getByRole("button", { name: "Choisir la rareté de ce produit LOB" }).click();
+    await page.getByRole("menuitem", { name: /Ultra Rare/ }).click();
+    const lob = card.getByRole("row", { name: /LOB/ });
+    await expect(lob).toContainText("rareté choisie par vous");
+    await card.getByRole("button", { name: "Choisir la rareté de ce produit LOB" }).click();
+    await page.getByRole("menuitem", { name: "Rareté déduite par l'import" }).click();
+    await expect(lob).not.toContainText("rareté choisie par vous");
     await card.getByRole("button", { name: /Voir les exemplaires/ }).click();
     await expect(page.getByRole("searchbox")).toHaveValue('"Magicien Sombre"');
     await expect(page.getByRole("table")).toContainText("SDY");

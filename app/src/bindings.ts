@@ -122,6 +122,11 @@ export const commands = {
 	getCardPrices: (passcode: number, options?: InvokeOptions) => __TAURI_INVOKE<PrintingPrice_Serialize[]>("get_card_prices", { passcode }, options),
 	/**  One price per card: the base printing in `setCode`, or the cheapest. */
 	getBestPrices: (passcodes: number[], setCode: string | null, options?: InvokeOptions) => __TAURI_INVOKE<PrintingPrice_Serialize[]>("get_best_prices", { passcodes, setCode }, options),
+	/**
+	 *  The rarity of a Cardmarket product, chosen by the user over the import's; `None` gives it back
+	 *  to the import.
+	 */
+	choosePriceRarity: (idProduct: number, rarity: DatabaseRarity | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("choose_price_rarity", { idProduct, rarity }, options),
 	/**  Asks the release manifest whether a newer version exists. `None`: up to date. */
 	checkUpdate: (options?: InvokeOptions) => __TAURI_INVOKE<AvailableUpdate_Serialize | null>("check_update", undefined, options),
 	/**
@@ -1327,6 +1332,10 @@ export type PrintingPrice_Deserialize = {
 	rarity?: DatabaseRarity | null,
 	/**  Told from the prices of the card's products in the set, not certain. */
 	rarityEstimated: boolean,
+	/**  Chosen by the user (`prices/choices.rs`), over whatever the import told. */
+	rarityChosen: boolean,
+	/**  The rarities the Database knows for this card in this set: those the user can choose. */
+	setRarities: DatabaseRarity[],
 	avgCents?: number | null,
 	lowCents?: number | null,
 	trendCents?: number | null,
@@ -1353,6 +1362,10 @@ export type PrintingPrice_Serialize = {
 	rarity: DatabaseRarity | null,
 	/**  Told from the prices of the card's products in the set, not certain. */
 	rarityEstimated: boolean,
+	/**  Chosen by the user (`prices/choices.rs`), over whatever the import told. */
+	rarityChosen: boolean,
+	/**  The rarities the Database knows for this card in this set: those the user can choose. */
+	setRarities: DatabaseRarity[],
 	avgCents: number | null,
 	lowCents: number | null,
 	trendCents: number | null,
