@@ -6,6 +6,8 @@
   <title>ygo — Gestionnaire de collection Yu-Gi-Oh!</title>
   <meta name="description" content="ygo : une application Windows pour gérer sa collection Yu-Gi-Oh!, suivre l'évolution de sa valeur, parcourir toute la Database et construire ses decks. Gratuite, tout en local, sans compte.">
   <link rel="icon" href="assets/logo.png">
+  <link rel="alternate" hreflang="fr" href="https://amot98.github.io/ygo-collection-manager/">
+  <link rel="alternate" hreflang="en" href="https://amot98.github.io/ygo-collection-manager/en/">
   <meta property="og:title" content="ygo — Gestionnaire de collection Yu-Gi-Oh!">
   <meta property="og:description" content="Collection, évolution des prix, Database locale, deck builder, thèmes. Gratuit, tout en local, sans compte.">
   <meta property="og:image" content="assets/collection.png">
@@ -36,7 +38,9 @@
     nav.links { margin-left: auto; display: flex; gap: 20px; }
     nav.links a { color: var(--fg2); text-decoration: none; font-size: 15px; }
     nav.links a:hover { color: var(--fg); }
-    @media (max-width: 760px) { nav.links { display: none; } }
+    .lang { margin-left: 8px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; color: var(--fg); text-decoration: none; font-size: 14px; }
+    .lang:hover { border-color: var(--border-active); }
+    @media (max-width: 760px) { nav.links { display: none; } .lang { margin-left: auto; } }
 
     .hero { position: relative; overflow: hidden; padding: 88px 0 0; text-align: center; }
     .hero::before { content: ""; position: absolute; inset: -40% -10% auto; height: 640px; background: radial-gradient(closest-side, rgba(108,63,199,.35), transparent 70%); pointer-events: none; }
@@ -57,23 +61,10 @@
     .shot { margin: 56px auto 0; border-radius: 14px 14px 0 0; border: 1px solid var(--border); border-bottom: 0; box-shadow: var(--shadow); overflow: hidden; background: var(--paper); }
     .shot img, .frame img { display: block; width: 100%; height: auto; }
 
-    /* The five features, as a table of contents right under the hero */
-    .pillars { border-block: 1px solid var(--border); background: var(--paper); }
-    .pillars ul { list-style: none; margin: 0 auto; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); }
-    .pillars li + li { border-left: 1px solid var(--border); }
-    .pillars a { display: flex; flex-direction: column; gap: 10px; padding: 22px 18px; height: 100%; color: var(--fg); text-decoration: none; font: 600 15px/1.3 var(--sans); }
-    .pillars a:hover { background: var(--surface); }
-    .pillars svg { width: 22px; height: 22px; color: var(--primary-text); }
-    @media (max-width: 860px) {
-      .pillars ul { grid-template-columns: 1fr 1fr; }
-      .pillars li + li { border-left: 0; }
-      .pillars li { border-top: 1px solid var(--border); }
-      .pillars li:nth-child(-n+2) { border-top: 0; }
-    }
 
     section { padding: 88px 0; }
     section.alt { background: var(--paper); border-block: 1px solid var(--border); }
-    .kicker { font: 600 13px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text); margin: 0 0 14px; }
+    .kicker { font: 600 16px/1.3 var(--sans); color: var(--primary-text); margin: 0 0 10px; }
     h2 { font: 700 clamp(28px, 3.6vw, 40px)/1.12 var(--display); letter-spacing: -.01em; margin: 0 0 16px; }
     .sub { color: var(--fg2); margin: 0; max-width: 60ch; font-size: 17px; }
 
@@ -93,7 +84,7 @@
       .duo .frame + .frame { right: 0; }
     }
 
-    .local { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 40px; }
+    .local { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 40px; }
     .local article { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
     .local h3 { font: 600 18px/1.3 var(--display); margin: 0 0 6px; }
     .local p { margin: 0; color: var(--fg2); font-size: 15px; }
@@ -129,6 +120,7 @@
         <a href="#installer">Installer</a>
         <a href="https://github.com/Amot98/ygo-collection-manager">GitHub</a>
       </nav>
+      <a class="lang" href="en/" hreflang="en" lang="en">English</a>
     </div>
   </header>
 
@@ -153,16 +145,6 @@
       </div>
     </div>
 
-    <nav class="pillars" aria-label="Fonctionnalités">
-      <ul class="wrap">
-        <li><a href="#local"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Tout en local, sans compte</a></li>
-        <li><a href="#collection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>Collection et évolution des prix</a></li>
-        <li><a href="#database"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Database locale</a></li>
-        <li><a href="#decks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="9" rx="1"/><rect x="3" y="15" width="18" height="6" rx="1"/></svg>Deck builder</a></li>
-        <li><a href="#themes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16a6 6 0 0 0 6-6c0-4.9-4.5-8.6-10-8.6Z"/></svg>Thème personnalisé</a></li>
-      </ul>
-    </nav>
-
     <section id="local">
       <div class="wrap">
         <p class="kicker">Tout en local, sans compte</p>
@@ -178,11 +160,6 @@
             <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></div>
             <h3>Un seul dossier</h3>
             <p>Collection, decks, prix et illustrations tiennent dans un dossier de votre profil, conservé même si vous désinstallez. Une copie de ce dossier, et tout est sauvegardé.</p>
-          </article>
-          <article>
-            <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg></div>
-            <h3>Instantané</h3>
-            <p>Tout est lu sur votre disque : la recherche répond à chaque touche, même dans des milliers d'exemplaires, et chaque changement s'annule avec <kbd>Ctrl</kbd> + <kbd>Z</kbd>.</p>
           </article>
         </div>
       </div>
@@ -228,7 +205,6 @@
           <h2>Construisez vos decks avec les cartes que vous avez</h2>
           <p class="sub">Main, Extra et Side : glissez les cartes depuis la Database, ou ajoutez-les au clavier.</p>
           <ul class="points">
-            <li><strong>Règles vérifiées en direct</strong> : 40 à 60 cartes, 15 au plus en Extra et en Side, 3 exemplaires, la banlist ; un deck incomplet reste un brouillon.</li>
             <li><strong>Ce qui vous manque</strong> : les cartes déjà dans votre collection, celles à acheter et leur prix, en liste à copier ou en CSV.</li>
             <li><strong>Genesys</strong> : le total de points du deck face au plafond.</li>
             <li><strong>Import et export</strong> : fichiers <code>.ydk</code>, liens <code>ydke://</code> et listes texte.</li>
