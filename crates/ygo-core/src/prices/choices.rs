@@ -3,9 +3,10 @@
 //! products for one rarity, several of one tier). The user can tell it: the choice is theirs, kept
 //! across imports (a product id never changes), and wins over whatever the import read.
 //!
-//! Only a rarity the Database knows for the product's card in its set can be chosen.
+//! Any rarity can be chosen, not only those the Database knows for the card in the set: its lists
+//! miss some (Legendary Modern Decks 2026 lists one rarity where Cardmarket has three products).
 
-use rusqlite::{OptionalExtension, params};
+use rusqlite::params;
 
 use crate::error::{AppError, AppResult, FieldError};
 use crate::now;
@@ -21,29 +22,20 @@ pub fn choose_rarity(db: &Db, id_product: u32, rarity: Option<DatabaseRarity>) -
             tx.execute("delete from price_rarity_choices where id_product = ?1", [id_product])?;
             return Ok(());
         };
-        let printing: Option<(String, u32)> = match latest_snapshot(tx)? {
+        let priced = match latest_snapshot(tx)? {
             Some((snapshot, _)) => tx
-                .query_row(
-                    "select set_code, passcode from card_prices where snapshot_id = ?1 and id_product = ?2",
-                    params![snapshot, id_product],
-                    |row| Ok((row.get(0)?, row.get(1)?)),
-                )
-                .optional()?,
-            None => None,
+                .prepare_cached(
+                    "select 1 from card_prices where snapshot_id = ?1 and id_product = ?2",
+                )?
+                .exists(params![snapshot, id_product])?,
+            None => false,
         };
-        let Some((set_code, passcode)) = printing else {
+        if !priced {
             return Err(AppError::not_found(format!("No priced product {id_product}"))
                 .with_fields(vec![FieldError::new("idProduct", "unknown")]));
-        };
-        let known = tx
-            .prepare_cached(
-                "select 1 from set_cards where set_code = ?1 and passcode = ?2 and rarity = ?3",
-            )?
-            .exists(params![set_code, passcode, rarity])?;
-        if !known || rarity == DatabaseRarity::UNKNOWN {
-            return Err(AppError::validation(format!(
-                "The Database does not print this card at {rarity} in {set_code}"
-            ))
+        }
+        if rarity == DatabaseRarity::UNKNOWN {
+            return Err(AppError::validation("UNKNOWN is not a rarity one can choose")
             .with_fields(vec![
                 FieldError::new("rarity", "unknown_value").with_value(rarity.as_str()),
             ]));

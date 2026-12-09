@@ -474,6 +474,7 @@ const fr = {
     rarityChosen: "rareté choisie par vous",
     chooseRarity: "Choisir la rareté de ce produit {{set}}",
     rarityAutomatic: "Rareté déduite par l'import",
+    otherRarities: "Autres raretés",
     noPrices: "Pas de prix Cardmarket pour cette carte.",
     sparkline: "Tendance de {{from}} à {{to}}",
   },

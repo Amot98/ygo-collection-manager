@@ -15,7 +15,7 @@ export function MenuContent({ children, align = "end" }: { children: ReactNode; 
       <MenuPrimitive.Content
         align={align}
         sideOffset={4}
-        className="z-50 flex min-w-48 flex-col rounded-md border border-border bg-surface-elevated p-1 shadow-e2"
+        className="z-50 flex max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-48 flex-col overflow-y-auto rounded-md border border-border bg-surface-elevated p-1 shadow-e2"
       >
         {children}
       </MenuPrimitive.Content>
@@ -45,5 +45,19 @@ export function MenuItem({
     >
       {children}
     </MenuPrimitive.Item>
+  );
+}
+
+/** A line between groups of items. */
+export function MenuSeparator() {
+  return <MenuPrimitive.Separator className="my-1 h-px shrink-0 bg-border" />;
+}
+
+/** A group's heading, not an action. */
+export function MenuLabel({ children }: { children: ReactNode }) {
+  return (
+    <MenuPrimitive.Label className="px-3 pt-1 pb-0.5 text-caption text-fg-secondary">
+      {children}
+    </MenuPrimitive.Label>
   );
 }

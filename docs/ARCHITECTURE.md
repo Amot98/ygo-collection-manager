@@ -327,8 +327,9 @@ version plus récente de l'application refuse de s'ouvrir avec `DATABASE_TOO_NEW
   promotion vaut parfois plus que son Ultra). Là où rien ne la dit (sept produits de raretés
   proches dans une Rarity Collection, quatre produits pour une seule rareté connue comme le Dragon
   à Trois Cornes de RA05, les variantes tamponnées d'un Winner's Pack), **l'utilisateur la
-  choisit** (`prices/choices.rs`, `price_rarity_choices`) parmi les raretés que la Database
-  connaît pour la carte dans le set : son choix passe avant celui de l'import, s'applique tout de
+  choisit** (`prices/choices.rs`, `price_rarity_choices`) : d'abord les raretés que la Database
+  connaît pour la carte dans le set, puis toutes les autres, ses listes en oubliant (Legendary
+  Modern Decks 2026 : une rareté connue, trois produits) ; seule `UNKNOWN` est refusée. Son choix passe avant celui de l'import, s'applique tout de
   suite à tous les instantanés (il est lu, pas recopié) et survit aux imports, l'identifiant d'un
   produit Cardmarket ne changeant pas ; la même rareté devinée par l'import sur un autre produit de
   la carte est alors oubliée. Hors journal, comme les decks : il ne change aucun exemplaire,

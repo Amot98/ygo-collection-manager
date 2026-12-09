@@ -101,7 +101,7 @@ export class FakePrices {
       : null;
   }
 
-  /** The user's rarity for a product, refused when the Database does not print the card so. */
+  /** The user's rarity for a product: any but UNKNOWN. */
   choose(idProduct: number, rarity: DatabaseRarity | null): null {
     if (rarity === null) {
       this.chosen.delete(idProduct);
@@ -113,10 +113,10 @@ export class FakePrices {
     if (!product) {
       throw new CoreError({ code: "NOT_FOUND", message: `No priced product ${idProduct}`, fields: [] });
     }
-    if (!product.setRarities.includes(rarity)) {
+    if (rarity === "UNKNOWN") {
       throw new CoreError({
         code: "VALIDATION",
-        message: `The Database does not print this card at ${rarity} in ${product.setCode}`,
+        message: "UNKNOWN is not a rarity one can choose",
         fields: [{ path: "rarity", code: "unknown_value", value: rarity }],
       });
     }

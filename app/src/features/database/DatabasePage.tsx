@@ -15,6 +15,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   DatabaseItem_Serialize as DatabaseItem,
+  DatabaseRarity,
   PrintingPrice_Serialize as PrintingPrice,
 } from "@/bindings";
 import { toCoreError } from "@/api/core";
@@ -51,11 +52,12 @@ import { StatsBand } from "@/components/layout/StatsBand";
 import { useUiState } from "@/components/layout/UiState";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { Skeleton, Spinner } from "@/components/ui/misc";
 import { Tooltip } from "@/components/ui/tooltip";
 import { SegmentedGroup } from "@/components/ui/toggle-group";
 import {
+  FILTER_RARITIES,
   FRAME_COLOR,
   RARITIES,
   RARITY_CODE,
@@ -802,13 +804,25 @@ function PricesPanel({ passcode }: { passcode: number }) {
 }
 
 /**
- * « Rareté… »: the user tells which rarity a Cardmarket product is, among those the Database knows
- * for the card in the set, or gives it back to the import.
+ * « Rareté… »: the user tells which rarity a Cardmarket product is — those the Database knows for
+ * the card in the set first, then every other one (its lists miss some) — or gives it back to the
+ * import.
  */
 function RarityChoice({ row }: { row: PrintingPrice }) {
   const { t } = useTranslation();
   const choose = useChoosePriceRarity();
-  if (row.setRarities.length === 0) return null;
+  const others = FILTER_RARITIES.filter(
+    (rarity): rarity is DatabaseRarity => !row.setRarities.includes(rarity as DatabaseRarity),
+  );
+  const item = (rarity: DatabaseRarity) => (
+    <MenuItem
+      key={rarity}
+      disabled={row.rarityChosen && row.rarity === rarity}
+      onSelect={() => choose.mutate({ idProduct: row.idProduct, rarity })}
+    >
+      <RarityName rarity={rarity} />
+    </MenuItem>
+  );
   return (
     <Menu>
       <MenuTrigger
@@ -818,15 +832,11 @@ function RarityChoice({ row }: { row: PrintingPrice }) {
         <PencilLine aria-hidden className="size-4" />
       </MenuTrigger>
       <MenuContent align="start">
-        {row.setRarities.map((rarity) => (
-          <MenuItem
-            key={rarity}
-            disabled={row.rarityChosen && row.rarity === rarity}
-            onSelect={() => choose.mutate({ idProduct: row.idProduct, rarity })}
-          >
-            <RarityName rarity={rarity} />
-          </MenuItem>
-        ))}
+        {row.setRarities.map(item)}
+        {row.setRarities.length > 0 && <MenuSeparator />}
+        {row.setRarities.length > 0 && <MenuLabel>{t("database.otherRarities")}</MenuLabel>}
+        {others.map(item)}
+        {row.rarityChosen && <MenuSeparator />}
         {row.rarityChosen && (
           <MenuItem onSelect={() => choose.mutate({ idProduct: row.idProduct, rarity: null })}>
             {t("database.rarityAutomatic")}

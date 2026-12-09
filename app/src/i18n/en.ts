@@ -470,6 +470,7 @@ const en: Messages = {
     rarityChosen: "rarity chosen by you",
     chooseRarity: "Choose this {{set}} product's rarity",
     rarityAutomatic: "Rarity told by the import",
+    otherRarities: "Other rarities",
     noPrices: "No Cardmarket price for this card.",
     sparkline: "Trend from {{from}} to {{to}}",
   },

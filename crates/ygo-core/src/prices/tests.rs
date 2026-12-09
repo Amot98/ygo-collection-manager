@@ -958,12 +958,19 @@ fn a_rarity_chosen_by_the_user_wins_and_values_the_collection() {
     assert_eq!(value(&core), 250);
 
     let refused =
-        choices::choose_rarity(core.db(), 100, Some(DatabaseRarity::SECRET_RARE)).unwrap_err();
+        choices::choose_rarity(core.db(), 100, Some(DatabaseRarity::UNKNOWN)).unwrap_err();
     assert_eq!(refused.code, ErrorCode::Validation);
+    // A rarity the Database does not list for the card in the set: its lists miss some.
+    choices::choose_rarity(core.db(), 101, Some(DatabaseRarity::SECRET_RARE)).unwrap();
+    assert_eq!(
+        in_lob(&core)[1],
+        (101, Some(DatabaseRarity::SECRET_RARE), false, true)
+    );
     let unknown =
         choices::choose_rarity(core.db(), 4242, Some(DatabaseRarity::ULTRA_RARE)).unwrap_err();
     assert_eq!(unknown.code, ErrorCode::NotFound);
 
     choices::choose_rarity(core.db(), 100, None).unwrap();
+    choices::choose_rarity(core.db(), 101, None).unwrap();
     assert_eq!(value(&core), 999, "given back to the import");
 }

@@ -209,7 +209,7 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   métadonnées, ATK/DEF, texte sur deux lignes avec « Lire la suite », et avec un set choisi le
   numéro (`N° : LOB-001`) et les raretés en toutes lettres. À droite : possession, prix (tendance
   ou « dès X € »), Ajouter + Cardmarket, « Voir les exemplaires » (→ la collection, cherchée sur le nom de la carte), « Prix par impression »
-  (dépliable : une ligne par impression avec sa rareté quand elle est connue, « ≈ rareté estimée d'après le prix » quand elle est déduite des prix, « rareté choisie par vous » et un menu crayon « Choisir la rareté » — raretés du set, « Rareté déduite par l'import » pour revenir —, un lien vers la page du produit sur Cardmarket ; quand un même code de set couvre plusieurs extensions Cardmarket (LOB et ses réimpressions), le nom de l'extension remplace celui du set, moyennes, sparkline, « ≈ rapproché par nom »). Les
+  (dépliable : une ligne par impression avec sa rareté quand elle est connue, « ≈ rareté estimée d'après le prix » quand elle est déduite des prix, « rareté choisie par vous » et un menu crayon « Choisir la rareté » — raretés du set, puis « Autres raretés », « Rareté déduite par l'import » pour revenir —, un lien vers la page du produit sur Cardmarket ; quand un même code de set couvre plusieurs extensions Cardmarket (LOB et ses réimpressions), le nom de l'extension remplace celui du set, moyennes, sparkline, « ≈ rapproché par nom »). Les
   filtres de monstre n'apparaissent qu'avec un cadre de monstre coché ; possession et rareté
   qu'avec un set.
 - **Formulaire** (panneau à droite) : nom (choix obligatoire dans la liste) ; langue | set (saisie
