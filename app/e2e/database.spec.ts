@@ -67,8 +67,7 @@ test.describe("La Database", () => {
     await card.getByRole("button", { name: "Prix par impression" }).click();
     await expect(card.getByRole("table")).toContainText("LOB");
     await card.getByRole("button", { name: /Voir les exemplaires/ }).click();
-    const copies = page.getByRole("dialog", { name: /Exemplaires de Magicien Sombre/ });
-    await expect(copies).toContainText("LOB");
-    await expectAccessible(page, "copies");
+    await expect(page.getByRole("searchbox")).toHaveValue('"Magicien Sombre"');
+    await expect(page.getByRole("table")).toContainText("SDY");
   });
 });

@@ -1,20 +1,11 @@
 import * as CollapsiblePrimitive from "@radix-ui/react-collapsible";
-import { useSearch } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronDown, ExternalLink, Eye, LayoutGrid, Plus, SearchX, ServerCrash, Table2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type {
-  DatabaseItem_Serialize as DatabaseItem,
-  CollectionCard_Serialize as CollectionCard,
-} from "@/bindings";
+import type { DatabaseItem_Serialize as DatabaseItem } from "@/bindings";
 import { toCoreError } from "@/api/core";
-import {
-  useCardPrices,
-  useDatabaseSearch,
-  useDatabaseStatus,
-  useOwnership,
-  useSettings,
-} from "@/api/queries";
+import { useCardPrices, useDatabaseSearch, useDatabaseStatus, useSettings } from "@/api/queries";
 import { CardThumb } from "@/components/domain/CardThumb";
 import {
   AttributeIcon,
@@ -22,7 +13,6 @@ import {
   FrameChip,
   LevelIndicator,
   OwnershipBadge,
-  PrintingDetails,
 } from "@/components/domain/chips";
 import { CardFacts, RarityName } from "@/components/domain/CardFacts";
 import { CardPreview } from "@/components/domain/CardPreview";
@@ -41,7 +31,6 @@ import { resultsHint } from "@/components/layout/resultsHint";
 import { StatsBand } from "@/components/layout/StatsBand";
 import { useUiState } from "@/components/layout/UiState";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/icon-button";
 import { Skeleton, Spinner } from "@/components/ui/misc";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -290,7 +279,7 @@ export function DatabaseCard({
 }) {
   const { t } = useTranslation();
   const add = useAddFromDatabase();
-  const [copiesOpen, setCopiesOpen] = useState(false);
+  const showCopies = useShowCopies();
   const [pricesOpen, setPricesOpen] = useState(false);
   const { card, printing, price, owned, printingsCount } = item;
   const subtitle = [
@@ -386,7 +375,7 @@ export function DatabaseCard({
                 </IconButton>
               </div>
               {owned > 0 && (
-                <Button size="sm" variant="outlined" onClick={() => setCopiesOpen(true)}>
+                <Button size="sm" variant="outlined" onClick={() => showCopies(card.name)}>
                   <Eye aria-hidden className="size-4" />
                   {t("database.viewCopies", { count: owned })}
                 </Button>
@@ -408,9 +397,6 @@ export function DatabaseCard({
         <CollapsiblePrimitive.Content className="mx-4 mb-4 rounded-md border border-border bg-surface-sunken px-4 py-3">
           {pricesOpen && <PricesPanel passcode={card.passcode} />}
         </CollapsiblePrimitive.Content>
-        {copiesOpen && (
-          <CopiesDialog passcode={card.passcode} name={card.name} onClose={() => setCopiesOpen(false)} />
-        )}
       </article>
     </CollapsiblePrimitive.Root>
   );
@@ -489,7 +475,7 @@ function DatabaseGallery({ items, size }: { items: DatabaseItem[]; size: Gallery
   const add = useAddFromDatabase();
   const typeLine = useTypeLine();
   const [previewed, setPreviewed] = useState<number | null>(null);
-  const [copiesOf, setCopiesOf] = useState<DatabaseItem | null>(null);
+  const showCopies = useShowCopies();
   const small = size === "S";
   const preview = previewed != null ? items[previewed] : undefined;
 
@@ -618,7 +604,7 @@ function DatabaseGallery({ items, size }: { items: DatabaseItem[]; size: Gallery
                       {t("database.add")}
                     </Button>
                     {preview.owned > 0 && (
-                      <Button variant="outlined" onClick={() => setCopiesOf(preview)}>
+                      <Button variant="outlined" onClick={() => showCopies(preview.card.name)}>
                         <Eye aria-hidden className="size-4" />
                         {t("database.viewCopies", { count: preview.owned })}
                       </Button>
@@ -633,13 +619,6 @@ function DatabaseGallery({ items, size }: { items: DatabaseItem[]; size: Gallery
             : null
         }
       />
-      {copiesOf && (
-        <CopiesDialog
-          passcode={copiesOf.card.passcode}
-          name={copiesOf.card.name}
-          onClose={() => setCopiesOf(null)}
-        />
-      )}
     </>
   );
 }
@@ -765,46 +744,11 @@ function PricesPanel({ passcode }: { passcode: number }) {
   );
 }
 
-/** « Voir les exemplaires (n) »: the rows held of this card; one opens the edit form. */
-function CopiesDialog({ passcode, name, onClose }: { passcode: number; name: string; onClose: () => void }) {
-  const { t } = useTranslation();
-  const ownership = useOwnership([passcode]);
-  const { openCardForm } = useUiState();
-  const copies: CollectionCard[] = ownership.data?.[0]?.copies ?? [];
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent title={t("database.copiesTitle", { name })} width="lg">
-        {ownership.isPending ? (
-          <Spinner label={t("states.loading")} />
-        ) : (
-          <ul className="flex flex-col divide-y divide-border">
-            {copies.map((copy) => (
-              <li key={copy.id}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    openCardForm({ mode: "edit", card: copy });
-                  }}
-                  className="flex w-full items-center gap-3 px-1 py-2 text-left hover:bg-surface-hover"
-                >
-                  <span className="w-24 font-mono text-code">{copy.set}</span>
-                  <PrintingDetails
-                    rarity={copy.rarity}
-                    language={copy.language}
-                    condition={copy.condition}
-                    firstEdition={copy.firstEdition}
-                  />
-                  <span className="ml-auto tabular-nums">×{copy.quantity}</span>
-                  <Price cents={copy.priceCents} className="w-20 text-right" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
+/** « Voir les exemplaires (n) »: the collection, searched for this card's name as a phrase. */
+function useShowCopies() {
+  const navigate = useNavigate();
+  return (name: string) =>
+    void navigate({ to: "/collection", search: { q: `"${name.replaceAll('"', " ")}"` } });
 }
 
 function ListSkeleton() {

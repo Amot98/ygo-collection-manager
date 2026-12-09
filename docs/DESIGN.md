@@ -208,7 +208,7 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
 - **Database** : une carte par ligne — illustration (agrandie au survol), nom, archétype,
   métadonnées, ATK/DEF, texte sur deux lignes avec « Lire la suite », et avec un set choisi le
   numéro (`N° : LOB-001`) et les raretés en toutes lettres. À droite : possession, prix (tendance
-  ou « dès X € »), Ajouter + Cardmarket, « Voir les exemplaires », « Prix par impression »
+  ou « dès X € »), Ajouter + Cardmarket, « Voir les exemplaires » (→ la collection, cherchée sur le nom de la carte), « Prix par impression »
   (dépliable : une ligne par impression avec moyennes, sparkline, « ≈ rapproché par nom »). Les
   filtres de monstre n'apparaissent qu'avec un cadre de monstre coché ; possession et rareté
   qu'avec un set.
