@@ -116,8 +116,8 @@ fn export(dir: &Path, tag: &str, dark_magician_trend: f64) -> Export {
             {"idProduct":900,"name":"Legend of Blue Eyes White Dragon Booster","idCategory":6,"idExpansion":1},
             {"idProduct":901,"name":"Legend of Blue Eyes White Dragon Booster Display","idCategory":6,"idExpansion":1},
             {"idProduct":902,"name":"Legend of Blue Eyes White Dragon Booster (Japanese)","idCategory":6,"idExpansion":2},
-            {"idProduct":903,"name":"Starter Deck: Yugi","idCategory":6,"idExpansion":3},
-            {"idProduct":904,"name":"Some Unknown Collection Booster","idCategory":6,"idExpansion":4}]}"#
+            {"idProduct":904,"name":"Some Unknown Collection Booster","idCategory":6,"idExpansion":4},
+            {"idProduct":905,"name":"Legend of Blue Eyes White Dragon Box","idCategory":6,"idExpansion":5}]}"#
             .into(),
     );
     let singles = write(
@@ -129,8 +129,10 @@ fn export(dir: &Path, tag: &str, dark_magician_trend: f64) -> Export {
             {"idProduct":103,"name":"Blue-Eyes White Dragon","idCategory":5,"idExpansion":1},
             {"idProduct":104,"name":"Dark Magician","idCategory":5,"idExpansion":2},
             {"idProduct":105,"name":"Dark Magician","idCategory":5,"idExpansion":3},
-            {"idProduct":106,"name":"Dark Magician","idCategory":5,"idExpansion":4},
+            {"idProduct":106,"name":"Mirror Force","idCategory":5,"idExpansion":4},
             {"idProduct":107,"name":"Dark Magician","idCategory":5},
+            {"idProduct":109,"name":"Trap Hole","idCategory":5,"idExpansion":5},
+            {"idProduct":110,"name":"Pot of Greed","idCategory":5,"idExpansion":5},
             {"idProduct":108,"name":"Booster Pack","idCategory":6,"idExpansion":1}]}"#
             .into(),
     );
@@ -204,20 +206,35 @@ fn matches_expansions_then_singles_then_prices_and_drops_the_rest() {
     let job = run(&core, &export(dir.path(), "a", 2.5));
     assert_eq!(job.status, ImportStatus::COMPLETED, "{:?}", job.error);
     assert_eq!(job.scope, None);
-    // LOB and SDY resolve; the Japanese run and the unknown collection do not.
+    // LOB resolves by name; 3 has no sealed product and is SDY by its cards. The Japanese run
+    // (its cards are SDY's too), the unknown collection, and 5 (named after LOB, none of its
+    // cards printed there) do not.
     assert_eq!(
         counts(&job, ImportStage::EXPANSIONS),
-        [("resolved".into(), 2), ("unresolved".into(), 2)]
+        [
+            ("resolved".into(), 1),
+            ("resolvedByContent".into(), 1),
+            ("unresolved".into(), 3)
+        ]
     );
-    // 100, 101 (V.2), 102 (near miss), 105 match; 103 is not printed in LOB, 104/106 are in
-    // unresolved expansions, 107 has none.
+    // 100, 101 (V.2), 102 (near miss), 105 match; 103 is not printed in LOB, 107 has no
+    // expansion; 104, 106, 109 and 110 are in expansions without a set.
     assert_eq!(
         counts(&job, ImportStage::PRODUCTS),
-        [("matched".into(), 4), ("unmatched".into(), 4)]
+        [
+            ("matched".into(), 4),
+            ("noSet".into(), 4),
+            ("unmatched".into(), 2)
+        ]
     );
     assert_eq!(
         counts(&job, ImportStage::PRICES),
-        [("unpriced".into(), 0), ("written".into(), 4)]
+        [
+            ("covered".into(), 3),
+            ("uncovered".into(), 1),
+            ("unpriced".into(), 0),
+            ("written".into(), 4)
+        ]
     );
 
     let prices = query::card_prices(core.db(), 46986414).unwrap();
@@ -699,7 +716,12 @@ fn the_three_files_are_downloaded_then_imported_and_thrown_away() {
     );
     assert_eq!(
         counts(&job, ImportStage::PRICES),
-        [("unpriced".into(), 0), ("written".into(), 4)]
+        [
+            ("covered".into(), 3),
+            ("uncovered".into(), 1),
+            ("unpriced".into(), 0),
+            ("written".into(), 4)
+        ]
     );
     assert_eq!(snapshots(&core), 1);
     assert_eq!(

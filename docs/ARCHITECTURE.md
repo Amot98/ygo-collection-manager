@@ -298,7 +298,17 @@ version plus récente de l'application refuse de s'ouvrir avec `DATABASE_TOO_NEW
   du dernier lu, qui nommait `SDY` d'après la promotion et faussait le rapprochement des prix.
 - **Prix** : rien dans un export Cardmarket ne porte un passcode ni un code de set ; la seule
   jointure est le nom anglais. Deux passes : les extensions Cardmarket sont rapprochées des sets
-  (par les noms de leurs produits), puis chaque produit d'une carte de ce set. Les trois fichiers
+  (par les noms de leurs produits scellés), puis chaque produit d'une carte de ce set. Une
+  extension dont les produits scellés ne nomment aucun set (promotions, Duel Terminal, tins…) est
+  reconnue **par ses cartes** : le seul set qui en contient au moins 90 %, à au moins 50 % de
+  ressemblance (cartes communes sur cartes des deux listes) et 10 points devant le suivant ; jamais
+  une édition japonaise, OCG ou coréenne, jamais un set déjà trouvé par nom, et deux extensions
+  aussi proches d'un même set le laissent à aucune (`resolvedByContent`). À l'inverse, un set
+  trouvé par nom qui ne contient pas le quart des cartes de l'extension est refusé : les noms se
+  ressemblent par hasard. Les produits d'une extension sans set sont comptés à part (`noSet` :
+  surtout des éditions asiatiques que la Database ne connaît pas) des vrais échecs (`unmatched`),
+  et l'étape `PRICES` compte les impressions de la Database couvertes (`covered`, `uncovered`),
+  la mesure qui compte pour la collection. Les trois fichiers
   sont lus **en place** et en flux ; chaque emplacement est vérifié avant de démarrer ; le nouvel
   instantané est écrit en **une transaction** : tant qu'il n'est pas validé, les prix précédents
   restent les prix courants. Ce qui n'est pas rapproché est compté, jamais deviné. Un export dont

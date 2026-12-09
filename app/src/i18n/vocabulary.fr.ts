@@ -176,6 +176,8 @@ const vocabulary = {
       counts: {
         resolved_one: "{{formatted}} extension rapprochée",
         resolved_other: "{{formatted}} extensions rapprochées",
+        resolvedByContent_one: "{{formatted}} extension rapprochée par ses cartes",
+        resolvedByContent_other: "{{formatted}} extensions rapprochées par leurs cartes",
         unresolved_one: "{{formatted}} sans set",
         unresolved_other: "{{formatted}} sans set",
       },
@@ -185,6 +187,8 @@ const vocabulary = {
       counts: {
         matched_one: "{{formatted}} produit rapproché",
         matched_other: "{{formatted}} produits rapprochés",
+        noSet_one: "{{formatted}} produit d'une extension sans set",
+        noSet_other: "{{formatted}} produits d'extensions sans set",
         unmatched_one: "{{formatted}} sans correspondance",
         unmatched_other: "{{formatted}} sans correspondance",
       },
@@ -196,6 +200,10 @@ const vocabulary = {
         written_other: "{{formatted}} prix enregistrés",
         unpriced_one: "{{formatted}} sans prix",
         unpriced_other: "{{formatted}} sans prix",
+        covered_one: "{{formatted}} impression de la Database couverte",
+        covered_other: "{{formatted}} impressions de la Database couvertes",
+        uncovered_one: "{{formatted}} impression non couverte",
+        uncovered_other: "{{formatted}} impressions non couvertes",
       },
     },
     GENESYS: {

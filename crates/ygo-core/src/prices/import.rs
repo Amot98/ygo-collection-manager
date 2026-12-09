@@ -6,7 +6,7 @@
 //! one transaction: until it commits, the previous prices are the current ones. A stop is honoured
 //! until the writing starts (see [`crate::database::import::cancel`]).
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -17,7 +17,9 @@ use specta::Type;
 use crate::imports::job::{self, ImportJob, Job, Stop};
 use crate::prices::files::{self, PriceFileKind, PriceRow, Product, SINGLE};
 use crate::prices::names;
-use crate::prices::resolvers::{CardNameResolver, ExpansionResolver};
+use crate::prices::resolvers::{
+    CardNameResolver, ContentResolver, ExpansionResolver, NAME_CONTENT_MIN,
+};
 use crate::storage::Db;
 use crate::vocabulary::{ImportKind, ImportStage};
 use crate::{AppResult, Core, now, timestamp};
@@ -85,7 +87,8 @@ pub(crate) fn run(
     singles: &Path,
     sealed: &Path,
 ) -> Result<(), Stop> {
-    // 1. Expansions → sets, from the names of each expansion's sealed products.
+    // 1. Expansions → sets: from the names of each expansion's sealed products, else from its
+    // cards.
     job.checkpoint()?;
     job.begin(ImportStage::EXPANSIONS);
     let set_names: BTreeMap<String, String> = db.read(|conn| {
@@ -94,47 +97,6 @@ pub(crate) fn run(
             .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
             .collect::<Result<_, _>>()?)
     })?;
-    let resolver = ExpansionResolver::new(&set_names);
-    let mut sealed_names: HashMap<u32, Vec<String>> = HashMap::new();
-    files::each(sealed, "products", |product: Product| {
-        if let (Some(expansion), Some(name)) = (product.id_expansion, product.name) {
-            sealed_names.entry(expansion).or_default().push(name);
-        }
-    })
-    .map_err(|e| Stop::Failed(format!("Sealed products file: {e}")))?;
-    job.total(ImportStage::EXPANSIONS, sealed_names.len() as u32);
-    let mut set_of_expansion: HashMap<u32, String> = HashMap::new();
-    for (expansion, product_names) in &sealed_names {
-        match resolver.resolve(product_names) {
-            Some(code) => {
-                set_of_expansion.insert(*expansion, code);
-                job.tally(ImportStage::EXPANSIONS, "resolved", 1);
-            }
-            None => job.tally(ImportStage::EXPANSIONS, "unresolved", 1),
-        }
-    }
-
-    // 2. Singles → cards, each against the cards printed in its set only.
-    job.checkpoint()?;
-    job.begin(ImportStage::PRODUCTS);
-    let mut singles_by_expansion: HashMap<u32, Vec<(u64, String)>> = HashMap::new();
-    let mut total = 0u32;
-    files::each(singles, "products", |product: Product| {
-        let (Some(id), true) = (product.id_product, product.id_category == Some(SINGLE)) else {
-            return;
-        };
-        total += 1;
-        match product.id_expansion {
-            Some(expansion) => singles_by_expansion
-                .entry(expansion)
-                .or_default()
-                .push((id, product.name.unwrap_or_default())),
-            None => job.tally(ImportStage::PRODUCTS, "unmatched", 1),
-        }
-    })
-    .map_err(|e| Stop::Failed(format!("Singles file: {e}")))?;
-    job.total(ImportStage::PRODUCTS, total);
-
     let printed: HashMap<String, BTreeMap<u32, String>> = db.read(|conn| {
         let mut statement = conn.prepare(
             "select distinct sc.set_code, c.passcode, c.name from set_cards sc join cards c on c.passcode = sc.passcode",
@@ -146,6 +108,48 @@ pub(crate) fn run(
         }
         Ok(by_set)
     })?;
+    let mut sealed_names: HashMap<u32, Vec<String>> = HashMap::new();
+    let mut non_tcg: HashSet<u32> = HashSet::new();
+    files::each(sealed, "products", |product: Product| {
+        if let (Some(expansion), Some(name)) = (product.id_expansion, product.name) {
+            if names::is_non_tcg(&name) {
+                non_tcg.insert(expansion);
+            }
+            sealed_names.entry(expansion).or_default().push(name);
+        }
+    })
+    .map_err(|e| Stop::Failed(format!("Sealed products file: {e}")))?;
+    let mut singles_by_expansion: HashMap<u32, Vec<(u64, String)>> = HashMap::new();
+    let (mut total, mut without_expansion) = (0u32, 0u32);
+    files::each(singles, "products", |product: Product| {
+        let (Some(id), true) = (product.id_product, product.id_category == Some(SINGLE)) else {
+            return;
+        };
+        total += 1;
+        match product.id_expansion {
+            Some(expansion) => singles_by_expansion
+                .entry(expansion)
+                .or_default()
+                .push((id, product.name.unwrap_or_default())),
+            None => without_expansion += 1,
+        }
+    })
+    .map_err(|e| Stop::Failed(format!("Singles file: {e}")))?;
+    let set_of_expansion = resolve_expansions(
+        job,
+        &set_names,
+        &printed,
+        &sealed_names,
+        &non_tcg,
+        &singles_by_expansion,
+    );
+
+    // 2. Singles → cards, each against the cards printed in its set only.
+    job.checkpoint()?;
+    job.begin(ImportStage::PRODUCTS);
+    job.total(ImportStage::PRODUCTS, total);
+    job.count(ImportStage::PRODUCTS, "noSet", 0);
+    job.tally(ImportStage::PRODUCTS, "unmatched", without_expansion);
 
     let mut matched: HashMap<u64, Matched> = HashMap::new();
     for (expansion, products) in singles_by_expansion {
@@ -153,7 +157,7 @@ pub(crate) fn run(
             .get(&expansion)
             .and_then(|code| printed.get(code).map(|names| (code, names)))
         else {
-            job.tally(ImportStage::PRODUCTS, "unmatched", products.len() as u32);
+            job.tally(ImportStage::PRODUCTS, "noSet", products.len() as u32);
             continue;
         };
         let resolver = CardNameResolver::new(names_by_passcode);
@@ -263,7 +267,122 @@ pub(crate) fn run(
         "unpriced",
         matched.len() as u32 - written,
     );
+    // What the import is for: how many of the Database's printings (set, card) now have a price.
+    let priced: HashSet<(&str, u32)> = rows
+        .iter()
+        .map(|(_, product)| (product.set_code.as_str(), product.passcode))
+        .collect();
+    let printings: usize = printed.values().map(BTreeMap::len).sum();
+    let covered: usize = printed
+        .iter()
+        .map(|(code, cards)| {
+            cards
+                .keys()
+                .filter(|passcode| priced.contains(&(code.as_str(), **passcode)))
+                .count()
+        })
+        .sum();
+    job.count(ImportStage::PRICES, "covered", covered as u32);
+    job.count(
+        ImportStage::PRICES,
+        "uncovered",
+        (printings - covered) as u32,
+    );
     Ok(())
+}
+
+/// Each expansion's set: by name when its sealed products name one and its cards agree, else by
+/// its cards alone — never a Japanese, OCG or Korean run, never a set already found by name, and
+/// two expansions alike enough to claim one set leave it to neither.
+fn resolve_expansions(
+    job: &Job,
+    set_names: &BTreeMap<String, String>,
+    printed: &HashMap<String, BTreeMap<u32, String>>,
+    sealed_names: &HashMap<u32, Vec<String>>,
+    non_tcg: &HashSet<u32>,
+    singles_by_expansion: &HashMap<u32, Vec<(u64, String)>>,
+) -> HashMap<u32, String> {
+    let by_name = ExpansionResolver::new(set_names);
+    let by_content = ContentResolver::new(
+        &printed
+            .iter()
+            .map(|(code, cards)| {
+                let names = cards
+                    .values()
+                    .map(|n| names::normalise(n))
+                    .filter(|n| !n.is_empty())
+                    .collect();
+                (code.clone(), names)
+            })
+            .collect(),
+    );
+    let card_names = |expansion: &u32| -> HashSet<String> {
+        singles_by_expansion
+            .get(expansion)
+            .into_iter()
+            .flatten()
+            .map(|(_, name)| names::normalise(name))
+            .filter(|n| !n.is_empty())
+            .collect()
+    };
+    let expansions: BTreeSet<u32> = sealed_names
+        .keys()
+        .chain(singles_by_expansion.keys())
+        .copied()
+        .collect();
+    job.total(ImportStage::EXPANSIONS, expansions.len() as u32);
+
+    let mut set_of_expansion: HashMap<u32, String> = HashMap::new();
+    let mut left = Vec::new();
+    for expansion in expansions {
+        let cards = card_names(&expansion);
+        let named = sealed_names
+            .get(&expansion)
+            .and_then(|products| by_name.resolve(products))
+            .filter(|code| {
+                cards.is_empty() || by_content.contained(code, &cards) >= NAME_CONTENT_MIN
+            });
+        match named {
+            Some(code) => {
+                set_of_expansion.insert(expansion, code);
+                job.tally(ImportStage::EXPANSIONS, "resolved", 1);
+            }
+            None => left.push((expansion, cards)),
+        }
+    }
+
+    job.count(ImportStage::EXPANSIONS, "resolvedByContent", 0);
+    let named: HashSet<&String> = set_of_expansion.values().collect();
+    let mut claims: BTreeMap<String, Vec<(f64, u32)>> = BTreeMap::new();
+    let mut unresolved = 0u32;
+    for (expansion, cards) in left {
+        match by_content
+            .resolve(&cards)
+            .filter(|_| !non_tcg.contains(&expansion))
+            .filter(|found| !named.contains(&found.code))
+        {
+            Some(found) => claims
+                .entry(found.code)
+                .or_default()
+                .push((found.similarity, expansion)),
+            None => unresolved += 1,
+        }
+    }
+    for (code, mut claimants) in claims {
+        claimants.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let tied = claimants
+            .get(1)
+            .is_some_and(|second| second.0 == claimants[0].0);
+        if tied {
+            unresolved += claimants.len() as u32;
+            continue;
+        }
+        set_of_expansion.insert(claimants[0].1, code);
+        job.tally(ImportStage::EXPANSIONS, "resolvedByContent", 1);
+        unresolved += claimants.len() as u32 - 1;
+    }
+    job.tally(ImportStage::EXPANSIONS, "unresolved", unresolved);
+    set_of_expansion
 }
 
 fn cents(value: Option<f64>) -> Option<i64> {

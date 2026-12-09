@@ -178,6 +178,8 @@ const vocabulary: typeof vocabularyFr = {
       counts: {
         resolved_one: "{{formatted}} expansion matched",
         resolved_other: "{{formatted}} expansions matched",
+        resolvedByContent_one: "{{formatted}} expansion matched by its cards",
+        resolvedByContent_other: "{{formatted}} expansions matched by their cards",
         unresolved_one: "{{formatted}} with no set",
         unresolved_other: "{{formatted}} with no set",
       },
@@ -187,6 +189,8 @@ const vocabulary: typeof vocabularyFr = {
       counts: {
         matched_one: "{{formatted}} product matched",
         matched_other: "{{formatted}} products matched",
+        noSet_one: "{{formatted}} product in an expansion with no set",
+        noSet_other: "{{formatted}} products in expansions with no set",
         unmatched_one: "{{formatted}} unmatched",
         unmatched_other: "{{formatted}} unmatched",
       },
@@ -198,6 +202,10 @@ const vocabulary: typeof vocabularyFr = {
         written_other: "{{formatted}} prices written",
         unpriced_one: "{{formatted}} with no price",
         unpriced_other: "{{formatted}} with no price",
+        covered_one: "{{formatted}} Database printing covered",
+        covered_other: "{{formatted}} Database printings covered",
+        uncovered_one: "{{formatted}} printing not covered",
+        uncovered_other: "{{formatted}} printings not covered",
       },
     },
     GENESYS: {
