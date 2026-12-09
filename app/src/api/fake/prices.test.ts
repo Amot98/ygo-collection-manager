@@ -18,7 +18,8 @@ describe("simulated prices", () => {
   it("lists a card's printings with history and picks base or cheapest prices", async () => {
     const core = createFakeCore();
     const prices = await core.getCardPrices(46986414);
-    expect(prices.map((p) => p.setCode)).toEqual(["SDY", "LOB"]);
+    // LOB twice: the original and a reprint, two Cardmarket expansions.
+    expect(prices.map((p) => p.setCode)).toEqual(["SDY", "LOB", "LOB"]);
     expect(prices[0]?.history).toHaveLength(3);
     const [inLob] = await core.getBestPrices([46986414], "lob");
     expect(inLob?.setCode).toBe("LOB");

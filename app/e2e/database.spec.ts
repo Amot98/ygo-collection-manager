@@ -67,12 +67,15 @@ test.describe("La Database", () => {
     await card.getByRole("button", { name: "Prix par impression" }).click();
     await expect(card.getByRole("table")).toContainText("LOB");
     await expect(card.getByRole("table")).toContainText("≈ rareté estimée d'après le prix");
+    // LOB stands for two Cardmarket expansions here: each row says which.
+    await expect(card.getByRole("table")).toContainText("Legend of Blue Eyes White Dragon (LDD)");
+    await expect(card.getByRole("button", { name: "Voir ce produit SDY sur Cardmarket" })).toBeVisible();
     // The user tells a product's rarity, then gives it back to the import.
-    await card.getByRole("button", { name: "Choisir la rareté de ce produit LOB" }).click();
+    await card.getByRole("button", { name: "Choisir la rareté de ce produit LOB" }).first().click();
     await page.getByRole("menuitem", { name: /Ultra Rare/ }).click();
-    const lob = card.getByRole("row", { name: /LOB/ });
+    const lob = card.getByRole("row", { name: /LOB/ }).first();
     await expect(lob).toContainText("rareté choisie par vous");
-    await card.getByRole("button", { name: "Choisir la rareté de ce produit LOB" }).click();
+    await card.getByRole("button", { name: "Choisir la rareté de ce produit LOB" }).first().click();
     await page.getByRole("menuitem", { name: "Rareté déduite par l'import" }).click();
     await expect(lob).not.toContainText("rareté choisie par vous");
     await card.getByRole("button", { name: /Voir les exemplaires/ }).click();

@@ -143,6 +143,10 @@ export const FRAME_BORDER: Record<Frame, string> = {
 export const cardmarketUrl = (name: string) =>
   `https://www.cardmarket.com/fr/YuGiOh/Products/Search?searchString=${encodeURIComponent(name)}`;
 
+/** A Cardmarket product's own page, where Cardmarket shows its rarity and edition. */
+export const cardmarketProductUrl = (idProduct: number) =>
+  `https://www.cardmarket.com/fr/YuGiOh/Products?idProduct=${idProduct}`;
+
 /**
  * An ATK or DEF as printed: the Database (YGOPRODeck) stores the printed « ? » as -1, and a
  * monster without a value shows « ? » too.

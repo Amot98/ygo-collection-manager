@@ -280,6 +280,19 @@ pub(crate) fn run(
                 rarity.is_some_and(|r| r.estimated)
             ])?;
         }
+        // Each expansion's name, to tell apart those one set code stands for (LOB and its reprints).
+        let mut name = tx.prepare_cached(
+            "insert into cardmarket_expansions (id_expansion, name) values (?1, ?2)
+             on conflict (id_expansion) do update set name = excluded.name",
+        )?;
+        for expansion in set_of_expansion.keys() {
+            if let Some(label) = sealed_names
+                .get(expansion)
+                .and_then(|products| names::expansion_display_name(products))
+            {
+                name.execute(params![expansion, label])?;
+            }
+        }
         tx.execute("delete from price_snapshots where id <= ?1", [snapshot - SNAPSHOTS_KEPT])?;
         Ok(())
     })?;

@@ -19,6 +19,8 @@ const SNAPSHOTS = [
   "2026-10-14T00:53:33.000000Z",
   "2026-10-31T01:12:09.000000Z",
 ];
+const DARK_MAGICIAN = 46986414;
+const LOB_REPRINT = "Legend of Blue Eyes White Dragon (LDD)";
 const RARITY_FACTOR: Record<string, number> = { COMMON: 0.2, RARE: 0.6, SUPER_RARE: 1, ULTRA_RARE: 2.5 };
 
 export class FakePrices {
@@ -62,7 +64,17 @@ export class FakePrices {
     const seen = new Set<string>();
     return card.printings
       .filter(([set]) => !seen.has(set) && seen.add(set))
-      .map(([set, , rarity], index) => this.price(card, set, rarity, index))
+      .flatMap(([set, , rarity], index) => {
+        const price = this.price(card, set, rarity, index);
+        // One set code standing for two Cardmarket expansions: Dark Magician's LOB and its reprint
+        // (dearer, so the card's cheapest price stays the same).
+        return card.passcode === DARK_MAGICIAN && set === "LOB"
+          ? [
+              price,
+              { ...this.price(card, set, rarity, index - 3), idExpansion: 2, expansionName: LOB_REPRINT },
+            ]
+          : [price];
+      })
       .sort((a, b) => release(b.setCode).localeCompare(release(a.setCode)));
   }
 
@@ -145,6 +157,8 @@ export class FakePrices {
       passcode: card.passcode,
       setCode,
       setName: this.sets().find((s) => s.code === setCode)?.name ?? null,
+      idExpansion: 1,
+      expansionName: this.sets().find((s) => s.code === setCode)?.name ?? null,
       productName: card.name,
       version: null,
       exactMatch: card.passcode !== 27204311,

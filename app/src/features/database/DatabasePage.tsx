@@ -55,7 +55,14 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Skeleton, Spinner } from "@/components/ui/misc";
 import { Tooltip } from "@/components/ui/tooltip";
 import { SegmentedGroup } from "@/components/ui/toggle-group";
-import { FRAME_COLOR, RARITIES, RARITY_CODE, cardmarketUrl, statValue } from "@/domain/vocabulary";
+import {
+  FRAME_COLOR,
+  RARITIES,
+  RARITY_CODE,
+  cardmarketProductUrl,
+  cardmarketUrl,
+  statValue,
+} from "@/domain/vocabulary";
 import { activeFilterCount, withoutFilters } from "@/features/collection/search";
 import { useDatabaseNavigation } from "@/features/database/navigation";
 import { splitQuoted } from "@/features/database/quoted";
@@ -705,6 +712,12 @@ function PricesPanel({ passcode }: { passcode: number }) {
   if (prices.isPending) return <Spinner label={t("states.loading")} />;
   const rows = prices.data ?? [];
   if (rows.length === 0) return <p className="text-caption text-fg-secondary">{t("database.noPrices")}</p>;
+  // A set code standing for several Cardmarket expansions (LOB, its reprints, its 25th
+  // anniversary edition): each row then says which one it comes from.
+  const expansions = new Map<string, Set<number>>();
+  for (const row of rows)
+    expansions.set(row.setCode, (expansions.get(row.setCode) ?? new Set()).add(row.idExpansion));
+  const severalExpansions = (row: PrintingPrice) => (expansions.get(row.setCode)?.size ?? 0) > 1;
   const updated = rows.reduce(
     (latest, r) => (r.updatedAt > latest ? r.updatedAt : latest),
     rows[0]?.updatedAt ?? "",
@@ -733,7 +746,11 @@ function PricesPanel({ passcode }: { passcode: number }) {
             <tr key={row.idProduct} className="border-t border-border">
               <td className="py-1.5">
                 <span className="font-mono text-code">{row.setCode}</span>{" "}
-                <span className="text-fg-secondary">{row.setName ?? row.productName}</span>
+                <span className="text-fg-secondary">
+                  {severalExpansions(row)
+                    ? (row.expansionName ?? t("database.expansionNumber", { id: row.idExpansion }))
+                    : (row.setName ?? row.productName)}
+                </span>
                 {row.version != null && (
                   <span className="text-caption text-fg-secondary"> · V{row.version}</span>
                 )}
@@ -746,6 +763,13 @@ function PricesPanel({ passcode }: { passcode: number }) {
                     <span className="text-caption text-fg-secondary">{t("database.rarityChosen")}</span>
                   )}
                   <RarityChoice row={row} />
+                  <IconButton
+                    size="sm"
+                    label={t("database.viewProductOnCardmarket", { set: row.setCode })}
+                    onClick={() => openExternal(cardmarketProductUrl(row.idProduct))}
+                  >
+                    <ExternalLink aria-hidden className="size-4" />
+                  </IconButton>
                 </span>
                 {!row.exactMatch && (
                   <span className="ml-2 text-caption text-warning">{t("database.approximate")}</span>

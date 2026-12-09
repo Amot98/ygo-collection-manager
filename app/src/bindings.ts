@@ -1323,6 +1323,16 @@ export type PrintingPrice_Deserialize = {
 	setCode: string,
 	/**  `None` when the Database does not know the set. */
 	setName?: string | null,
+	/**
+	 *  The Cardmarket expansion the product belongs to: one set code can stand for several (LOB:
+	 *  the original, its European reprints, the 25th anniversary edition).
+	 */
+	idExpansion: number,
+	/**
+	 *  That expansion's name, read from its sealed products; `None` when it has none (promotions,
+	 *  Duel Terminal) or no import since 1.4.3 named it.
+	 */
+	expansionName?: string | null,
 	productName: string,
 	/**  Artwork version within the set, when Cardmarket numbers it. */
 	version?: number | null,
@@ -1353,6 +1363,16 @@ export type PrintingPrice_Serialize = {
 	setCode: string,
 	/**  `None` when the Database does not know the set. */
 	setName: string | null,
+	/**
+	 *  The Cardmarket expansion the product belongs to: one set code can stand for several (LOB:
+	 *  the original, its European reprints, the 25th anniversary edition).
+	 */
+	idExpansion: number,
+	/**
+	 *  That expansion's name, read from its sealed products; `None` when it has none (promotions,
+	 *  Duel Terminal) or no import since 1.4.3 named it.
+	 */
+	expansionName: string | null,
 	productName: string,
 	/**  Artwork version within the set, when Cardmarket numbers it. */
 	version: number | null,

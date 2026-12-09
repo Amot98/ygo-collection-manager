@@ -465,6 +465,8 @@ const en: Messages = {
     history: "Change",
     approximate: "≈ matched by name",
     rarityEstimated: "≈ rarity estimated from the price",
+    expansionNumber: "Cardmarket expansion no. {{id}}",
+    viewProductOnCardmarket: "View this {{set}} product on Cardmarket",
     rarityChosen: "rarity chosen by you",
     chooseRarity: "Choose this {{set}} product's rarity",
     rarityAutomatic: "Rarity told by the import",

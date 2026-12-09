@@ -122,7 +122,8 @@ Migrations dans `crates/ygo-core/src/storage/migrations/`, en ajout seulement : 
 la Database et des raretés), `V4__rename_catalogue_to_database.sql` (le catalogue devient la
 Database : table `database_imports`, portées des filtres enregistrés `COLLECTION` et `DATABASE`),
 `V5__decks_and_genesys.sql` (decks, points Genesys, `cards.pendulum`), `V6__price_rarity.sql`
-(rareté des produits Cardmarket), `V7__price_rarity_choices.sql` (rareté choisie par l'utilisateur).
+(rareté des produits Cardmarket), `V7__price_rarity_choices.sql` (rareté choisie par l'utilisateur),
+`V8__cardmarket_expansions.sql` (nom des extensions Cardmarket).
 
 Connexion : `journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`, `synchronous=NORMAL`.
 Fonction SQL `fold(text)` enregistrée sur chaque connexion (minuscules + suppression des
@@ -249,6 +250,9 @@ create index idx_card_prices_passcode on card_prices (snapshot_id, passcode);
 create table price_rarity_choices (                          -- V7 : la rareté choisie par l'utilisateur
   id_product integer primary key, rarity text not null, chosen_at text not null
 );
+create table cardmarket_expansions (                         -- V8 : le nom de chaque extension Cardmarket
+  id_expansion integer primary key, name text not null
+);
 
 create table settings (key text primary key, value_json text not null);
 ```
@@ -328,7 +332,11 @@ version plus récente de l'application refuse de s'ouvrir avec `DATABASE_TOO_NEW
   suite à tous les instantanés (il est lu, pas recopié) et survit aux imports, l'identifiant d'un
   produit Cardmarket ne changeant pas ; la même rareté devinée par l'import sur un autre produit de
   la carte est alors oubliée. Hors journal, comme les decks : il ne change aucun exemplaire,
-  seulement le prix qui le valorise. Les trois fichiers
+  seulement le prix qui le valorise. **Un code de set peut couvrir plusieurs extensions
+  Cardmarket** (LOB : l'originale, ses réimpressions européennes (LDD) et (LDB), l'édition 25e
+  anniversaire) : chaque import nomme les extensions rapprochées d'après leurs produits scellés,
+  sans les mots d'emballage mais avec l'édition (`names::expansion_label`, table
+  `cardmarket_expansions`), et les prix d'une carte se rangent par extension. Les trois fichiers
   sont lus **en place** et en flux ; chaque emplacement est vérifié avant de démarrer ; le nouvel
   instantané est écrit en **une transaction** : tant qu'il n'est pas validé, les prix précédents
   restent les prix courants. Ce qui n'est pas rapproché est compté, jamais deviné. Un export dont

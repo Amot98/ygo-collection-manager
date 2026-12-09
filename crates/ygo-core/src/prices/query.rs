@@ -33,6 +33,12 @@ pub struct PrintingPrice {
     pub set_code: String,
     /// `None` when the Database does not know the set.
     pub set_name: Option<String>,
+    /// The Cardmarket expansion the product belongs to: one set code can stand for several (LOB:
+    /// the original, its European reprints, the 25th anniversary edition).
+    pub id_expansion: u32,
+    /// That expansion's name, read from its sealed products; `None` when it has none (promotions,
+    /// Duel Terminal) or no import since 1.4.3 named it.
+    pub expansion_name: Option<String>,
     pub product_name: String,
     /// Artwork version within the set, when Cardmarket numbers it.
     pub version: Option<u32>,
@@ -72,9 +78,11 @@ const COLUMNS: &str =
     "p.id_product, p.passcode, p.set_code, s.name, p.product_name, p.version, p.exact_match,
     p.avg_cents, p.low_cents, p.trend_cents, p.avg1_cents, p.avg7_cents, p.avg30_cents,
     coalesce(ps.export_created_at, ps.imported_at), coalesce(rc.rarity, p.rarity),
-    case when rc.rarity is null then p.rarity_estimated else 0 end, rc.rarity is not null";
+    case when rc.rarity is null then p.rarity_estimated else 0 end, rc.rarity is not null,
+    p.id_expansion, ce.name";
 const FROM: &str = "from card_prices p join price_snapshots ps on ps.id = p.snapshot_id left join sets s on s.code = p.set_code
-    left join price_rarity_choices rc on rc.id_product = p.id_product";
+    left join price_rarity_choices rc on rc.id_product = p.id_product
+    left join cardmarket_expansions ce on ce.id_expansion = p.id_expansion";
 
 fn read(row: &Row<'_>) -> rusqlite::Result<PrintingPrice> {
     Ok(PrintingPrice {
@@ -95,18 +103,22 @@ fn read(row: &Row<'_>) -> rusqlite::Result<PrintingPrice> {
         rarity: row.get(14)?,
         rarity_estimated: row.get(15)?,
         rarity_chosen: row.get(16)?,
+        id_expansion: row.get(17)?,
+        expansion_name: row.get(18)?,
         set_rarities: Vec::new(),
         history: Vec::new(),
     })
 }
 
-/// Every priced printing of a card, newest set first, each with its trend across snapshots.
+/// Every priced printing of a card, newest set first, then by Cardmarket expansion (oldest first),
+/// each with its trend across snapshots.
 pub fn card_prices(db: &Db, passcode: u32) -> AppResult<Vec<PrintingPrice>> {
     db.read(|conn| {
         let Some((snapshot, _)) = latest_snapshot(conn)? else { return Ok(Vec::new()) };
         let mut statement = conn.prepare_cached(&format!(
             "select {COLUMNS} {FROM} where p.snapshot_id = ?1 and p.passcode = ?2
-             order by (s.release_date is null), s.release_date desc, p.set_code, (p.version is not null), p.version, p.id_product"
+             order by (s.release_date is null), s.release_date desc, p.set_code, p.id_expansion,
+                      (p.version is not null), p.version, p.id_product"
         ))?;
         let mut prices = statement.query_map(params![snapshot, passcode], read)?.collect::<Result<Vec<_>, _>>()?;
         let mut history = conn.prepare_cached(

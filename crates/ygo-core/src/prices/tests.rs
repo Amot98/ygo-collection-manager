@@ -262,6 +262,19 @@ fn matches_expansions_then_singles_then_prices_and_drops_the_rest() {
         "newest set first, base printing first"
     );
     assert_eq!(prices[1].avg30_cents, Some(230));
+    let expansions: Vec<_> = prices
+        .iter()
+        .map(|p| (p.id_expansion, p.expansion_name.as_deref()))
+        .collect();
+    assert_eq!(
+        expansions,
+        [
+            (3, None),
+            (1, Some("Legend of Blue Eyes White Dragon")),
+            (1, Some("Legend of Blue Eyes White Dragon"))
+        ],
+        "named after its sealed products; 3 has none"
+    );
     let rarities: Vec<_> = prices
         .iter()
         .map(|p| (p.rarity, p.rarity_estimated))

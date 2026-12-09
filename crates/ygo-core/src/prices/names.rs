@@ -27,6 +27,71 @@ const PRODUCT_QUALIFIERS: [&str; 17] = [
     "se",
 ];
 
+/// Packaging words read off a sealed product's name to name its expansion for the user, who must
+/// still see « 25th Anniversary Edition » or « (LDD) »: unlike [`PRODUCT_QUALIFIERS`], editions stay.
+const PACKAGING: [&str; 12] = [
+    "booster display",
+    "booster box",
+    "booster pack",
+    "booster",
+    "display",
+    "card pack",
+    "box set",
+    "box",
+    "case",
+    "blister",
+    "tuckbox",
+    "bundle",
+];
+
+/// A sealed product's name without its packaging, as written (`Legend of Blue Eyes White Dragon
+/// (LDD) Booster Box` → `Legend of Blue Eyes White Dragon (LDD)`), to show the user which
+/// Cardmarket expansion a price comes from. A bracket of packaging at the end (`(12 Booster
+/// Boxes)`) goes too.
+pub fn expansion_label(product_name: &str) -> String {
+    let mut label = product_name.trim().to_owned();
+    'strip: loop {
+        if label.ends_with(')')
+            && let Some(open) = label.rfind('(')
+        {
+            let inner = label[open + 1..label.len() - 1].to_lowercase();
+            if inner.contains("booster") || inner.contains("box") || inner.contains("pack") {
+                label = label[..open].trim_end().to_owned();
+                continue 'strip;
+            }
+        }
+        let lower = label.to_lowercase();
+        for word in PACKAGING {
+            if lower.len() > word.len()
+                && lower.ends_with(word)
+                && lower[..lower.len() - word.len()].ends_with([' ', ':', '-'])
+            {
+                label = label[..label.len() - word.len()]
+                    .trim_end_matches([' ', ':', '-'])
+                    .to_owned();
+                continue 'strip;
+            }
+        }
+        return label;
+    }
+}
+
+/// An expansion's name for the user, from its sealed products' names: the most frequent label,
+/// then the shortest, then the first in alphabetical order. `None` without any.
+pub fn expansion_display_name(product_names: &[String]) -> Option<String> {
+    let mut counted: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for name in product_names {
+        let label = expansion_label(name);
+        if !label.is_empty() {
+            *counted.entry(label).or_default() += 1;
+        }
+    }
+    counted
+        .into_iter()
+        .min_by(|(a, ca), (b, cb)| cb.cmp(ca).then(a.len().cmp(&b.len())).then(a.cmp(b)))
+        .map(|(label, _)| label)
+}
+
 /// Japanese, OCG and Korean runs are filed by Cardmarket as their own expansions named after the
 /// English set: never candidates, or they would price a Japanese print run as the TCG one.
 pub fn is_non_tcg(product_name: &str) -> bool {
@@ -215,6 +280,41 @@ mod tests {
         ));
         assert!(is_non_tcg("Something (OCG)"));
         assert!(!is_non_tcg("Ocg Collection Booster"));
+    }
+
+    #[test]
+    fn labels_an_expansion_without_its_packaging_but_with_its_edition() {
+        assert_eq!(
+            expansion_label("Legend of Blue Eyes White Dragon (LDD) Booster Box"),
+            "Legend of Blue Eyes White Dragon (LDD)"
+        );
+        assert_eq!(
+            expansion_label(
+                "Legend of Blue-Eyes White Dragon 25th Anniversary Edition Case (12 Booster Boxes)"
+            ),
+            "Legend of Blue-Eyes White Dragon 25th Anniversary Edition"
+        );
+        assert_eq!(
+            expansion_label("Glorious Victors: 3-Pack Tuckbox"),
+            "Glorious Victors: 3-Pack"
+        );
+        assert_eq!(
+            expansion_label("Booster"),
+            "Booster",
+            "nothing left: kept whole"
+        );
+        assert_eq!(
+            expansion_display_name(&[
+                "Legend of Blue-Eyes White Dragon 25th Anniversary Edition Booster Box".into(),
+                "Legend of Blue-Eyes White Dragon 25th Anniversary Edition Case (12 Booster Boxes)"
+                    .into(),
+                "Legend of Blue Eyes White Dragon (Legendary Collection: 25th Anniversary Edition) Booster"
+                    .into(),
+            ])
+            .as_deref(),
+            Some("Legend of Blue-Eyes White Dragon 25th Anniversary Edition")
+        );
+        assert_eq!(expansion_display_name(&[]), None);
     }
 
     #[test]

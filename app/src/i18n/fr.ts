@@ -469,6 +469,8 @@ const fr = {
     history: "Évolution",
     approximate: "≈ rapproché par nom",
     rarityEstimated: "≈ rareté estimée d'après le prix",
+    expansionNumber: "Extension Cardmarket n° {{id}}",
+    viewProductOnCardmarket: "Voir ce produit {{set}} sur Cardmarket",
     rarityChosen: "rareté choisie par vous",
     chooseRarity: "Choisir la rareté de ce produit {{set}}",
     rarityAutomatic: "Rareté déduite par l'import",
