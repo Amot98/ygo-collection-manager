@@ -5,7 +5,7 @@ members = ["crates/ygo-core", "crates/ygo-cli", "src-tauri"]
 # The one version of the application: the installer, the window title, `get_app_info` and the
 # front's package.json all derive from it (`scripts/check-version.mjs` enforces the last one).
 [workspace.package]
-version = "1.4.2"
+version = "1.4.3"
 edition = "2024"
 rust-version = "1.90"
 publish = false
