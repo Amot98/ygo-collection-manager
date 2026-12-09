@@ -320,19 +320,15 @@ version plus récente de l'application refuse de s'ouvrir avec `DATABASE_TOO_NEW
   distincts (Commune/Parallèle, Rare, Super à Ultimate, Collector et au-delà) et chaque prix au
   moins double du précédent, le moins cher est la rareté la plus basse — **estimée** et affichée
   comme telle ; sinon aucune. Dans un même palier, le marché ne suit pas la rareté (la Super d'une
-  promotion vaut parfois plus que son Ultra). Deux familles de sets sont connues mieux que ça, et
-  leur rareté est **certaine** : les Rarity Collection (RA01–RA05), dont Cardmarket crée les sept
-  produits d'une carte toujours dans le même ordre (Super, Ultra, Secret, Prismatic Collector's,
-  Quarter Century Secret — Starlight pour RA05 —, Platinum Secret, Prismatic Ultimate ; ordre
-  vérifié sur Cardmarket par le propriétaire), pris seulement quand la 5e, la rareté recherchée, est
-  le produit le plus cher de la carte ; et les Winner's Packs (`WI26`…), dont tous les produits
-  sont Ultra Rare. Là où rien ne la dit (quatre produits pour une seule rareté connue, comme le
-  Dragon à Trois Cornes de RA05), **l'utilisateur la choisit** (`prices/choices.rs`,
-  `price_rarity_choices`) parmi les raretés que la Database connaît pour la carte dans le set :
-  son choix passe avant celui de l'import, s'applique tout de suite à tous les instantanés (il est
-  lu, pas recopié) et survit aux imports, l'identifiant d'un produit Cardmarket ne changeant pas ;
-  la même rareté devinée par l'import sur un autre produit de la carte est alors oubliée. Hors
-  journal, comme les decks : il ne change aucun exemplaire, seulement le prix qui le valorise. Les trois fichiers
+  promotion vaut parfois plus que son Ultra). Là où rien ne la dit (sept produits de raretés
+  proches dans une Rarity Collection, quatre produits pour une seule rareté connue comme le Dragon
+  à Trois Cornes de RA05, les variantes tamponnées d'un Winner's Pack), **l'utilisateur la
+  choisit** (`prices/choices.rs`, `price_rarity_choices`) parmi les raretés que la Database
+  connaît pour la carte dans le set : son choix passe avant celui de l'import, s'applique tout de
+  suite à tous les instantanés (il est lu, pas recopié) et survit aux imports, l'identifiant d'un
+  produit Cardmarket ne changeant pas ; la même rareté devinée par l'import sur un autre produit de
+  la carte est alors oubliée. Hors journal, comme les decks : il ne change aucun exemplaire,
+  seulement le prix qui le valorise. Les trois fichiers
   sont lus **en place** et en flux ; chaque emplacement est vérifié avant de démarrer ; le nouvel
   instantané est écrit en **une transaction** : tant qu'il n'est pas validé, les prix précédents
   restent les prix courants. Ce qui n'est pas rapproché est compté, jamais deviné. Un export dont

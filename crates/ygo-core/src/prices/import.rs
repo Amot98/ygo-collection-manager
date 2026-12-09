@@ -339,10 +339,7 @@ fn product_rarities(
             continue;
         };
         products.sort();
-        for ((id, _), found) in products
-            .iter()
-            .zip(rarity::assign(&printing.0, &products, known))
-        {
+        for ((id, _), found) in products.iter().zip(rarity::assign(&products, known)) {
             if let Some(found) = found {
                 out.insert(*id, found);
             }
