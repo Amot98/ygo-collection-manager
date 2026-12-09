@@ -30,10 +30,26 @@ export function ConditionChip({ condition, full = false }: { condition: Conditio
   );
 }
 
-/** Each rarity imitates the card's finish; the treatments are in src/theme/rarity.css. */
-export function RarityBadge({ rarity }: { rarity: CollectionRarity | DatabaseRarity }) {
+/**
+ * Each rarity imitates the card's finish; the treatments are in src/theme/rarity.css. `full`
+ * writes the rarity's name in the badge instead of its code.
+ */
+export function RarityBadge({
+  rarity,
+  full = false,
+}: {
+  rarity: CollectionRarity | DatabaseRarity;
+  full?: boolean;
+}) {
   const { t } = useTranslation();
   const label = t(`rarities.${rarity}`);
+  if (full) {
+    return (
+      <span className={cn(chip, "rarity-badge")} data-rarity={rarity}>
+        {label}
+      </span>
+    );
+  }
   return (
     <Tooltip label={label}>
       <span className={cn(chip, "rarity-badge")} data-rarity={rarity} aria-label={label}>

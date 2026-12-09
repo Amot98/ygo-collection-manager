@@ -95,6 +95,11 @@ export function ComponentGallery() {
           <RarityBadge key={r} rarity={r} />
         ))}
       </Section>
+      <Section title="Rarity, written in full">
+        {RARITIES.map((r) => (
+          <RarityBadge key={r} rarity={r} full />
+        ))}
+      </Section>
       <Section title="Condition">
         {CONDITIONS.map((c) => (
           <ConditionChip key={c} condition={c} />

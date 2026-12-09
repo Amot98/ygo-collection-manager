@@ -33,6 +33,7 @@ import {
   FrameChip,
   LevelIndicator,
   OwnershipBadge,
+  RarityBadge,
 } from "@/components/domain/chips";
 import { CardFacts, RarityName } from "@/components/domain/CardFacts";
 import { CardPreview } from "@/components/domain/CardPreview";
@@ -760,7 +761,7 @@ function PricesPanel({ passcode }: { passcode: number }) {
                   <span className="text-caption text-fg-secondary"> · V{row.version}</span>
                 )}
                 <span className="ml-2 inline-flex items-center gap-2 align-middle">
-                  {row.rarity && <RarityName rarity={row.rarity} />}
+                  {row.rarity && <RarityBadge rarity={row.rarity} full />}
                   {row.rarity && row.rarityEstimated && (
                     <span className="text-caption text-fg-secondary">{t("database.rarityEstimated")}</span>
                   )}
