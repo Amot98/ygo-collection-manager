@@ -387,22 +387,25 @@ export function DatabaseCard({
           <div className="flex w-database-aside shrink-0 flex-col items-start gap-2 border-l border-border pl-4">
             <OwnershipBadge owned={owned} />
             <MarketPrice item={item} />
-            <div className="mt-auto flex flex-col items-start gap-1.5">
-              <div className="flex items-center gap-1">
-                <Button size="sm" variant="tonal" onClick={() => add(item)}>
-                  <Plus aria-hidden className="size-4" />
+            <div className="mt-auto flex w-full flex-col items-start gap-1.5">
+              <div className="grid w-full grid-cols-2 gap-1.5">
+                <Button size="sm" variant="tonal" className="gap-1.5 px-2" onClick={() => add(item)}>
+                  <Plus aria-hidden className="size-4 shrink-0" />
                   {t("database.add")}
                 </Button>
-                <IconButton
+                <Button
                   size="sm"
-                  label={t("common.viewOnCardmarket", { name: card.name })}
+                  variant="outlined"
+                  className="gap-1.5 px-2"
+                  aria-label={t("common.viewOnCardmarket", { name: card.name })}
                   onClick={() => openExternal(cardmarketUrl(card.name))}
                 >
-                  <ExternalLink aria-hidden className="size-4" />
-                </IconButton>
+                  <ExternalLink aria-hidden className="size-4 shrink-0" />
+                  {t("common.cardmarket")}
+                </Button>
               </div>
               {owned > 0 && (
-                <Button size="sm" variant="outlined" onClick={() => showCopies(card.name)}>
+                <Button size="sm" variant="outlined" className="w-full" onClick={() => showCopies(card.name)}>
                   <Eye aria-hidden className="size-4" />
                   {t("database.viewCopies", { count: owned })}
                 </Button>
