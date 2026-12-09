@@ -296,6 +296,7 @@ impl Run {
     }
 
     fn import_sets(&self, job: &Job, sets: &[UpstreamSet]) -> Result<(), Stop> {
+        let sets = main_sets(sets);
         job.total(ImportStage::SETS, sets.len() as u32);
         for set in sets {
             job.checkpoint()?;
@@ -628,6 +629,44 @@ impl Run {
 }
 
 /// `2002-03-08` → midnight UTC that day; anything else is no date.
+/// One entry per set code. Upstream lists several sets under one code (`SDY` is both « Starter
+/// Deck: Yugi » and a one-card promotion, `LOB` its 25th anniversary reprint), and the code's
+/// printings are all of them: the code is named after the one with the most cards, then the
+/// earliest, then the first listed, never after whichever comes last.
+fn main_sets(sets: &[UpstreamSet]) -> Vec<&UpstreamSet> {
+    let code = |s: &UpstreamSet| {
+        s.set_code
+            .as_deref()
+            .map(|c| c.trim().to_uppercase())
+            .unwrap_or_default()
+    };
+    let date = |s: &UpstreamSet| s.tcg_date.as_deref().and_then(release_date);
+    let mut order: Vec<String> = Vec::new();
+    let mut chosen: BTreeMap<String, &UpstreamSet> = BTreeMap::new();
+    for set in sets {
+        let key = code(set);
+        match chosen.get(&key) {
+            None => {
+                order.push(key.clone());
+                chosen.insert(key, set);
+            }
+            Some(current) => {
+                let larger = set.num_of_cards.unwrap_or(0) > current.num_of_cards.unwrap_or(0);
+                let earlier = set.num_of_cards.unwrap_or(0) == current.num_of_cards.unwrap_or(0)
+                    && match (date(set), date(current)) {
+                        (Some(a), Some(b)) => a < b,
+                        (Some(_), None) => true,
+                        _ => false,
+                    };
+                if larger || earlier {
+                    chosen.insert(key, set);
+                }
+            }
+        }
+    }
+    order.into_iter().map(|key| chosen[&key]).collect()
+}
+
 fn release_date(date: &str) -> Option<String> {
     let format = time::macros::format_description!("[year]-[month]-[day]");
     let date = time::Date::parse(date.trim(), &format).ok()?;

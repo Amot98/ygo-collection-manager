@@ -36,6 +36,7 @@ fn upstream_of(server: &Server) -> Upstream {
 const SETS: &str = r#"[
   {"set_code":"LOB","set_name":"Legend of Blue Eyes White Dragon","tcg_date":"2002-03-08","num_of_cards":126},
   {"set_code":"SDY","set_name":"Starter Deck: Yugi","tcg_date":"2002-03-29","num_of_cards":50},
+  {"set_code":"SDY","set_name":"Summoned Skull Sample promotional card","tcg_date":"2002-04-01","num_of_cards":1},
   {"set_code":"WAYTOOLONGCODE","set_name":"Ignored"}
 ]"#;
 
@@ -200,6 +201,16 @@ fn a_whole_database_import_fills_every_stage() {
 
     let status = import::status(core.db()).unwrap();
     assert_eq!((status.sets, status.cards), (2, 4));
+    let sdy: String = core
+        .db()
+        .read(|conn| {
+            Ok(conn.query_row("select name from sets where code = 'SDY'", [], |r| r.get(0))?)
+        })
+        .unwrap();
+    assert_eq!(
+        sdy, "Starter Deck: Yugi",
+        "a code listed under several sets is named after the largest"
+    );
     assert!(status.last_full_import_at.is_some());
 
     // Running it again changes nothing and loses nothing.
