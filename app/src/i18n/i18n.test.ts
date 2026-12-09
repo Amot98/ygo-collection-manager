@@ -66,8 +66,8 @@ describe("interface strings", () => {
     );
     expect(names.size).toBeGreaterThan(10);
     for (const name of names) {
-      expect(fr.data.counts, name).toHaveProperty(name);
-      expect(en.data.counts, name).toHaveProperty(name);
+      expect(fr.data.counts, name).toHaveProperty(`${name}_other`);
+      expect(en.data.counts, name).toHaveProperty(`${name}_other`);
     }
   });
 });

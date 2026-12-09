@@ -553,9 +553,10 @@ function StageRow({ stage }: { stage: StageProgress }) {
     stage.total > 0 && stage.status === "RUNNING"
       ? `${format.number(stage.done)} / ${format.number(stage.total)}`
       : null,
-    ...Object.entries(stage.counts).map(
-      ([key, value]) => `${format.number(value)} ${t(`data.counts.${key}`, { defaultValue: key })}`,
-    ),
+    ...Object.entries(stage.counts).map(([key, value]) => {
+      const formatted = format.number(value);
+      return t(`data.counts.${key}`, { count: value, formatted, defaultValue: `${formatted} ${key}` });
+    }),
   ]
     .filter(Boolean)
     .join(" · ");
