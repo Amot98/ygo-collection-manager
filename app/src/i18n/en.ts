@@ -1127,6 +1127,7 @@ const en: Messages = {
     shortcuts: "Shortcuts",
     keys: {
       search: "Search for a card",
+      spaces: "Go to the Collection, the Database or the Decks",
       undo: "Undo the last change",
       redo: "Redo",
       add: "Add the card and close the form",

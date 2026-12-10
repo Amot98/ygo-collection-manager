@@ -1133,6 +1133,7 @@ const fr = {
     shortcuts: "Raccourcis",
     keys: {
       search: "Rechercher une carte",
+      spaces: "Aller à la Collection, la Database ou les Decks",
       undo: "Annuler le dernier changement",
       redo: "Rétablir",
       add: "Ajouter la carte et fermer le formulaire",

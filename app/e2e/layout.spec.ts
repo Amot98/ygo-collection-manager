@@ -70,6 +70,21 @@ test.describe("keyboard", () => {
     await expect(page.getByRole("searchbox")).toBeFocused();
   });
 
+  test("Ctrl+1, 2 and 3 open the three spaces, from the search field too", async ({ page }) => {
+    await openApp(page);
+    await expect(page.getByRole("link", { name: /Database/ })).toHaveAttribute(
+      "aria-keyshortcuts",
+      "Control+2",
+    );
+    await page.getByRole("searchbox").focus();
+    await page.keyboard.press("Control+2");
+    await expect(page.getByRole("link", { name: /Database/ })).toHaveAttribute("aria-current", "page");
+    await page.keyboard.press("Control+3");
+    await expect(page.getByRole("link", { name: /Decks/ })).toHaveAttribute("aria-current", "page");
+    await page.keyboard.press("Control+1");
+    await expect(page.getByRole("link", { name: /Collection/ })).toHaveAttribute("aria-current", "page");
+  });
+
   test("the search syntax shows under the empty search while it has the focus", async ({ page }) => {
     await openApp(page);
     const search = page.getByRole("searchbox");

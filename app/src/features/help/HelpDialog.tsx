@@ -51,6 +51,12 @@ export function HelpDialog() {
     ],
     [
       <>
+        <Kbd>Ctrl</Kbd>+<Kbd>1</Kbd> · <Kbd>2</Kbd> · <Kbd>3</Kbd>
+      </>,
+      t("help.keys.spaces"),
+    ],
+    [
+      <>
         <Kbd>Ctrl</Kbd>+<Kbd>Z</Kbd>
       </>,
       t("help.keys.undo"),

@@ -335,7 +335,8 @@ Chaque état a un scénario du cœur simulé (`?scenario=`), testé et capturé.
 - **Filtres** : appliqués dès qu'ils changent ; compteur des filtres actifs ; tout l'état de
   l'écran (filtres, texte, tri, page, vue) est dans les paramètres de la route, donc dans les
   filtres enregistrés.
-- **Clavier** : Ctrl+K recherche ; Ctrl+Z annule, Ctrl+Y / Ctrl+Maj+Z rétablit (sauf dans un champ
+- **Clavier** : Ctrl+K recherche ; Ctrl+1 / 2 / 3 ouvre Collection, Database, Decks (aussi depuis
+  un champ texte, pas avec une fenêtre ouverte) ; Ctrl+Z annule, Ctrl+Y / Ctrl+Maj+Z rétablit (sauf dans un champ
   texte) ; dans le formulaire, Entrée ajoute, Ctrl+Entrée ajoute et continue, Échap ferme et rend
   le focus. Tout le parcours de saisie en série se fait sans souris.
 - **Valeur estimée** : calculée par le cœur, jamais recalculée par l'interface.

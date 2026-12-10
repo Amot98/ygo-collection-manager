@@ -27,6 +27,7 @@ import {
 import { Logo } from "@/components/layout/Logo";
 import { UiStateProvider, useUiState } from "@/components/layout/UiState";
 import { useSpace } from "@/components/layout/useSpace";
+import { SPACE_SHORTCUTS, useSpaceShortcuts } from "@/components/layout/useSpaceShortcuts";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Alert, Progress } from "@/components/ui/misc";
@@ -165,6 +166,7 @@ function SpaceSwitch() {
   const status = useDatabaseStatus();
   const decks = useDecks();
   const space = useSpace();
+  useSpaceShortcuts();
   const item = (active: boolean) =>
     cn(
       "flex min-w-0 flex-col items-start gap-0.5 rounded-sm px-1.5 py-2 text-left transition-colors",
@@ -181,6 +183,7 @@ function SpaceSwitch() {
         to="/collection"
         className={item(space === "collection")}
         aria-current={space === "collection" ? "page" : undefined}
+        aria-keyshortcuts={SPACE_SHORTCUTS[0].keys}
       >
         <span className="flex items-center gap-1 text-caption font-semibold whitespace-nowrap">
           <Layers aria-hidden className="size-3.5 shrink-0 text-primary-text" />
@@ -197,6 +200,7 @@ function SpaceSwitch() {
         to="/database"
         className={item(space === "database")}
         aria-current={space === "database" ? "page" : undefined}
+        aria-keyshortcuts={SPACE_SHORTCUTS[1].keys}
       >
         <span className="flex items-center gap-1 text-caption font-semibold whitespace-nowrap">
           <Database aria-hidden className="size-3.5 shrink-0 text-primary-text" />
@@ -213,6 +217,7 @@ function SpaceSwitch() {
         to="/decks"
         className={item(space === "decks")}
         aria-current={space === "decks" ? "page" : undefined}
+        aria-keyshortcuts={SPACE_SHORTCUTS[2].keys}
       >
         <span className="flex items-center gap-1 text-caption font-semibold whitespace-nowrap">
           <LayoutGrid aria-hidden className="size-3.5 shrink-0 text-primary-text" />
