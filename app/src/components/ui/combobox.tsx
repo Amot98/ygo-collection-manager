@@ -76,7 +76,7 @@ export function Combobox({
                 className="h-control-md flex-1 bg-transparent text-body outline-none placeholder:text-fg-disabled"
               />
             </div>
-            <Command.List className="max-h-64 overflow-y-auto p-1">
+            <Command.List className="max-h-64 overflow-x-hidden overflow-y-auto p-1">
               <Command.Empty className="px-2 py-3 text-caption text-fg-secondary">{empty}</Command.Empty>
               {options.map((option) => (
                 <Command.Item

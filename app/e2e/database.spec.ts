@@ -94,7 +94,7 @@ test.describe("La Database", () => {
 
     // Upstream misses a printing: the whole printed code is accepted.
     await dialog.getByRole("button", { name: /^Set : / }).click();
-    await page.getByRole("option", { name: /^SDY/ }).click();
+    await page.getByRole("option", { name: /^SDY · / }).click();
     await dialog.getByLabel("Numéro").fill("SDY-F006");
     await dialog.getByLabel("Rareté").click();
     await page.getByRole("option", { name: /Super Rare/ }).click();

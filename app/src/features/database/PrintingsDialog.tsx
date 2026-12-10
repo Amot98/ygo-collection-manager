@@ -209,7 +209,8 @@ function AddPrinting({ passcode }: { passcode: number }) {
       <h3 id={`add-printing-${passcode}`} className="text-body-strong">
         {t("database.printings.addTitle")}
       </h3>
-      <div className="grid grid-cols-3 gap-3">
+      {/* The set on its own line: its list shows each set's code and full name. */}
+      <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
           <span className="text-body-strong" aria-hidden>
             {t("database.printings.set")}
@@ -219,7 +220,7 @@ function AddPrinting({ passcode }: { passcode: number }) {
             placeholder={t("database.printings.setPlaceholder")}
             searchPlaceholder={t("database.printings.setSearch")}
             empty={t("database.printings.setEmpty")}
-            options={(sets.data ?? []).map((s) => ({ value: s.code, label: s.code, hint: s.name }))}
+            options={(sets.data ?? []).map((s) => ({ value: s.code, label: `${s.code} · ${s.name}` }))}
             value={setCode ? [setCode] : []}
             onChange={(value) => setSetCode(value[0] ?? null)}
           />
@@ -229,37 +230,39 @@ function AddPrinting({ passcode }: { passcode: number }) {
             </span>
           )}
         </div>
-        <Field
-          label={t("database.printings.number")}
-          hint={t("database.printings.numberHint")}
-          error={numberError}
-        >
-          {({ id, describedBy, invalid }) => (
-            <Input
-              id={id}
-              value={number}
-              maxLength={20}
-              aria-describedby={describedBy}
-              aria-invalid={invalid}
-              onChange={(event) => setNumber(event.target.value)}
-            />
-          )}
-        </Field>
-        <Field label={t("database.printings.rarity")}>
-          {({ id }) => (
-            <Select<DatabaseRarity>
-              id={id}
-              value={rarity}
-              placeholder={t("database.printings.rarityPlaceholder")}
-              onValueChange={setRarity}
-              options={RARITY_CHOICES.map((r) => ({
-                value: r,
-                label: <RarityName rarity={r} />,
-                textValue: t(`rarities.${r}`),
-              }))}
-            />
-          )}
-        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field
+            label={t("database.printings.number")}
+            hint={t("database.printings.numberHint")}
+            error={numberError}
+          >
+            {({ id, describedBy, invalid }) => (
+              <Input
+                id={id}
+                value={number}
+                maxLength={20}
+                aria-describedby={describedBy}
+                aria-invalid={invalid}
+                onChange={(event) => setNumber(event.target.value)}
+              />
+            )}
+          </Field>
+          <Field label={t("database.printings.rarity")}>
+            {({ id }) => (
+              <Select<DatabaseRarity>
+                id={id}
+                value={rarity}
+                placeholder={t("database.printings.rarityPlaceholder")}
+                onValueChange={setRarity}
+                options={RARITY_CHOICES.map((r) => ({
+                  value: r,
+                  label: <RarityName rarity={r} />,
+                  textValue: t(`rarities.${r}`),
+                }))}
+              />
+            )}
+          </Field>
+        </div>
       </div>
       {otherError && (
         <p role="alert" className="text-caption text-error">
