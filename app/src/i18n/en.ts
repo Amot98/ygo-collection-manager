@@ -561,7 +561,7 @@ const en: Messages = {
   settings: {
     title: "Settings",
     subtitle: "Application settings, collection import and export, data downloads.",
-    tabs: { preferences: "Preferences", collection: "Collection", data: "Data", releases: "What's new" },
+    tabs: { preferences: "Preferences", collection: "Collection", backup: "Backup", data: "Data", releases: "What's new" },
     uiLanguage: "Interface language",
     uiLanguageHint: "Language of menus, buttons and messages.",
     cardLanguage: "Card language",

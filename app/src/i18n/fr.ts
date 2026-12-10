@@ -565,7 +565,7 @@ const fr = {
   settings: {
     title: "Paramètres",
     subtitle: "Réglages de l'application, import et export de la collection, téléchargement des données.",
-    tabs: { preferences: "Préférences", collection: "Collection", data: "Données", releases: "Nouveautés" },
+    tabs: { preferences: "Préférences", collection: "Collection", backup: "Sauvegarde", data: "Données", releases: "Nouveautés" },
     uiLanguage: "Langue de l'interface",
     uiLanguageHint: "Langue des menus, boutons et messages.",
     cardLanguage: "Langue des cartes",

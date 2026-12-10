@@ -1,4 +1,3 @@
-import { useNavigate } from "@tanstack/react-router";
 import { FileDown, FileUp, FolderX, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,13 +10,12 @@ import { Alert } from "@/components/ui/misc";
 import { pickFileToOpen, pickFileToSave } from "@/lib/files";
 
 /**
- * Paramètres › Préférences › Fichier de paramètres: the languages, mode, themes, saved filters,
+ * Paramètres › Sauvegarde › Fichier de paramètres: the languages, mode, themes, saved filters,
  * update check and backup folder as a JSON file, and that file read back — which replaces them,
  * after a confirmation (`crates/ygo-core/src/settings_file.rs`).
  */
 export function SettingsFile() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const exportSettings = useExportSettings();
   const importSettings = useImportSettings({ silent: true });
   const [picked, setPicked] = useState<string | null>(null);
@@ -96,7 +94,7 @@ export function SettingsFile() {
             <Button
               variant="text"
               size="sm"
-              onClick={() => void navigate({ to: "/settings/$tab", params: { tab: "collection" } })}
+              onClick={() => document.getElementById("backup")?.scrollIntoView({ behavior: "smooth" })}
             >
               {t("settingsFile.chooseBackup")}
             </Button>

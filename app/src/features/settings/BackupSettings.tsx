@@ -8,7 +8,7 @@ import { pickFileToOpen, pickFolder } from "@/lib/files";
 import { useFormat } from "@/lib/format";
 
 /**
- * Paramètres › Collection › Sauvegarde automatique: the core writes the collection as CSV into a
+ * Paramètres › Sauvegarde › Sauvegarde automatique: the core writes the collection as CSV into a
  * chosen folder whenever it changes (a synced folder puts it online), plus a dated copy a day, and
  * the user's corrections to reference data as `ygo-corrections.json`, which « Restaurer les
  * corrections » reads back.
