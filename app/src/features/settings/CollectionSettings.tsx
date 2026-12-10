@@ -16,6 +16,7 @@ import { Alert } from "@/components/ui/misc";
 import { SegmentedGroup } from "@/components/ui/toggle-group";
 import { CsvImportError } from "@/features/collection/CsvImportError";
 import { BackupSettings } from "@/features/settings/BackupSettings";
+import { ScanFolderSettings } from "@/features/settings/ScanFolderSettings";
 import { pickFileToOpen, pickFileToSave } from "@/lib/files";
 import { useFormat } from "@/lib/format";
 
@@ -120,6 +121,8 @@ export function CollectionSettings() {
       </section>
 
       <BackupSettings />
+
+      <ScanFolderSettings />
 
       <Alert
         tone="success"

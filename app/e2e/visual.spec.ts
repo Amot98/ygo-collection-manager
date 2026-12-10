@@ -108,6 +108,13 @@ test.describe("screens look like they did", () => {
     await expect(page).toHaveScreenshot("card-form-photo.png");
   });
 
+  test("photos to check", async ({ page }) => {
+    await openApp(page, { scenario: "scan-inbox" });
+    await page.getByRole("button", { name: "3 photos à valider" }).click();
+    await expect(page.getByRole("dialog", { name: "Photos à valider" })).toBeVisible();
+    await expect(page).toHaveScreenshot("scan-inbox.png");
+  });
+
   test("settings, data tab", async ({ page }) => {
     await openApp(page, { path: "/settings/data" });
     await expect(page.getByRole("heading", { name: "Import de la Database" })).toBeVisible();

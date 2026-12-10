@@ -40,7 +40,8 @@ const USAGE: &str = "usage: ygo-cli <command> [args]
   price-import <PriceImportRequest json>           (waits for the end)
   price-download                                   (downloads Cardmarket's three files, imports them; waits)
   card-prices <passcode>   best-prices <number[] json> [setCode]   prices-dump   (latest snapshot)
-  recognize <image|folder>...                      (reads card photos with Windows' OCR; writes nothing)";
+  recognize <image|folder>...                      (reads card photos with Windows' OCR; writes nothing)
+  scan-dir <folder|off>    scan-check   (one look at the scan folder, then its inbox)   scan-inbox";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -170,6 +171,24 @@ fn run(core: &Core, command: &str, args: &[String]) -> Outcome {
         }
         "recognize" => Ok(recognize::run(db, args)?
             .map(|report| serde_json::to_string_pretty(&report).expect("results serialise"))),
+        "scan-dir" => {
+            let dir = arg(0)?;
+            out(ygo_core::settings::update(
+                db,
+                ygo_core::settings::SettingsPatch {
+                    scan_dir: Some((dir != "off").then_some(dir)),
+                    ..Default::default()
+                },
+            ))
+        }
+        "scan-check" => {
+            let mut reader = ygo_core::recognize::ocr::system_reader;
+            match ygo_core::scan::check(db, &mut reader, &|| eprintln!("changed")) {
+                Ok(_) => out(ygo_core::scan::inbox(db)),
+                Err(error) => Ok(Err(error)),
+            }
+        }
+        "scan-inbox" => out(ygo_core::scan::inbox(db)),
         other => Err(format!("unknown command '{other}'")),
     }
 }

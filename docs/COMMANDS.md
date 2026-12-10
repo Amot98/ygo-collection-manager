@@ -41,8 +41,8 @@ champs sont en `camelCase` côté TypeScript.
 |---|---|---|
 | `get_app_info` | — | `{ version, dataDir, firstLaunch, integrityOk }` |
 | `open_data_dir` | — | — (ouvre `~/.ygo` dans l'explorateur) |
-| `get_settings` | — | `Settings { uiLanguage, cardLanguage, theme, mode, formPreset?, welcomeSeen, checkUpdates, backupDir?, statsCharts, genesysCap }` (`genesysCap` : plafond de la vérification Genesys des decks, 100 par défaut) — `statsCharts = { rarity, language, condition, set, archetype }`, chacun `"bars" \| "columns" \| "pie"` (`"bars"` quand absent) |
-| `update_settings` | `Partial<Settings>` | `Settings` ; `theme` doit être un thème fourni (`darkMagician`, `blueEyes`) ou l'id d'un thème personnalisé existant, sinon VALIDATION (`theme`, `unknown_value`) ; `backupDir` doit être un dossier existant (chemin absolu), sinon VALIDATION (`backupDir`, `not_a_directory`) ; `null` désactive la sauvegarde ; `statsCharts` remplace les cinq graphiques d'un coup (une statistique omise redevient `"bars"`) ; `genesysCap` 0–10 000, sinon VALIDATION (`genesysCap`, `max`) |
+| `get_settings` | — | `Settings { uiLanguage, cardLanguage, theme, mode, formPreset?, welcomeSeen, checkUpdates, backupDir?, scanDir?, statsCharts, genesysCap }` (`genesysCap` : plafond de la vérification Genesys des decks, 100 par défaut) — `statsCharts = { rarity, language, condition, set, archetype }`, chacun `"bars" \| "columns" \| "pie"` (`"bars"` quand absent) |
+| `update_settings` | `Partial<Settings>` | `Settings` ; `theme` doit être un thème fourni (`darkMagician`, `blueEyes`) ou l'id d'un thème personnalisé existant, sinon VALIDATION (`theme`, `unknown_value`) ; `backupDir` doit être un dossier existant (chemin absolu), sinon VALIDATION (`backupDir`, `not_a_directory`) ; `null` désactive la sauvegarde ; `scanDir` de même (`scanDir`, `not_a_directory`), `null` arrête la surveillance, un dossier choisi repart de ses photos suivantes (D22) ; `statsCharts` remplace les cinq graphiques d'un coup (une statistique omise redevient `"bars"`) ; `genesysCap` 0–10 000, sinon VALIDATION (`genesysCap`, `max`) |
 | `get_backup_status` | — | `BackupStatus { dir?, lastBackupAt?, rows?, failedAt? }` — la dernière réussite et le dernier échec **dans le dossier choisi** (tout à `null` si aucun) |
 | `backup_now` | — | `BackupStatus` ; écrit `ygo-collection.csv`, la copie du jour et `ygo-corrections.json` même sans changement ; VALIDATION (`backupDir`, `required`) sans dossier ; FILE_IO si le dossier est introuvable ou protégé (l'échec est aussi noté dans le statut) |
 | `export_settings` | `{ path }` | `{ themes, savedFilters }` ; écrit un JSON `{ format: "ygo-settings", version: 1, appVersion, exportedAt, preferences: { uiLanguage, cardLanguage, mode, theme, checkUpdates, backupDir, statsCharts, genesysCap }, themes: ThemeLibrary, savedFilters: [{ scope, name, state, createdAt }] }` (`backupDir: null` : sauvegarde désactivée ; `state` en JSON, pas en texte) ; FILE_IO |
@@ -78,6 +78,9 @@ champs sont en `camelCase` côté TypeScript.
 | `import_collection_csv` | `{ path, mode: "merge"\|"replace" }` | `{ rows, copies, changeId }` | CSV_EMPTY, CSV_MISSING_COLUMNS (`params.columns`), CSV_INVALID_ROWS (`fields[]` avec `line`, 5 max + `params.more`), FILE_IO |
 | `export_collection_csv` | `{ path }` | `{ rows }` | FILE_IO |
 | `recognize_card_photo` 🌐 | `{ path, lang }` | `{ cards: PhotoCard[], firstEdition }` : les cartes que la photo peut montrer, la plus probable d'abord (3 au plus, vide si aucune) ; `PhotoCard = { passcode, name (dans lang), foundBy: "CODE"\|"NAME"\|"PASSCODE", language?, set?, number? }` (D21). N'écrit rien ; quelques secondes au plus | PHOTO_UNREADABLE (fichier absent, pas une image, HEIC sans son extension Windows), OCR_UNAVAILABLE (hors Windows, ou aucune langue de reconnaissance installée) |
+| `get_scan_inbox` | — | `{ dir?, suggestedDir?, photos: ScanPhoto[] }` : le dossier de numérisation (ou, sans dossier, le dossier Caméra du téléphone relié à proposer) et les photos qui attendent, les plus anciennes d'abord ; `ScanPhoto = { name, path, detectedAt, status: "READING"\|"RECOGNIZED"\|"FAILED", recognition?: PhotoRecognition, error?: ErrorCode }` (D22) | |
+| `settle_scan_photo` | `{ name }` | — ; la photo quitte « Photos à valider » pour de bon (ajoutée ou ignorée) | NOT_FOUND (pas de dossier, ou photo qui n'attend pas) |
+| `retry_scan_photo` | `{ name }` | — ; la photo sera relue au prochain passage | NOT_FOUND |
 
 ```ts
 type CollectionCard = UpsertCard & { id; version; createdAt; updatedAt }
@@ -219,6 +222,7 @@ durationMs?, error?, cancelRequested, stages: StageProgress[] }` ;
 | Nom | Charge | Quand |
 |---|---|---|
 | `update-progress` | `{ downloaded, total? }` (octets) | pendant `install_update` — côté front : `CoreApi.onUpdateProgress` |
+| `scan-inbox-updated` | — | une photo est apparue dans le dossier de numérisation ou a été lue — côté front : `CoreApi.onScanInboxUpdated` |
 | `import-job-updated` | `ImportJob` | changement d'étape, de statut, et ≤ 4/s pendant une étape — côté front : `CoreApi.onImportJobUpdated` |
 
 Le front invalide ses requêtes après ses propres modifications ; il n'y a pas d'événement

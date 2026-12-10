@@ -108,7 +108,15 @@ quantités et compteurs ; montants formatés par `Intl.NumberFormat` dans la lan
   y aller ; champ actif et vide → panneau « Astuces de recherche » dessous, un exemple par règle de
   la syntaxe, la règle du nom exact en plus dans la Database ; il disparaît dès la frappe, à
   Échap ou quand le champ perd le focus, et décrit le champ pour les lecteurs d'écran) ; Annuler / Rétablir / Historique (désactivés sans historique, l'infobulle dit
-  pourquoi) ; action principale « Ajouter une carte ».
+  pourquoi) ; « N photos à valider » (dossier de numérisation, D22 : seulement quand des cartes
+  attendent ou qu'une photo est en lecture, spinner alors) ; action principale « Ajouter une carte ».
+- **Photos à valider** (dialogue) : une ligne par photo, la plus ancienne d'abord — carte reconnue
+  (vignette, nom, « par son code imprimé / son nom / son passcode », impression ou « set à
+  choisir », langue, 1re édition, autres cartes possibles, nom du fichier) avec Ajouter et Ignorer ;
+  photo sans carte ou illisible avec Relire, Ajouter à la main, Ignorer ; photo en lecture avec un
+  spinner. Pied : « Ignorer les photos sans carte ». Ajouter ouvre le formulaire rempli d'après la
+  photo (bandeau « Reconnue sur la photo ») ; l'ajout retire la photo, et « Ajouter et continuer »
+  passe à la photo suivante qui montre une carte.
 - **Bandeau de stats** : la valeur estimée domine (or, sous-titre « Prix tendance Cardmarket · mis
   à jour le … ») ; présent dans les deux espaces. Des prix de plus de 7 jours ajoutent « Prix vieux
   de N jours · Mettre à jour les prix » (→ Paramètres › Données). À côté de la valeur, dès deux imports de prix,
@@ -241,7 +249,9 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   n'est changé ; dossier de sauvegarde introuvable ici signalé, sauvegarde désactivée —) ; Collection (import CSV
   annulable, export, sauvegarde automatique — dossier choisi, dernière sauvegarde, échec
   signalé en alerte, « Sauvegarder maintenant », « Changer de dossier… », « Désactiver »,
-  « Restaurer les corrections… » (aussi sans dossier choisi) —,
+  « Restaurer les corrections… » (aussi sans dossier choisi) —, dossier de numérisation — sans
+  dossier : « Utiliser le dossier Caméra de <téléphone> » si un téléphone est relié, « Choisir un
+  dossier » ; avec : le dossier, ce qui est lu, « Changer de dossier », « Désactiver » —,
   dossier des données) ; Données (import de la Database : état — à jour du, sets et cartes —, une carte par
   portée — toute la Database, un set avec ses suggestions, une carte par passcode à 8 chiffres
   reconnue ou non, banlist seule avec ses comptes —, « Forcer la mise à jour », ce qui va se

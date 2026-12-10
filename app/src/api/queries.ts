@@ -46,6 +46,7 @@ export const queryKeys = {
   appInfo: ["app-info"] as const,
   settings: ["settings"] as const,
   backup: ["backup"] as const,
+  scanInbox: ["scanInbox"] as const,
   themes: ["themes"] as const,
   update: ["update"] as const,
   summary: ["collection", "summary"] as const,
@@ -261,6 +262,67 @@ export function useBackupStatus() {
 
 /** Chooses the backup folder (`null`: off). Choosing one writes a first backup at once; its
  * failure is the screen's to show, from the status. */
+// ── scan folder ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * « Photos à valider »: the scan folder and its photos waiting, kept current by the core's
+ * `scanInboxUpdated` events (a photo appeared or was read).
+ */
+export function useScanInbox() {
+  const core = useCore();
+  const queryClient = useQueryClient();
+  const query = useQuery({ queryKey: queryKeys.scanInbox, queryFn: () => core.getScanInbox() });
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let active = true;
+    void core
+      .onScanInboxUpdated(() => void queryClient.invalidateQueries({ queryKey: queryKeys.scanInbox }))
+      .then((stop) => {
+        if (active) unlisten = stop;
+        else stop();
+      });
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, [core, queryClient]);
+  return query;
+}
+
+/** Chooses the scan folder (`null`: stop watching). */
+export function useSetScanDir() {
+  const core = useCore();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (dir: string | null) => core.updateSettings({ scanDir: dir }),
+    onSuccess: (settings) => queryClient.setQueryData(queryKeys.settings, settings),
+    onError: notifyError,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.scanInbox }),
+  });
+}
+
+/** Takes a photo out of « Photos à valider » (added, or dismissed). */
+export function useSettleScanPhoto() {
+  const core = useCore();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => core.settleScanPhoto(name),
+    onError: notifyError,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.scanInbox }),
+  });
+}
+
+/** Reads a photo of the queue again. */
+export function useRetryScanPhoto() {
+  const core = useCore();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => core.retryScanPhoto(name),
+    onError: notifyError,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.scanInbox }),
+  });
+}
+
 export function useSetBackupDir() {
   const core = useCore();
   const queryClient = useQueryClient();

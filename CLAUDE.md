@@ -76,7 +76,8 @@ GitHub release. Installed copies read `latest.json` from the URL in `src-tauri/t
 (artwork cache, `{passcode}.jpg`), `logs/ygo-desktop.log`. Uninstalling leaves the
 folder alone. Never write application data next to the executable: the installation directory is
 replaced by every update.
-Any other file or folder found there is left alone.
+Any other file or folder found there is left alone. The one folder read outside it is the scan
+folder (`docs/ARCHITECTURE.md` D22): read, never written.
 
 ## Why it is shaped this way, and what not to add
 

@@ -22,7 +22,7 @@ mod tests;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use crate::error::AppResult;
@@ -37,7 +37,7 @@ use reading::Candidate;
 const MAX_CARDS: usize = 3;
 
 /// What a photo shows, as far as its text tells.
-#[derive(Debug, Clone, Serialize, Type)]
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PhotoRecognition {
     /// The cards the photo may show, the likeliest first; empty when none was recognised.
@@ -49,7 +49,7 @@ pub struct PhotoRecognition {
     pub diagnostics: Diagnostics,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PhotoCard {
     pub passcode: u32,
@@ -64,7 +64,7 @@ pub struct PhotoCard {
 }
 
 /// What named the card.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[allow(clippy::upper_case_acronyms)]
 pub enum PhotoClue {
     /// Its card code, confirmed by its name or passcode on the photo.

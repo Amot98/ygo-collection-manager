@@ -72,6 +72,12 @@ export const commands = {
 	 *  form. A few seconds at most, off the async runtime's threads.
 	 */
 	recognizeCardPhoto: (path: string, lang: CardLanguage, options?: InvokeOptions) => __TAURI_INVOKE<PhotoRecognition_Serialize>("recognize_card_photo", { path, lang }, options),
+	/**  The folder watched (or the phone's camera folder to propose) and the photos waiting. */
+	getScanInbox: (options?: InvokeOptions) => __TAURI_INVOKE<ScanInbox_Serialize>("get_scan_inbox", undefined, options),
+	/**  Takes a photo out of the queue for good: added, or dismissed. */
+	settleScanPhoto: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("settle_scan_photo", { name }, options),
+	/**  Reads a photo of the queue again. */
+	retryScanPhoto: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("retry_scan_photo", { name }, options),
 	listSavedFilters: (scope: FilterScope, options?: InvokeOptions) => __TAURI_INVOKE<SavedFilter[]>("list_saved_filters", { scope }, options),
 	saveFilter: (filter: SaveFilter, options?: InvokeOptions) => __TAURI_INVOKE<SavedFilter>("save_filter", { filter }, options),
 	deleteSavedFilter: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<SavedFilter>("delete_saved_filter", { id }, options),
@@ -154,6 +160,7 @@ export const commands = {
 /** Events */
 export const events = {
 	importJobUpdated: makeEvent<ImportJobUpdated_Serialize, ImportJobUpdated_Deserialize>("import-job-updated"),
+	scanInboxUpdated: makeEvent<ScanInboxUpdated, ScanInboxUpdated>("scan-inbox-updated"),
 	updateProgress: makeEvent<UpdateProgress_Serialize, UpdateProgress_Deserialize>("update-progress"),
 };
 
@@ -1526,6 +1533,64 @@ export type SavedFilter = {
 	createdAt: string,
 };
 
+/**  The scan folder's state, for « Photos à valider » and the settings. */
+export type ScanInbox = ScanInbox_Serialize | ScanInbox_Deserialize;
+
+/**  What waits in « Photos à valider » changed: a photo appeared or was read. */
+export type ScanInboxUpdated = null;
+
+/**  The scan folder's state, for « Photos à valider » and the settings. */
+export type ScanInbox_Deserialize = {
+	/**  The folder watched; `None`: off. */
+	dir?: string | null,
+	/**  The camera folder of a phone linked to this PC, to propose when none is chosen. */
+	suggestedDir?: string | null,
+	/**  The photos waiting, oldest first. */
+	photos: ScanPhoto_Deserialize[],
+};
+
+/**  The scan folder's state, for « Photos à valider » and the settings. */
+export type ScanInbox_Serialize = {
+	/**  The folder watched; `None`: off. */
+	dir: string | null,
+	/**  The camera folder of a phone linked to this PC, to propose when none is chosen. */
+	suggestedDir: string | null,
+	/**  The photos waiting, oldest first. */
+	photos: ScanPhoto_Serialize[],
+};
+
+export type ScanPhoto = ScanPhoto_Serialize | ScanPhoto_Deserialize;
+
+export type ScanPhoto_Deserialize = {
+	/**  The file name, which identifies the photo in its folder. */
+	name: string,
+	path: string,
+	/**  When it appeared in the folder. */
+	detectedAt: string,
+	status: ScanStatus,
+	/**  What it shows, once read; no card when the photo shows none. */
+	recognition?: PhotoRecognition_Deserialize | null,
+	/**  Why it could not be read. */
+	error?: ErrorCode | null,
+};
+
+export type ScanPhoto_Serialize = {
+	/**  The file name, which identifies the photo in its folder. */
+	name: string,
+	path: string,
+	/**  When it appeared in the folder. */
+	detectedAt: string,
+	status: ScanStatus,
+	/**  What it shows, once read; no card when the photo shows none. */
+	recognition: PhotoRecognition_Serialize | null,
+	/**  Why it could not be read. */
+	error: ErrorCode | null,
+};
+
+export type ScanStatus = 
+/**  Not read yet. */
+"READING" | "RECOGNIZED" | "FAILED";
+
 export type SetCompletion = SetCompletion_Serialize | SetCompletion_Deserialize;
 
 export type SetCompletion_Deserialize = {
@@ -1648,6 +1713,11 @@ export type SettingsPatch_Deserialize = {
 	checkUpdates?: boolean | null,
 	/**  A folder that exists, or `null` to turn automatic backup off. */
 	backupDir?: string | null,
+	/**
+	 *  A folder that exists, or `null` to stop watching one. Choosing a folder starts from its
+	 *  next photos: those already there are never read.
+	 */
+	scanDir?: string | null,
 	/**  Replaces every statistic's chart at once. */
 	statsCharts?: StatsCharts_Deserialize | null,
 	/**  0–10 000. */
@@ -1666,6 +1736,11 @@ export type SettingsPatch_Serialize = {
 	checkUpdates: boolean | null,
 	/**  A folder that exists, or `null` to turn automatic backup off. */
 	backupDir?: string | null,
+	/**
+	 *  A folder that exists, or `null` to stop watching one. Choosing a folder starts from its
+	 *  next photos: those already there are never read.
+	 */
+	scanDir?: string | null,
 	/**  Replaces every statistic's chart at once. */
 	statsCharts: StatsCharts_Serialize | null,
 	/**  0–10 000. */
@@ -1688,6 +1763,11 @@ export type Settings_Deserialize = {
 	checkUpdates?: boolean,
 	/**  The folder the collection is backed up to as CSV ([`crate::backup`]); `None`: off. */
 	backupDir?: string | null,
+	/**
+	 *  The folder whose new photos are recognised and wait to be added ([`crate::scan`]);
+	 *  `None`: off. Of this computer only: not in the exported settings file.
+	 */
+	scanDir?: string | null,
 	/**  Bars for every statistic unless chosen otherwise. */
 	statsCharts?: StatsCharts_Deserialize,
 	/**
@@ -1713,6 +1793,11 @@ export type Settings_Serialize = {
 	checkUpdates: boolean,
 	/**  The folder the collection is backed up to as CSV ([`crate::backup`]); `None`: off. */
 	backupDir: string | null,
+	/**
+	 *  The folder whose new photos are recognised and wait to be added ([`crate::scan`]);
+	 *  `None`: off. Of this computer only: not in the exported settings file.
+	 */
+	scanDir: string | null,
 	/**  Bars for every statistic unless chosen otherwise. */
 	statsCharts: StatsCharts_Serialize,
 	/**

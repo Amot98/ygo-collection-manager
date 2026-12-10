@@ -22,6 +22,7 @@ import { FakeDatabase } from "@/api/fake/database";
 import { FakeCollection } from "@/api/fake/collection";
 import { FakeDecks } from "@/api/fake/decks";
 import { SAMPLE_COLLECTION } from "@/api/fake/fixtures";
+import { FakeScan, PHONE_CAMERA, SAMPLE_SCAN_PHOTOS } from "@/api/fake/scan";
 import { FakeThemes, SAMPLE_THEMES } from "@/api/fake/themes";
 
 /** The settings file as `exportSettings` writes it. */
@@ -58,6 +59,7 @@ export const SCENARIOS = [
   "backup-failing",
   "genesys-missing",
   "no-decks",
+  "scan-inbox",
 ] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
@@ -97,6 +99,7 @@ export const DEFAULT_SETTINGS: Settings = {
   welcomeSeen: true,
   checkUpdates: true,
   backupDir: null,
+  scanDir: null,
   statsCharts: DEFAULT_STATS_CHARTS,
   genesysCap: 100,
 };
@@ -137,6 +140,9 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
   const themes = new FakeThemes(options.themes ?? (fresh ? [] : SAMPLE_THEMES), () =>
     new Date().toISOString().replace("Z", "000Z"),
   );
+  // `scan-inbox`: the phone's camera folder is watched, and photos wait.
+  if (scenario === "scan-inbox") settings = { ...settings, scanDir: PHONE_CAMERA };
+  const scan = new FakeScan(() => settings.scanDir, scenario === "scan-inbox" ? SAMPLE_SCAN_PHOTOS : []);
   // `missing-theme`: the preferences name a custom theme that is no longer there.
   if (scenario === "missing-theme") settings = { ...settings, theme: "0193a3c4-0000-7000-8000-000000000000" };
 
@@ -345,7 +351,8 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
         const next = { ...settings };
         for (const [key, value] of Object.entries(patch) as [keyof Settings, unknown][]) {
           if (value === undefined) continue;
-          if (value === null && key !== "formPreset" && key !== "backupDir") continue;
+          if (value === null && key !== "formPreset" && key !== "backupDir" && key !== "scanDir") continue;
+          if (key === "scanDir" && value !== null && value !== settings.scanDir) scan.reset();
           (next as Record<string, unknown>)[key] =
             key === "statsCharts" ? { ...DEFAULT_STATS_CHARTS, ...(value as object) } : value;
         }
@@ -425,6 +432,11 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     addPrinting: (printing) => call(() => database.addPrinting(printing), write),
     removePrinting: (printing) => call(() => database.removePrinting(printing), write),
     onImportJobUpdated: async (listener) => database.onJob(listener),
+
+    getScanInbox: () => call(() => scan.inbox()),
+    settleScanPhoto: (name) => call(() => (scan.settle(name), null), write),
+    retryScanPhoto: (name) => call(() => (scan.retry(name), null), write),
+    onScanInboxUpdated: async (listener) => scan.listen(listener),
 
     listDecks: () => call(() => decks.list()),
     getDeck: (id) => call(() => decks.get(id)),

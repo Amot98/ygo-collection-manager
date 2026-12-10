@@ -5,10 +5,10 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-use crate::backup;
 use crate::error::{AppError, AppResult, FieldError};
 use crate::storage::Db;
 use crate::themes::{self, DEFAULT_THEME};
+use crate::{backup, scan};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "lowercase")]
@@ -92,6 +92,10 @@ pub struct Settings {
     /// The folder the collection is backed up to as CSV ([`crate::backup`]); `None`: off.
     #[serde(default)]
     pub backup_dir: Option<String>,
+    /// The folder whose new photos are recognised and wait to be added ([`crate::scan`]);
+    /// `None`: off. Of this computer only: not in the exported settings file.
+    #[serde(default)]
+    pub scan_dir: Option<String>,
     /// Bars for every statistic unless chosen otherwise.
     #[serde(default)]
     pub stats_charts: StatsCharts,
@@ -126,6 +130,7 @@ impl Default for Settings {
             welcome_seen: false,
             check_updates: true,
             backup_dir: None,
+            scan_dir: None,
             stats_charts: StatsCharts::default(),
             genesys_cap: GENESYS_CAP,
         }
@@ -167,6 +172,11 @@ pub struct SettingsPatch {
     #[serde(default, with = "double_option")]
     #[specta(optional, type = Option<String>)]
     pub backup_dir: Option<Option<String>>,
+    /// A folder that exists, or `null` to stop watching one. Choosing a folder starts from its
+    /// next photos: those already there are never read.
+    #[serde(default, with = "double_option")]
+    #[specta(optional, type = Option<String>)]
+    pub scan_dir: Option<Option<String>>,
     /// Replaces every statistic's chart at once.
     pub stats_charts: Option<StatsCharts>,
     /// 0–10 000.
@@ -191,6 +201,9 @@ pub fn update(db: &Db, patch: SettingsPatch) -> AppResult<Settings> {
         }
         if let Some(Some(dir)) = &patch.backup_dir {
             backup::validate_dir(dir)?;
+        }
+        if let Some(Some(dir)) = &patch.scan_dir {
+            scan::validate_dir(dir)?;
         }
         if let Some(cap) = patch.genesys_cap
             && cap > GENESYS_CAP_MAX
@@ -224,6 +237,12 @@ pub fn update(db: &Db, patch: SettingsPatch) -> AppResult<Settings> {
         }
         if let Some(value) = patch.backup_dir {
             settings.backup_dir = value;
+        }
+        if let Some(value) = patch.scan_dir {
+            if value.is_some() && value != settings.scan_dir {
+                scan::forget(tx, value.as_deref().unwrap_or_default())?;
+            }
+            settings.scan_dir = value;
         }
         if let Some(value) = patch.stats_charts {
             settings.stats_charts = value;

@@ -42,6 +42,7 @@ import { ExportDeckDialog } from "@/features/decks/ExportDeckDialog";
 import { ImportDeckDialog } from "@/features/decks/ImportDeckDialog";
 import { HelpDialog } from "@/features/help/HelpDialog";
 import { HistoryDialog } from "@/features/history/HistoryDialog";
+import { ScanInboxButton } from "@/features/scan/ScanInbox";
 import { CloseGuard } from "@/features/shell/CloseGuard";
 import { UpdateBanner } from "@/features/shell/UpdateBanner";
 import { useUndoShortcuts } from "@/features/history/useUndoShortcuts";
@@ -336,6 +337,7 @@ function TopBar() {
           <History aria-hidden className="size-5" />
         </IconButton>
       </div>
+      <ScanInboxButton />
       {space === "decks" ? (
         <Button size="lg" onClick={() => void navigate({ to: "/decks/nouveau" })}>
           <Plus aria-hidden className="size-5" />

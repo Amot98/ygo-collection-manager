@@ -1,9 +1,26 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import type { CollectionCard_Serialize as CollectionCard } from "@/bindings";
+import type {
+  CollectionCard_Serialize as CollectionCard,
+  PhotoRecognition_Serialize as PhotoRecognition,
+} from "@/bindings";
 
-/** What opens the card form: nothing (blank), a Database card to pre-fill, or a row to edit. */
+/** A photo of « Photos à valider », by its file name, and what it shows. */
+export type ScanPhotoTarget = { name: string; recognition: PhotoRecognition };
+
+/**
+ * What opens the card form: nothing (blank), a Database card to pre-fill, a photo of the scan
+ * folder, or a row to edit.
+ */
 export type CardFormTarget =
-  | { mode: "add"; passcode?: number; name?: string; set?: string; archetype?: string | null }
+  | {
+      mode: "add";
+      passcode?: number;
+      name?: string;
+      set?: string;
+      archetype?: string | null;
+      /** A photo of « Photos à valider »: the form starts from its first card, and adding settles it. */
+      photo?: ScanPhotoTarget;
+    }
   | { mode: "edit"; card: CollectionCard };
 
 type UiState = {

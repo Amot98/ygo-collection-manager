@@ -10,6 +10,10 @@ use ygo_core::imports::job::ImportJob;
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
 pub struct ImportJobUpdated(pub ImportJob);
 
+/// What waits in « Photos à valider » changed: a photo appeared or was read.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
+pub struct ScanInboxUpdated;
+
 /// Bytes of the new version downloaded so far (`total` when the server says).
 #[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
 #[serde(rename_all = "camelCase")]

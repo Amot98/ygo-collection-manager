@@ -16,6 +16,7 @@ pub mod images;
 pub mod imports;
 pub mod prices;
 pub mod recognize;
+pub mod scan;
 mod search_syntax;
 pub mod settings;
 pub mod settings_file;
@@ -148,6 +149,27 @@ impl Core {
             });
         if let Err(error) = spawned {
             tracing::error!(%error, "backup thread not started");
+        }
+    }
+
+    /// Starts watching the scan folder ([`scan`]): a thread that lists it every
+    /// [`scan::CHECK_EVERY`] and reads its new photos, calling `changed` whenever what waits in
+    /// « Photos à valider » changes. Started by the desktop shell only.
+    pub fn start_scan_folder(&self, changed: Arc<dyn Fn() + Send + Sync>) {
+        let db = self.db_handle();
+        let spawned = std::thread::Builder::new()
+            .name("scan-folder".into())
+            .spawn(move || {
+                loop {
+                    let mut reader = recognize::ocr::system_reader;
+                    if let Err(error) = scan::check(&db, &mut reader, &*changed) {
+                        tracing::warn!(%error, "scan folder not looked at");
+                    }
+                    std::thread::sleep(scan::CHECK_EVERY);
+                }
+            });
+        if let Err(error) = spawned {
+            tracing::error!(%error, "scan folder thread not started");
         }
     }
 

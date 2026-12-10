@@ -3,10 +3,10 @@
 //! The front translates [`ErrorCode`], not `message`: the code is the contract, the English
 //! message is what goes into the log and what the UI falls back on for a code it does not know.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use specta::Type;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ErrorCode {
     Validation,

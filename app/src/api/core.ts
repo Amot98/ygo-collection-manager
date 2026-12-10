@@ -33,6 +33,8 @@ export type CoreApi = {
 } & {
   /** Import progress pushed by the core; resolves to the unsubscribe function. */
   onImportJobUpdated(listener: (job: ImportJob) => void): Promise<() => void>;
+  /** What waits in « Photos à valider » changed (a photo appeared or was read). */
+  onScanInboxUpdated(listener: () => void): Promise<() => void>;
   /** Bytes of a new version downloaded so far, while `installUpdate` runs. */
   onUpdateProgress(listener: (progress: UpdateProgress) => void): Promise<() => void>;
 };
@@ -89,5 +91,7 @@ export function createTauriCore(): CoreApi {
     events.importJobUpdated.listen((event) => listener(event.payload));
   const onUpdateProgress: CoreApi["onUpdateProgress"] = (listener) =>
     events.updateProgress.listen((event) => listener(event.payload));
-  return { ...(wrapped as unknown as CoreApi), onImportJobUpdated, onUpdateProgress };
+  const onScanInboxUpdated: CoreApi["onScanInboxUpdated"] = (listener) =>
+    events.scanInboxUpdated.listen(() => listener());
+  return { ...(wrapped as unknown as CoreApi), onImportJobUpdated, onScanInboxUpdated, onUpdateProgress };
 }

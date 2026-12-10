@@ -21,7 +21,9 @@ import {
   useCardPrices,
   useDeleteCard,
   useRecognizeCardPhoto,
+  useScanInbox,
   useSettings,
+  useSettleScanPhoto,
   useUndo,
   useUpdateCard,
   useUpdateSettings,
@@ -120,6 +122,18 @@ function initialState(target: CardFormTarget, preset: FormPreset | null | undefi
     };
   }
   const state = withPreset(DEFAULTS, preset);
+  const [shown] = target.photo?.recognition.cards ?? [];
+  if (target.photo && shown) {
+    return {
+      ...state,
+      card: { passcode: shown.passcode, name: shown.name },
+      set: shown.set ?? "",
+      rarity: "",
+      archetype: "",
+      language: shown.language ?? state.language,
+      firstEdition: target.photo.recognition.firstEdition || state.firstEdition,
+    };
+  }
   return {
     ...state,
     card: target.passcode && target.name ? { passcode: target.passcode, name: target.name } : null,
@@ -135,7 +149,7 @@ export function CardFormSheet() {
     <Dialog open={cardForm !== null} onOpenChange={(open) => !open && closeCardForm()}>
       {cardForm && (
         <CardForm
-          key={cardForm.mode === "edit" ? cardForm.card.id : "add"}
+          key={cardForm.mode === "edit" ? cardForm.card.id : `add:${cardForm.photo?.name ?? ""}`}
           target={cardForm}
           onClose={closeCardForm}
         />
@@ -166,13 +180,16 @@ function CardForm({ target, onClose }: { target: CardFormTarget; onClose: () => 
   const undo = useUndo();
   const { openCardForm } = useUiState();
   const recognize = useRecognizeCardPhoto();
-  const [photo, setPhoto] = useState<PhotoRecognition | null>(null);
+  const fromScan = target.mode === "add" ? (target.photo ?? null) : null;
+  const scanInbox = useScanInbox();
+  const settleScan = useSettleScanPhoto();
+  const [photo, setPhoto] = useState<PhotoRecognition | null>(fromScan?.recognition ?? null);
   const [photoFailure, setPhotoFailure] = useState<unknown>(null);
   /** The name of a dropped file that is not a photo. */
   const [notAPhoto, setNotAPhoto] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   // A card from a photo takes its set's rarity once the set's printings are known, if only one.
-  const [autoRarity, setAutoRarity] = useState(false);
+  const [autoRarity, setAutoRarity] = useState(Boolean(fromScan));
 
   const detail = useCard(form.card?.passcode ?? null, lang);
   const prices = useCardPrices(form.card?.passcode ?? null);
@@ -356,6 +373,7 @@ function CardForm({ target, onClose }: { target: CardFormTarget; onClose: () => 
     add.mutate(sent, {
       onSuccess: (added) => {
         rememberPreset();
+        if (fromScan) settleScan.mutate(fromScan.name);
         notifySuccess(
           added.merged
             ? t("form.merged", { name: sent.name, count: added.quantity })
@@ -368,6 +386,17 @@ function CardForm({ target, onClose }: { target: CardFormTarget; onClose: () => 
           onClose();
           return;
         }
+        // From « Photos à valider »: on to the next photo that shows a card.
+        const next = fromScan
+          ? scanInbox.data?.photos.find(
+              (p) => p.name !== fromScan.name && p.recognition && p.recognition.cards.length > 0,
+            )
+          : undefined;
+        if (next?.recognition) {
+          openCardForm({ mode: "add", photo: { name: next.name, recognition: next.recognition } });
+          return;
+        }
+        setPhoto(null);
         // Series entry: clear what belongs to this card, keep the rest, back to the name.
         setForm((f) => ({
           ...f,
