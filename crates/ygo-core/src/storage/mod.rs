@@ -30,6 +30,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/V9__printing_corrections.sql"),
     include_str!("migrations/V10__scan_folder.sql"),
     include_str!("migrations/V11__price_products_removed.sql"),
+    include_str!("migrations/V12__unknown_printings_beside_a_rarity.sql"),
 ];
 
 pub struct Db {
@@ -222,6 +223,46 @@ mod tests {
             .collect::<Result<_, _>>()
             .unwrap();
         assert_eq!(pendulums, [1, 2]);
+    }
+
+    #[test]
+    fn v12_drops_the_unknown_printings_beside_a_known_rarity() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        Migrations::new(MIGRATIONS[..11].iter().map(|sql| M::up(sql)).collect())
+            .to_latest(&mut connection)
+            .unwrap();
+        connection
+            .execute_batch(
+                "insert into sets (code, name, total_cards) values ('MAMS', 'Magnificent Maestros', 3);
+                 insert into set_cards (set_code, passcode, number, rarity) values
+                   ('MAMS', 1, '001', 'GRAND_MASTER_RARE'), ('MAMS', 1, '001', 'UNKNOWN'),
+                   ('MAMS', 2, '002', 'ULTRA_RARE'), ('MAMS', 3, '003', 'UNKNOWN');
+                 insert into printing_corrections (set_code, passcode, number, rarity, action, corrected_at) values
+                   ('MAMS', 2, '002', 'UNKNOWN', 'REMOVE', 'now'), ('MAMS', 2, '002', 'ULTRA_RARE', 'ADD', 'now'),
+                   ('MAMS', 3, '003', 'UNKNOWN', 'REMOVE', 'now');",
+            )
+            .unwrap();
+
+        migrate(&mut connection).unwrap();
+
+        let rows = |sql: &str| -> Vec<String> {
+            connection
+                .prepare(sql)
+                .unwrap()
+                .query_map([], |r| r.get(0))
+                .unwrap()
+                .collect::<Result<_, _>>()
+                .unwrap()
+        };
+        assert_eq!(
+            rows("select passcode || ' ' || rarity from set_cards order by 1"),
+            ["1 GRAND_MASTER_RARE", "2 ULTRA_RARE", "3 UNKNOWN"],
+            "an UNKNOWN printing alone at its number stays"
+        );
+        assert_eq!(
+            rows("select passcode || ' ' || rarity from printing_corrections order by 1"),
+            ["2 ULTRA_RARE", "3 UNKNOWN"]
+        );
     }
 
     #[test]

@@ -41,7 +41,11 @@ Choix de comportement à connaître :
 - **Journal** : une modification qui ne change rien n'est pas journalisée.
 - **Codes de set** : jusqu'à 8 caractères, mis en majuscules à l'écriture.
 - **Raretés amont** : une étiquette inconnue de la table d'alias est reconnue si elle épelle une
-  constante (`Gold Secret Rare` → `GOLD_SECRET_RARE`), sinon `UNKNOWN`. Les impressions Overframe
+  constante (`Gold Secret Rare` → `GOLD_SECRET_RARE`), sinon `UNKNOWN`. YGOPRODeck écrit parfois
+  une note à la place de la rareté (`New`, `Reprint`, `2`) : une ligne `UNKNOWN` est ignorée quand
+  la carte a une rareté connue au même numéro du set, gardée sinon (la carte quitterait le set ;
+  migration V12 pour celles déjà importées). Une impression `UNKNOWN` se retire et se rétablit
+  comme une autre. Les impressions Overframe
   comptent comme Ultra Rare et Starlight Rare : ni YGOPRODeck ni Cardmarket ne les distinguent.
   Overframe Ultra Rare et Overframe Starlight Rare (de nouveau depuis 1.5.3, retirées par la
   migration V3) sont des raretés que l'utilisateur choisit, proposées partout comme les autres.
@@ -132,7 +136,8 @@ Database : table `database_imports`, portées des filtres enregistrés `COLLECTI
 `V8__cardmarket_expansions.sql` (nom des extensions Cardmarket), `V9__printing_corrections.sql`
 (impressions ajoutées ou retirées par l'utilisateur), `V10__scan_folder.sql` (dossier de
 numérisation), `V11__price_products_removed.sql` (produits Cardmarket retirés des prix par
-l'utilisateur).
+l'utilisateur), `V12__unknown_printings_beside_a_rarity.sql` (impressions `UNKNOWN` à côté d'une
+rareté connue, supprimées).
 
 Connexion : `journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`, `synchronous=NORMAL`.
 Fonction SQL `fold(text)` enregistrée sur chaque connexion (minuscules + suppression des

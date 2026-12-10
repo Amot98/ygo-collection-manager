@@ -1,6 +1,6 @@
 //! The Database as stored, how upstream cards map onto it, and what the screens receive.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use serde::Serialize;
 use specta::Type;
@@ -149,6 +149,10 @@ fn constant<T>(label: &str, parse: fn(&str) -> Option<T>) -> Option<T> {
 /// The printings upstream lists for these cards, by set code. A set code is what precedes the
 /// dash of a card code (`LOB-EN001` → `LOB`); the collector number is what follows it, without
 /// its language letters (`001`).
+///
+/// Upstream writes notes where the rarity goes (`New`, `Reprint`, `2`), read as `UNKNOWN`: such a
+/// line is dropped when the same card has a known rarity at the same number in the set, and kept
+/// otherwise (the card would leave the set).
 pub fn printings_by_set(cards: &[UpstreamCard]) -> BTreeMap<String, Vec<PrintingKey>> {
     let mut by_set: BTreeMap<String, Vec<PrintingKey>> = BTreeMap::new();
     for card in cards {
@@ -178,6 +182,16 @@ pub fn printings_by_set(cards: &[UpstreamCard]) -> BTreeMap<String, Vec<Printing
                 list.push(key);
             }
         }
+    }
+    for list in by_set.values_mut() {
+        let known: HashSet<(u32, String)> = list
+            .iter()
+            .filter(|k| k.rarity != DatabaseRarity::UNKNOWN)
+            .map(|k| (k.passcode, k.number.clone()))
+            .collect();
+        list.retain(|k| {
+            k.rarity != DatabaseRarity::UNKNOWN || !known.contains(&(k.passcode, k.number.clone()))
+        });
     }
     by_set
 }
@@ -328,6 +342,21 @@ mod tests {
             printings["LOB"].len(),
             1,
             "the same number and rarity is one printing"
+        );
+        let notes = printings_by_set(&[upstream(
+            r#"{"id":30397786,"card_sets":[{"set_code":"MAMS-EN001","set_rarity":"Grand Master Rare"},
+                {"set_code":"MAMS-EN001","set_rarity":"New"},{"set_code":"MAMS-EN002","set_rarity":"New"}]}"#,
+        )]);
+        assert_eq!(
+            notes["MAMS"]
+                .iter()
+                .map(|k| (k.number.as_str(), k.rarity))
+                .collect::<Vec<_>>(),
+            [
+                ("001", DatabaseRarity::GRAND_MASTER_RARE),
+                ("002", DatabaseRarity::UNKNOWN)
+            ],
+            "a note in place of the rarity is dropped next to a known rarity, kept alone"
         );
         assert_eq!(
             printings["SDY"][0],
