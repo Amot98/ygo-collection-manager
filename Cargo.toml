@@ -26,6 +26,16 @@ r2d2 = "0.8"
 r2d2_sqlite = "0.38"
 unicode-normalization = "0.1"
 reqwest = { version = "0.13", features = ["blocking", "gzip", "query"] }
+regex = "1"
+windows = { version = "0.62", features = [
+    "Foundation",
+    "Foundation_Collections",
+    "Globalization",
+    "Graphics_Imaging",
+    "Media_Ocr",
+    "Storage",
+    "Storage_Streams",
+] }
 
 specta = { version = "=2.0.0-rc.28", features = ["derive"] }
 specta-typescript = "0.0.15"

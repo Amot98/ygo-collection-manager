@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectAccessible, fillDarkMagician, openApp } from "./helpers";
+import { answerFileDialog, expectAccessible, fillDarkMagician, openApp } from "./helpers";
 
 test.describe("Ma collection", () => {
   test("adds a card from the form, and the totals follow", async ({ page }) => {
@@ -13,6 +13,43 @@ test.describe("Ma collection", () => {
     await expect(page.getByText(/Carte ajoutée · Magicien Sombre ×1|Déjà possédée/)).toBeVisible();
     await expect(sheet).toBeHidden();
     await expect(cards).toContainText("32");
+  });
+
+  test("a photo of a card fills the form: card, set, language, rarity, 1st Edition", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Ajouter une carte" }).click();
+    const sheet = page.getByRole("dialog", { name: "Ajouter un exemplaire" });
+    await sheet.getByRole("switch", { name: "1re édition" }).click();
+    answerFileDialog(page, "C:\\photos\\LOB-EN005 1st.jpg");
+    await sheet.getByRole("button", { name: "Depuis une photo" }).click();
+    const found = sheet.getByRole("status").filter({ hasText: "Reconnue sur la photo : Magicien Sombre" });
+    await expect(found).toContainText("par son code imprimé");
+    await expect(found).toContainText("1re édition lue sur la carte");
+    await expect(sheet.getByLabel("Nom de la carte")).toHaveValue("Magicien Sombre");
+    await expect(sheet.getByRole("combobox", { name: "Set / code d'impression" })).toHaveValue("LOB");
+    await expect(sheet.getByRole("combobox", { name: "Langue" })).toContainText("EN");
+    // LOB prints it in one rarity only: it is chosen.
+    await expect(
+      sheet.getByRole("radiogroup", { name: "Rareté" }).getByRole("radio", { name: "Ultra Rare" }),
+    ).toBeChecked();
+    await expect(sheet.getByRole("switch", { name: "1re édition" })).toBeChecked();
+    await expectAccessible(page, "card form, card from a photo");
+    await sheet.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect(page.getByText(/Carte ajoutée · Magicien Sombre ×1|Déjà possédée/)).toBeVisible();
+  });
+
+  test("a photo without a card, or that does not open, says so and keeps the form", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Ajouter une carte" }).click();
+    const sheet = page.getByRole("dialog", { name: "Ajouter un exemplaire" });
+    answerFileDialog(page, "ticket-de-caisse.jpg");
+    await sheet.getByRole("button", { name: "Depuis une photo" }).click();
+    await expect(sheet.getByRole("status")).toContainText("Aucune carte reconnue sur cette photo");
+    await expectAccessible(page, "card form, photo without a card");
+    answerFileDialog(page, "illisible.jpg");
+    await sheet.getByRole("button", { name: "Depuis une photo" }).click();
+    await expect(sheet.getByRole("alert")).toContainText("Cette photo n'a pas pu être ouverte");
+    await expect(sheet.getByLabel("Nom de la carte")).toHaveValue("");
   });
 
   test("the set is picked from a drop-down list of the card's sets", async ({ page }) => {

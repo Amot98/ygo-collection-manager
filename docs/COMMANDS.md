@@ -15,7 +15,7 @@ champs sont en `camelCase` côté TypeScript.
   `NOTHING_TO_REDO`, `IMPORT_RUNNING`, `IMPORT_NOT_CANCELLABLE`, `CSV_EMPTY`, `CSV_MISSING_COLUMNS`,
   `CSV_INVALID_ROWS`, `CSV_ENCODING`, `PRICE_FILE_WRONG_KIND`, `PRICE_FILE_UNREADABLE`, `SETTINGS_FILE_INVALID`,
   `UPSTREAM_UNAVAILABLE`, `UPSTREAM_NOT_FOUND`, `FILE_IO`, `DATABASE_TOO_NEW`, `UPDATE_FAILED`,
-  `INTERNAL`. Ajouter un code casse le test i18n du front tant qu'il n'est pas traduit.
+  `PHOTO_UNREADABLE`, `OCR_UNAVAILABLE`, `INTERNAL`. Ajouter un code casse le test i18n du front tant qu'il n'est pas traduit.
 - **Validation** : stricte, pagination et `limit` compris. Une entrée invalide est refusée en
   `VALIDATION`, jamais corrigée en silence. Une liste vide rend `[]`, une ressource unitaire absente
   `NOT_FOUND`.
@@ -76,6 +76,7 @@ champs sont en `camelCase` côté TypeScript.
 | `list_collection_sets` | — | `{ code, name? }[]` | |
 | `import_collection_csv` | `{ path, mode: "merge"\|"replace" }` | `{ rows, copies, changeId }` | CSV_EMPTY, CSV_MISSING_COLUMNS (`params.columns`), CSV_INVALID_ROWS (`fields[]` avec `line`, 5 max + `params.more`), FILE_IO |
 | `export_collection_csv` | `{ path }` | `{ rows }` | FILE_IO |
+| `recognize_card_photo` 🌐 | `{ path, lang }` | `{ cards: PhotoCard[], firstEdition }` : les cartes que la photo peut montrer, la plus probable d'abord (3 au plus, vide si aucune) ; `PhotoCard = { passcode, name (dans lang), foundBy: "CODE"\|"NAME"\|"PASSCODE", language?, set?, number? }` (D21). N'écrit rien ; quelques secondes au plus | PHOTO_UNREADABLE (fichier absent, pas une image, HEIC sans son extension Windows), OCR_UNAVAILABLE (hors Windows, ou aucune langue de reconnaissance installée) |
 
 ```ts
 type CollectionCard = UpsertCard & { id; version; createdAt; updatedAt }

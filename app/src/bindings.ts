@@ -62,6 +62,11 @@ export const commands = {
 	importCollectionCsv: (path: string, mode: ImportMode, options?: InvokeOptions) => __TAURI_INVOKE<ImportOutcome_Serialize>("import_collection_csv", { path, mode }, options),
 	/**  `path` comes from the native save dialog. */
 	exportCollectionCsv: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportOutcome>("export_collection_csv", { path }, options),
+	/**
+	 *  The card on a photo chosen in the native dialog, read with the system's OCR, to fill the card
+	 *  form. A few seconds at most, off the async runtime's threads.
+	 */
+	recognizeCardPhoto: (path: string, lang: CardLanguage, options?: InvokeOptions) => __TAURI_INVOKE<PhotoRecognition_Serialize>("recognize_card_photo", { path, lang }, options),
 	listSavedFilters: (scope: FilterScope, options?: InvokeOptions) => __TAURI_INVOKE<SavedFilter[]>("list_saved_filters", { scope }, options),
 	saveFilter: (filter: SaveFilter, options?: InvokeOptions) => __TAURI_INVOKE<SavedFilter>("save_filter", { filter }, options),
 	deleteSavedFilter: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<SavedFilter>("delete_saved_filter", { id }, options),
@@ -1042,7 +1047,11 @@ export type Deck_Serialize = {
 	updatedAt: string,
 };
 
-export type ErrorCode = "VALIDATION" | "NOT_FOUND" | "CONFLICT_PRINTING" | "STALE_VERSION" | "NOTHING_TO_UNDO" | "NOTHING_TO_REDO" | "IMPORT_RUNNING" | "IMPORT_NOT_CANCELLABLE" | "CSV_EMPTY" | "CSV_MISSING_COLUMNS" | "CSV_INVALID_ROWS" | "CSV_ENCODING" | "PRICE_FILE_WRONG_KIND" | "PRICE_FILE_UNREADABLE" | "SETTINGS_FILE_INVALID" | "UPSTREAM_UNAVAILABLE" | "UPSTREAM_NOT_FOUND" | "FILE_IO" | "DATABASE_TOO_NEW" | "UPDATE_FAILED" | "INTERNAL";
+export type ErrorCode = "VALIDATION" | "NOT_FOUND" | "CONFLICT_PRINTING" | "STALE_VERSION" | "NOTHING_TO_UNDO" | "NOTHING_TO_REDO" | "IMPORT_RUNNING" | "IMPORT_NOT_CANCELLABLE" | "CSV_EMPTY" | "CSV_MISSING_COLUMNS" | "CSV_INVALID_ROWS" | "CSV_ENCODING" | "PRICE_FILE_WRONG_KIND" | "PRICE_FILE_UNREADABLE" | "SETTINGS_FILE_INVALID" | "UPSTREAM_UNAVAILABLE" | "UPSTREAM_NOT_FOUND" | "FILE_IO" | "DATABASE_TOO_NEW" | "UPDATE_FAILED" | 
+/**  A photo that could not be opened as an image. */
+"PHOTO_UNREADABLE" | 
+/**  This system has no OCR to read photos with. */
+"OCR_UNAVAILABLE" | "INTERNAL";
 
 export type ExportOutcome = {
 	rows: number,
@@ -1280,6 +1289,60 @@ export type Ownership = "any" | "owned" | "missing";
 
 /**  A bulk edit of one field: keep each row's value, replace it, or clear it. */
 export type Patch<T> = { op: "keep" } | { op: "set"; value: T } | { op: "clear" };
+
+export type PhotoCard = PhotoCard_Serialize | PhotoCard_Deserialize;
+
+export type PhotoCard_Deserialize = {
+	passcode: number,
+	/**  In the language asked for, English when the card has no translation in it. */
+	name: string,
+	foundBy: PhotoClue,
+	/**  The language the card is printed in: its code's, else its text's. */
+	language?: Language | null,
+	/**  The printing's set code and collector number, when the photo tells which. */
+	set?: string | null,
+	number?: string | null,
+};
+
+export type PhotoCard_Serialize = {
+	passcode: number,
+	/**  In the language asked for, English when the card has no translation in it. */
+	name: string,
+	foundBy: PhotoClue,
+	/**  The language the card is printed in: its code's, else its text's. */
+	language: Language | null,
+	/**  The printing's set code and collector number, when the photo tells which. */
+	set: string | null,
+	number: string | null,
+};
+
+/**  What named the card. */
+export type PhotoClue = 
+/**  Its card code, confirmed by its name or passcode on the photo. */
+"CODE" | 
+/**  Its name, in some language. */
+"NAME" | 
+/**  Its passcode. */
+"PASSCODE";
+
+/**  What a photo shows, as far as its text tells. */
+export type PhotoRecognition = PhotoRecognition_Serialize | PhotoRecognition_Deserialize;
+
+/**  What a photo shows, as far as its text tells. */
+export type PhotoRecognition_Deserialize = {
+	/**  The cards the photo may show, the likeliest first; empty when none was recognised. */
+	cards: PhotoCard_Deserialize[],
+	/**  « 1st Edition » (or its translation) was read on the photo. */
+	firstEdition: boolean,
+};
+
+/**  What a photo shows, as far as its text tells. */
+export type PhotoRecognition_Serialize = {
+	/**  The cards the photo may show, the likeliest first; empty when none was recognised. */
+	cards: PhotoCard_Serialize[],
+	/**  « 1st Edition » (or its translation) was read on the photo. */
+	firstEdition: boolean,
+};
 
 export type PriceFileInfo = PriceFileInfo_Serialize | PriceFileInfo_Deserialize;
 

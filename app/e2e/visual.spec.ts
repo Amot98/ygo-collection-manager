@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectAccessible, openApp } from "./helpers";
+import { answerFileDialog, expectAccessible, openApp } from "./helpers";
 
 // Relative dates (« il y a 2 semaines ») are computed from now: freeze it.
 test.beforeEach(async ({ page }) => {
@@ -96,6 +96,16 @@ test.describe("screens look like they did", () => {
     await page.getByRole("button", { name: "Ajouter une carte" }).click();
     await expect(page.getByRole("dialog", { name: "Ajouter un exemplaire" })).toBeVisible();
     await expect(page).toHaveScreenshot("card-form.png");
+  });
+
+  test("card form filled from a photo", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Ajouter une carte" }).click();
+    const sheet = page.getByRole("dialog", { name: "Ajouter un exemplaire" });
+    answerFileDialog(page, "photo-46986414.jpg");
+    await sheet.getByRole("button", { name: "Depuis une photo" }).click();
+    await expect(sheet.getByText("Reconnue sur la photo : Magicien Sombre")).toBeVisible();
+    await expect(page).toHaveScreenshot("card-form-photo.png");
   });
 
   test("settings, data tab", async ({ page }) => {

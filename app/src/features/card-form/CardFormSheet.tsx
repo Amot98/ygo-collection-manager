@@ -1,4 +1,4 @@
-import { Minus, Plus, RotateCw, Trash2, Zap } from "lucide-react";
+import { Camera, Minus, Plus, RotateCw, ScanText, Trash2, Zap } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
@@ -8,6 +8,8 @@ import type {
   Condition,
   FormPreset_Deserialize as FormPreset,
   Language,
+  PhotoCard_Serialize as PhotoCard,
+  PhotoRecognition_Serialize as PhotoRecognition,
   UpsertCard_Deserialize as UpsertCard,
 } from "@/bindings";
 import { toCoreError } from "@/api/core";
@@ -18,6 +20,7 @@ import {
   useCard,
   useCardPrices,
   useDeleteCard,
+  useRecognizeCardPhoto,
   useSettings,
   useUndo,
   useUpdateCard,
@@ -38,10 +41,14 @@ import { Switch } from "@/components/ui/switch";
 import { SegmentedGroup } from "@/components/ui/toggle-group";
 import { CONDITION_DOT, CONDITIONS, LANGUAGES, RARITIES } from "@/domain/vocabulary";
 import { CardNameField, type PickedCard } from "@/features/card-form/CardNameField";
+import { pickFileToOpen } from "@/lib/files";
 import { useFormat } from "@/lib/format";
 import { cn } from "@/lib/cn";
 
 const QUICK_PRICES = [10, 25, 50, 100, 200, 500, 1000];
+
+/** What the OCR opens: phone photos (HEIC needs Windows' HEIF extension) and the usual images. */
+const PHOTO_EXTENSIONS = ["jpg", "jpeg", "png", "heic", "heif", "webp", "bmp", "tif", "tiff"];
 
 type FormState = {
   card: PickedCard | null;
@@ -155,6 +162,11 @@ function CardForm({ target, onClose }: { target: CardFormTarget; onClose: () => 
   const remove = useDeleteCard();
   const undo = useUndo();
   const { openCardForm } = useUiState();
+  const recognize = useRecognizeCardPhoto();
+  const [photo, setPhoto] = useState<PhotoRecognition | null>(null);
+  const [photoFailure, setPhotoFailure] = useState<unknown>(null);
+  // A card from a photo takes its set's rarity once the set's printings are known, if only one.
+  const [autoRarity, setAutoRarity] = useState(false);
 
   const detail = useCard(form.card?.passcode ?? null, lang);
   const prices = useCardPrices(form.card?.passcode ?? null);
@@ -193,6 +205,48 @@ function CardForm({ target, onClose }: { target: CardFormTarget; onClose: () => 
     )
     .map(([code, entry]) => ({ value: code, label: entry.name }));
   const market = prices.data?.find((p) => p.setCode === setCode) ?? null;
+
+  if (autoRarity && knownRarities && detail.data?.card.passcode === form.card?.passcode) {
+    setAutoRarity(false);
+    const [only] = knownRarities;
+    if (knownRarities.length === 1 && only && !form.rarity) set({ rarity: only as CollectionRarity });
+  }
+
+  /** Fills the form with a card the photo shows; what the photo does not tell is kept. */
+  const takeFromPhoto = (found: PhotoCard, firstEdition: boolean) => {
+    set({
+      card: { passcode: found.passcode, name: found.name },
+      archetype: "",
+      set: found.set ?? "",
+      rarity: "",
+      ...(found.language ? { language: found.language } : {}),
+      ...(firstEdition ? { firstEdition: true } : {}),
+    });
+    setAutoRarity(true);
+  };
+
+  const fromPhoto = async () => {
+    const path = await pickFileToOpen(
+      [{ name: t("form.photo.fileFilter"), extensions: PHOTO_EXTENSIONS }],
+      "SDY-FR006.jpg",
+    );
+    if (!path) return;
+    setPhoto(null);
+    setPhotoFailure(null);
+    recognize.mutate(
+      { path, lang },
+      {
+        onSuccess: (result) => {
+          setPhoto(result);
+          const [first] = result.cards;
+          if (first) takeFromPhoto(first, result.firstEdition);
+        },
+        onError: setPhotoFailure,
+      },
+    );
+  };
+  // The banner speaks of the card in the form; another one picked by hand hides it.
+  const fromThePhoto = photo?.cards.find((c) => c.passcode === form.card?.passcode) ?? null;
 
   const priceCents = Math.round(Number(form.price.replace(",", ".")) * 100);
   const errors = {
@@ -432,6 +486,71 @@ function CardForm({ target, onClose }: { target: CardFormTarget; onClose: () => 
             >
               {t("form.presetClear")}
             </Button>
+          </div>
+        )}
+
+        {!editing && (
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <Button
+                variant="outlined"
+                size="sm"
+                onClick={() => void fromPhoto()}
+                loading={recognize.isPending}
+              >
+                <Camera aria-hidden className="size-4" />
+                {recognize.isPending ? t("form.photo.reading") : t("form.photo.pick")}
+              </Button>
+              <span className="text-caption text-fg-secondary">{t("form.photo.pickHint")}</span>
+            </div>
+            {photoFailure !== null && (
+              <Alert tone="error" title={t("form.photo.failed")}>
+                {errorText(photoFailure)}
+              </Alert>
+            )}
+            {photo && photo.cards.length === 0 && (
+              <Alert tone="warning" title={t("form.photo.none")}>
+                {t("form.photo.noneHint")}
+              </Alert>
+            )}
+            {fromThePhoto && photo && (
+              <Alert
+                tone="info"
+                icon={<ScanText aria-hidden className="size-4 text-primary-text" />}
+                title={t("form.photo.found", { name: fromThePhoto.name })}
+              >
+                <span className="flex flex-col gap-1">
+                  <span>
+                    {t(
+                      fromThePhoto.foundBy === "CODE"
+                        ? "form.photo.byCode"
+                        : fromThePhoto.foundBy === "NAME"
+                          ? "form.photo.byName"
+                          : "form.photo.byPasscode",
+                    )}
+                    {photo.firstEdition && ` · ${t("form.photo.firstEdition")}`}
+                    {!fromThePhoto.set && ` · ${t("form.photo.chooseSet")}`}
+                  </span>
+                  {photo.cards.length > 1 && (
+                    <span className="flex flex-wrap items-center gap-1">
+                      {t("form.photo.others")}
+                      {photo.cards
+                        .filter((c) => c !== fromThePhoto)
+                        .map((c) => (
+                          <Button
+                            key={c.passcode}
+                            variant="text"
+                            size="sm"
+                            onClick={() => takeFromPhoto(c, photo.firstEdition)}
+                          >
+                            {c.name}
+                          </Button>
+                        ))}
+                    </span>
+                  )}
+                </span>
+              </Alert>
+            )}
           </div>
         )}
 

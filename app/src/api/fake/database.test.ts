@@ -12,6 +12,28 @@ const finished = (core: ReturnType<typeof createFakeCore>, id: string) =>
   });
 
 describe("simulated database", () => {
+  it("reads a « photo » by its file name, as the OCR would read the card", async () => {
+    const core = createFakeCore();
+    const byCode = await core.recognizeCardPhoto("C:\\photos\\LOB-EN005 1st.jpg", "fr");
+    expect(byCode.firstEdition).toBe(true);
+    expect(byCode.cards).toEqual([
+      {
+        passcode: 46986414,
+        name: "Magicien Sombre",
+        foundBy: "CODE",
+        language: "EN",
+        set: "LOB",
+        number: "005",
+      },
+    ]);
+    const byPasscode = await core.recognizeCardPhoto("photo-46986414.jpg", "en");
+    expect(byPasscode.cards[0]).toMatchObject({ name: "Dark Magician", foundBy: "PASSCODE", set: null });
+    expect((await core.recognizeCardPhoto("ticket.jpg", "fr")).cards).toEqual([]);
+    await expect(core.recognizeCardPhoto("illisible.jpg", "fr")).rejects.toMatchObject({
+      code: "PHOTO_UNREADABLE",
+    });
+  });
+
   it("searches French and English names, exact names and passcodes", async () => {
     const core = createFakeCore();
     const names = async (q: string, lang: "fr" | "en" = "fr") =>

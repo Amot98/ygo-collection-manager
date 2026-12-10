@@ -15,6 +15,7 @@ is the boundary that lets every rule here run in `cargo test`, and `ygo-cli` reu
 | `database/` | the import pipeline `SETS → CARDS → TRANSLATIONS → IMAGES` (+ `BANLIST`, + `GENESYS` points) from `upstream.rs`, search in every card language, sets, archetypes |
 | `decks/` | decks (saved outside the journal), their summaries, and the game's deck rules (`rules.rs`, mirrored by the front's `features/decks/rules.ts`) |
 | `prices/` | Cardmarket exports read in place (`files.rs`) or downloaded first (`download.rs`), the ported resolvers (`names.rs`, `resolvers.rs`), snapshots (12 kept), per-card and best prices (`query.rs`) |
+| `recognize/` | « Ajouter depuis une photo » (D21): the photo read by Windows' OCR (`ocr.rs`, behind `PhotoReader` so tests use canned lines) in passes with raised local contrast (`contrast.rs`); card codes, names, passcodes read from the text (`reading.rs`) and weighed against the Database. Writes nothing |
 | `imports/` | the job registry: one import per kind, stages with progress, cancellation, the sink that pushes each state to the window |
 | `images.rs` | artwork on demand: served from `~/.ygo/images`, downloaded once when missing |
 | `settings.rs`, `settings_file.rs`, `home.rs`, `error.rs`, `vocabulary.rs`, `text.rs` | preferences and their JSON export/import, the data folder (`YGO_HOME`), `AppError` + `ErrorCode`, the wire enums, `fold` |

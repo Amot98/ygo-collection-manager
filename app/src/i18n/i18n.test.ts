@@ -48,6 +48,8 @@ describe("interface strings", () => {
       FILE_IO: true,
       DATABASE_TOO_NEW: true,
       UPDATE_FAILED: true,
+      PHOTO_UNREADABLE: true,
+      OCR_UNAVAILABLE: true,
       INTERNAL: true,
     };
     expect(Object.keys(fr.errors).sort()).toEqual(Object.keys(all).sort());

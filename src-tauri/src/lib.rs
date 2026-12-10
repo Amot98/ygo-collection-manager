@@ -56,6 +56,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             collection::list_collection_sets,
             collection::import_collection_csv,
             collection::export_collection_csv,
+            collection::recognize_card_photo,
             collection::list_saved_filters,
             collection::save_filter,
             collection::delete_saved_filter,

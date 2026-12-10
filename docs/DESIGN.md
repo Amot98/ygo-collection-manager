@@ -212,7 +212,13 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   (dépliable : une ligne par impression avec sa rareté quand elle est connue, « ≈ rareté estimée d'après le prix » quand elle est déduite des prix, « rareté choisie par vous » et un menu crayon « Choisir la rareté » — raretés du set, puis « Autres raretés », « Rareté déduite par l'import » pour revenir —, un lien vers la page du produit sur Cardmarket ; quand un même code de set couvre plusieurs extensions Cardmarket (LOB et ses réimpressions), le nom de l'extension remplace celui du set, moyennes, sparkline, « ≈ rapproché par nom »). Les
   filtres de monstre n'apparaissent qu'avec un cadre de monstre coché ; possession et rareté
   qu'avec un set.
-- **Formulaire** (panneau à droite) : nom (choix obligatoire dans la liste) ; langue | set (saisie
+- **Formulaire** (panneau à droite) : en ajout, « Depuis une photo » (boîte de dialogue native,
+  photos JPEG, PNG, HEIC…) ; la carte reconnue remplit nom, set, langue, 1re édition (seulement si
+  lue) et la rareté quand le set n'en a qu'une, et un bandeau dit comment elle a été reconnue
+  (code imprimé, nom, passcode), s'il reste le set à choisir, et propose les autres cartes possibles
+  (« Pas cette carte ? ») ; il disparaît si une autre carte est choisie à la main. Aucune carte :
+  avertissement avec conseil de prise de vue ; photo illisible : erreur ; le formulaire reste tel
+  quel. Puis nom (choix obligatoire dans la liste) ; langue | set (saisie
   libre, avec la liste déroulante des sets de la carte) ;
   rareté en toutes lettres, sans code (limitée au set ;
   « Inconnue » n'est pas proposée) ; état (7 boutons) ; archétype ; quantité | prix | 1re édition ; prix du

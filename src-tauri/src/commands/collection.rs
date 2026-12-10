@@ -2,8 +2,7 @@
 
 use std::path::PathBuf;
 
-use tauri::State;
-use ygo_core::Core;
+use tauri::{AppHandle, Manager, State};
 use ygo_core::collection::breakdown::{self, CollectionBreakdown};
 use ygo_core::collection::cards::{
     self, AddedCard, AddedCards, BulkOutcome, BulkUpdate, CardOwnership, CollectionSummary,
@@ -15,7 +14,10 @@ use ygo_core::collection::model::{CollectionCard, UpsertCard};
 use ygo_core::collection::saved_filters::{self, SaveFilter, SavedFilter};
 use ygo_core::collection::search::{self, CollectionFilters, CollectionPage, CollectionQuery};
 use ygo_core::collection::value::{self, ValuePoint};
+use ygo_core::recognize::{self, PhotoRecognition};
+use ygo_core::settings::CardLanguage;
 use ygo_core::vocabulary::FilterScope;
+use ygo_core::{AppError, Core};
 
 use super::CommandResult;
 
@@ -152,6 +154,22 @@ pub async fn export_collection_csv(
     path: String,
 ) -> CommandResult<ExportOutcome> {
     csv::export(core.db(), &PathBuf::from(path))
+}
+
+/// The card on a photo chosen in the native dialog, read with the system's OCR, to fill the card
+/// form. A few seconds at most, off the async runtime's threads.
+#[tauri::command]
+#[specta::specta]
+pub async fn recognize_card_photo(
+    app: AppHandle,
+    path: String,
+    lang: CardLanguage,
+) -> CommandResult<PhotoRecognition> {
+    tauri::async_runtime::spawn_blocking(move || {
+        recognize::recognize_photo(app.state::<Core>().db(), &PathBuf::from(path), lang)
+    })
+    .await
+    .map_err(|error| AppError::internal(format!("photo recognition stopped: {error}")))?
 }
 
 #[tauri::command]

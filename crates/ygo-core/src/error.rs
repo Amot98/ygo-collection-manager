@@ -29,6 +29,10 @@ pub enum ErrorCode {
     FileIo,
     DatabaseTooNew,
     UpdateFailed,
+    /// A photo that could not be opened as an image.
+    PhotoUnreadable,
+    /// This system has no OCR to read photos with.
+    OcrUnavailable,
     Internal,
 }
 

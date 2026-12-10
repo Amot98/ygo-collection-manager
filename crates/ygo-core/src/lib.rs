@@ -14,6 +14,7 @@ pub mod home;
 pub mod images;
 pub mod imports;
 pub mod prices;
+pub mod recognize;
 mod search_syntax;
 pub mod settings;
 pub mod settings_file;

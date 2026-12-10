@@ -374,6 +374,22 @@ const fr = {
     keyAddContinue: "ajouter et continuer",
     keyClose: "fermer",
     required: "Obligatoire",
+    photo: {
+      pick: "Depuis une photo",
+      pickHint: "Lit le code, le nom ou le passcode imprimé sur la carte",
+      fileFilter: "Photos",
+      reading: "Lecture de la photo…",
+      found: "Reconnue sur la photo : {{name}}",
+      byCode: "par son code imprimé",
+      byName: "par son nom",
+      byPasscode: "par son passcode",
+      chooseSet: "Choisissez son set parmi ses impressions.",
+      firstEdition: "1re édition lue sur la carte.",
+      others: "Pas cette carte ?",
+      none: "Aucune carte reconnue sur cette photo",
+      noneHint: "Essayez une photo nette, prise de face, sans reflet sur le bas de la carte.",
+      failed: "La photo n'a pas pu être lue",
+    },
   },
   history: {
     title: "Historique",
@@ -1375,6 +1391,8 @@ const fr = {
     DATABASE_TOO_NEW:
       "Ces données viennent d'une version plus récente de ygo. Installez la dernière version.",
     UPDATE_FAILED: "La mise à jour a échoué ; la version actuelle reste installée. Réessayez plus tard.",
+    PHOTO_UNREADABLE: "Cette photo n'a pas pu être ouverte. Choisissez une photo JPEG ou PNG.",
+    OCR_UNAVAILABLE: "La lecture des photos n'est pas disponible sur ce système.",
     INTERNAL: "Erreur inattendue ; le journal de l'application contient le détail.",
   },
 };

@@ -666,6 +666,14 @@ export function useDownloadPrices() {
   });
 }
 
+/** Reads the card on a photo chosen in the dialog (errors shown by the card form). */
+export function useRecognizeCardPhoto() {
+  const core = useCore();
+  return useMutation({
+    mutationFn: ({ path, lang }: { path: string; lang: CardLanguage }) => core.recognizeCardPhoto(path, lang),
+  });
+}
+
 export function useInspectPriceFile() {
   const core = useCore();
   return useMutation({ mutationFn: (path: string) => core.inspectPriceFile(path) });

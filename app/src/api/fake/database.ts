@@ -18,6 +18,9 @@ import type {
   ImportJob_Serialize as ImportJob,
   ImportKind,
   ImportStage,
+  Language,
+  PhotoCard_Serialize as PhotoCard,
+  PhotoRecognition_Serialize as PhotoRecognition,
   SetSummary_Serialize as SetSummary,
 } from "@/bindings";
 import { CoreError } from "@/api/core";
@@ -30,6 +33,22 @@ import {
 } from "@/api/fake/databaseFixtures";
 import { FakePrices } from "@/api/fake/prices";
 import { matches, parse } from "@/api/fake/searchSyntax";
+
+/** The language a card code's letters give (`FR`, and `F` on the first European prints). */
+const CODE_LANGUAGES: Record<string, Language> = {
+  EN: "EN",
+  E: "EN",
+  FR: "FR",
+  F: "FR",
+  DE: "DE",
+  G: "DE",
+  IT: "IT",
+  I: "IT",
+  SP: "ES",
+  S: "ES",
+  PT: "PT",
+  P: "PT",
+};
 
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const fail = (code: CoreError["code"], message: string) => new CoreError({ code, message, fields: [] });
@@ -240,6 +259,51 @@ export class FakeDatabase {
       printingsCount: item.printingsCount,
       owned: item.owned,
     }));
+  }
+
+  /**
+   * A « photo » read by its file name, the web build having no OCR: a card code in it
+   * (`SDY-FR006.jpg`) is read as on the card; eight digits (`photo-46986414.jpg`), as its passcode;
+   * `illisible` in it, a photo that does not open; anything else shows no card.
+   */
+  recognizePhoto(path: string, lang: CardLanguage): PhotoRecognition {
+    const file = path.split(/[\\/]/).pop() ?? path;
+    if (/illisible|unreadable/i.test(file)) throw fail("PHOTO_UNREADABLE", "The photo could not be opened");
+    const firstEdition = /1st|1re/i.test(file);
+    const code = /(?:^|[^A-Z0-9])([A-Z0-9]{2,5})-([A-Z]{0,2})(\d{3})/i.exec(file);
+    if (code) {
+      const [, set = "", letters = "", number = ""] = code.map((part) => part.toUpperCase());
+      const card = this.cards.find((c) => c.printings.some(([s, n]) => s === set && n === number));
+      if (card) {
+        const found: PhotoCard = {
+          passcode: card.passcode,
+          name: this.toCard(card, lang).name,
+          foundBy: "CODE",
+          language: CODE_LANGUAGES[letters] ?? null,
+          set,
+          number,
+        };
+        return { cards: [found], firstEdition };
+      }
+    }
+    const passcode = /\d{8}/.exec(file);
+    const card = passcode ? this.cards.find((c) => c.passcode === Number(passcode[0])) : undefined;
+    if (!card) return { cards: [], firstEdition: false };
+    const sets = [...new Set(card.printings.map(([s, n]) => `${s} ${n}`))];
+    const [set, number] = sets.length === 1 ? (sets[0]?.split(" ") ?? []) : [];
+    return {
+      cards: [
+        {
+          passcode: card.passcode,
+          name: this.toCard(card, lang).name,
+          foundBy: "PASSCODE",
+          language: null,
+          set: set ?? null,
+          number: number ?? null,
+        },
+      ],
+      firstEdition,
+    };
   }
 
   card(passcode: number, lang: CardLanguage): CardDetail {

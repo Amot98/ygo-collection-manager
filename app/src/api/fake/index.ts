@@ -349,6 +349,7 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     listCollectionSets: () => call(() => collection.sets()),
     importCollectionCsv: (path, mode) => call(() => collection.importCsv(path, mode), write),
     exportCollectionCsv: (path) => call(() => collection.exportCsv(path)),
+    recognizeCardPhoto: (path, lang) => call(() => database.recognizePhoto(path, lang)),
     listSavedFilters: (scope) => call(() => collection.listFilters(scope)),
     saveFilter: (filter) => call(() => collection.saveFilter(filter), write),
     deleteSavedFilter: (id) => call(() => collection.deleteFilter(id), write),
