@@ -14,6 +14,7 @@ import type {
   DatabaseResults_Serialize as DatabaseResults,
   DatabaseQuery_Deserialize as DatabaseQuery,
   DatabaseStatus_Serialize as DatabaseStatus,
+  DatabaseRarity,
   DeckCard_Serialize as DeckCard,
   ImportJob_Serialize as ImportJob,
   ImportKind,
@@ -21,6 +22,7 @@ import type {
   Language,
   PhotoCard_Serialize as PhotoCard,
   PhotoRecognition_Serialize as PhotoRecognition,
+  PrintingInput,
   SetSummary_Serialize as SetSummary,
 } from "@/bindings";
 import { CoreError } from "@/api/core";
@@ -54,6 +56,8 @@ const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLo
 const fail = (code: CoreError["code"], message: string) => new CoreError({ code, message, fields: [] });
 
 type Listener = (job: ImportJob) => void;
+type Printing = [string, string, DatabaseRarity];
+const samePrinting = (a: Printing, b: Printing) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 
 export class FakeDatabase {
   private cards: FakeDatabaseCard[];
@@ -310,19 +314,130 @@ export class FakeDatabase {
     const card = this.cards.find((c) => c.passcode === passcode);
     if (!card) throw fail("NOT_FOUND", "This card is not in the database");
     const release = (code: string) => this.sets.find((s) => s.code === code)?.releaseDate ?? null;
+    const shown =
+      (added: boolean) =>
+      ([set, number, rarity]: Printing) => ({
+        set,
+        setName: this.sets.find((s) => s.code === set)?.name ?? set,
+        releaseDate: release(set),
+        number,
+        rarity,
+        added,
+      });
+    const newestFirst = (a: { releaseDate: string | null }, b: { releaseDate: string | null }) =>
+      (b.releaseDate ?? "").localeCompare(a.releaseDate ?? "");
+    const removed = this.corrections(passcode, "REMOVE");
     return {
       card: this.toCard(card, lang),
-      printings: card.printings
-        .map(([set, number, rarity]) => ({
-          set,
-          setName: this.sets.find((s) => s.code === set)?.name ?? set,
-          releaseDate: release(set),
-          number,
-          rarity,
-        }))
-        .sort((a, b) => (b.releaseDate ?? "").localeCompare(a.releaseDate ?? "")),
+      printings: [
+        ...card.printings.filter((p) => !removed.some((r) => samePrinting(r, p))).map(shown(false)),
+        ...this.corrections(passcode, "ADD").map(shown(true)),
+      ].sort(newestFirst),
+      removedPrintings: removed.map(shown(false)).sort(newestFirst),
       ownership: this.collection.ownership([passcode])[0] ?? { passcode, totalQuantity: 0, copies: [] },
     };
+  }
+
+  /**
+   * The user's corrections to the printings (`database/corrections.rs`), by printing key; kept
+   * apart from the shared fixtures, which other simulated cores read.
+   */
+  private printingCorrections = new Map<
+    string,
+    { passcode: number; printing: Printing; action: "ADD" | "REMOVE" }
+  >();
+
+  private corrections(passcode: number, action: "ADD" | "REMOVE"): Printing[] {
+    return [...this.printingCorrections.values()]
+      .filter((c) => c.passcode === passcode && c.action === action)
+      .map((c) => c.printing);
+  }
+
+  addPrinting(input: PrintingInput): null {
+    const { passcode, printing, key } = this.checkPrinting(input);
+    const card = this.cards.find((c) => c.passcode === passcode);
+    if (!card) throw fail("NOT_FOUND", "This card is not in the database");
+    if (!this.sets.some((s) => s.code === printing[0]))
+      throw new CoreError({
+        code: "VALIDATION",
+        message: "No set has this code",
+        fields: [{ path: "setCode", code: "unknown_value", value: printing[0] }],
+      });
+    const current = this.printingCorrections.get(key);
+    if (current?.action === "REMOVE") {
+      this.printingCorrections.delete(key);
+      return null;
+    }
+    if (current || card.printings.some((p) => samePrinting(p, printing)))
+      throw new CoreError({
+        code: "VALIDATION",
+        message: "The card already has this printing",
+        fields: [{ path: "number", code: "taken", value: printing[1] }],
+      });
+    this.printingCorrections.set(key, { passcode, printing, action: "ADD" });
+    return null;
+  }
+
+  removePrinting(input: PrintingInput): null {
+    const { passcode, printing, key } = this.checkPrinting(input);
+    const current = this.printingCorrections.get(key);
+    if (current?.action === "ADD") this.printingCorrections.delete(key);
+    else if (current) return null;
+    else if (
+      this.cards.find((c) => c.passcode === passcode)?.printings.some((p) => samePrinting(p, printing))
+    )
+      this.printingCorrections.set(key, { passcode, printing, action: "REMOVE" });
+    else throw fail("NOT_FOUND", "The card has no such printing");
+    return null;
+  }
+
+  /** Every correction, as the backup's corrections file lists them. */
+  printingCorrectionList() {
+    return [...this.printingCorrections.values()].map(
+      ({ passcode, printing: [setCode, number, rarity], action }) => ({
+        passcode,
+        setCode,
+        number,
+        rarity,
+        action,
+      }),
+    );
+  }
+
+  /** The corrections of a restored `ygo-corrections.json`, over the stored ones. */
+  restorePrintings(
+    corrections: {
+      passcode: number;
+      setCode: string;
+      number: string;
+      rarity: DatabaseRarity;
+      action: string;
+    }[],
+  ) {
+    let restored = 0;
+    for (const c of corrections) {
+      if (c.action !== "ADD" && c.action !== "REMOVE") continue;
+      const { passcode, printing, key } = this.checkPrinting(c);
+      this.printingCorrections.set(key, { passcode, printing, action: c.action });
+      restored += 1;
+    }
+    return restored;
+  }
+
+  private checkPrinting(input: PrintingInput) {
+    const setCode = input.setCode.trim().toUpperCase();
+    const raw = input.number.trim();
+    const number = (raw.includes("-") ? raw.slice(raw.indexOf("-") + 1) : raw)
+      .replace(/^[A-Za-z]+/, "")
+      .toUpperCase();
+    const fields = [
+      ...(setCode ? [] : [{ path: "setCode", code: "required" }]),
+      ...(number ? [] : [{ path: "number", code: "required" }]),
+      ...(input.rarity === "UNKNOWN" ? [{ path: "rarity", code: "unknown_value" }] : []),
+    ];
+    if (fields.length > 0) throw new CoreError({ code: "VALIDATION", message: "Invalid printing", fields });
+    const printing: Printing = [setCode, number, input.rarity];
+    return { passcode: input.passcode, printing, key: `${input.passcode} ${printing.join(" ")}` };
   }
 
   private owned(passcode: number, set: string | null) {

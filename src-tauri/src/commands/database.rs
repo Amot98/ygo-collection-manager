@@ -2,6 +2,7 @@
 
 use tauri::State;
 use ygo_core::Core;
+use ygo_core::database::corrections::{self, PrintingInput};
 use ygo_core::database::import::{self, DatabaseImportRequest, DatabaseStatus};
 use ygo_core::database::search::{
     self, CardDetail, CardSuggestion, DatabaseQuery, DatabaseResults, SetSummary,
@@ -85,4 +86,18 @@ pub async fn list_import_jobs(
     kind: Option<ImportKind>,
 ) -> CommandResult<Vec<ImportJob>> {
     Ok(import::jobs(&core, kind))
+}
+
+/// Adds a printing upstream does not list (or restores one the user removed); kept across imports.
+#[tauri::command]
+#[specta::specta]
+pub async fn add_printing(core: State<'_, Core>, printing: PrintingInput) -> CommandResult<()> {
+    corrections::add_printing(core.db(), printing)
+}
+
+/// Removes a printing: one the user added is forgotten, one upstream lists stays removed.
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_printing(core: State<'_, Core>, printing: PrintingInput) -> CommandResult<()> {
+    corrections::remove_printing(core.db(), printing)
 }

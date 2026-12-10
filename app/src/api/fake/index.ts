@@ -11,6 +11,7 @@ import type {
   BackupStatus_Serialize as BackupStatus,
   CustomTheme_Serialize as CustomTheme,
   CollectionCard_Serialize as CollectionCard,
+  DatabaseRarity,
   FilterScope,
   Settings_Serialize as Settings,
   SettingsPatch_Deserialize as SettingsPatch,
@@ -33,6 +34,14 @@ type SettingsFile = {
   > & { statsCharts?: Partial<Settings["statsCharts"]>; genesysCap?: number };
   themes?: ThemeLibrary;
   savedFilters?: { scope: FilterScope; name: string; state: unknown; createdAt?: string }[];
+};
+
+/** The corrections file as the backup writes it. */
+type CorrectionsFile = {
+  format?: string;
+  version?: number;
+  printings?: { passcode: number; setCode: string; number: string; rarity: DatabaseRarity; action: string }[];
+  priceRarities?: { idProduct: number; rarity: DatabaseRarity }[];
 };
 
 export const SCENARIOS = [
@@ -183,6 +192,16 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
       throw new CoreError({ code: "FILE_IO", message: "Backup folder not found", fields: [] });
     }
     backup = { dir, lastBackupAt: now(), rows: collection.summary().rows, failedAt: null };
+    // Next to the CSV, the corrections (`corrections_file.rs`), which « Restaurer les corrections » reads.
+    const file: CorrectionsFile = {
+      format: "ygo-corrections",
+      version: 1,
+      printings: database.printingCorrectionList(),
+    };
+    collection.files.set(
+      `${dir.replaceAll("\\", "/")}/ygo-corrections.json`,
+      `${JSON.stringify(file, null, 2)}\n`,
+    );
     return backupStatus();
   };
   // The settings file (`crates/ygo-core/src/settings_file.rs`), in the simulated files.
@@ -214,6 +233,38 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     };
     collection.files.set(path, `${JSON.stringify(file, null, 2)}\n`);
     return { themes: library.themes.length, savedFilters: savedFilters.length };
+  };
+  // The corrections file (`crates/ygo-core/src/corrections_file.rs`), from the simulated files.
+  const importCorrections = (path: string) => {
+    const text = collection.files.get(path);
+    if (text === undefined) throw new CoreError({ code: "FILE_IO", message: "File not found", fields: [] });
+    const refuse = (path: string, code: string) =>
+      new CoreError({
+        code: "CORRECTIONS_FILE_INVALID",
+        message: "Not a corrections file",
+        fields: [{ path, code }],
+      });
+    let file: CorrectionsFile;
+    try {
+      file = JSON.parse(text) as CorrectionsFile;
+    } catch {
+      throw new CoreError({ code: "CORRECTIONS_FILE_INVALID", message: "The file is not JSON", fields: [] });
+    }
+    if (file?.format !== "ygo-corrections") throw refuse("format", "invalid");
+    if ((file.version ?? 0) > 1) throw refuse("version", "too_new");
+    const printings = database.restorePrintings(file.printings ?? []);
+    // The simulated prices know only their own products: another is left out.
+    let priceRarities = 0;
+    for (const r of file.priceRarities ?? []) {
+      try {
+        database.prices.choose(r.idProduct, r.rarity);
+        priceRarities += 1;
+      } catch {
+        // counted as skipped
+      }
+    }
+    const lines = (file.printings?.length ?? 0) + (file.priceRarities?.length ?? 0);
+    return { printings, priceRarities, skipped: lines - printings - priceRarities };
   };
   const importSettings = (path: string) => {
     const text = collection.files.get(path);
@@ -306,6 +357,7 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     backupNow: () => call(backupNow),
     exportSettings: (path) => call(() => exportSettings(path)),
     importSettings: (path) => call(() => importSettings(path), write),
+    importCorrections: (path) => call(() => importCorrections(path), write),
 
     listThemes: () =>
       call(() => {
@@ -370,6 +422,8 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
       call(() => database.startImport(request, { fail: scenario === "import-failing" }), write),
     cancelImport: (jobId) => call(() => database.cancel(jobId)),
     listImportJobs: (kind) => call(() => database.listJobs(kind ?? null)),
+    addPrinting: (printing) => call(() => database.addPrinting(printing), write),
+    removePrinting: (printing) => call(() => database.removePrinting(printing), write),
     onImportJobUpdated: async (listener) => database.onJob(listener),
 
     listDecks: () => call(() => decks.list()),

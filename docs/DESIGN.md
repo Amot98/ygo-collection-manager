@@ -207,7 +207,12 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   valeur est annoncée, l'action est annulable).
 - **Database** : une carte par ligne — illustration (agrandie au survol), nom, archétype,
   métadonnées, ATK/DEF, texte sur deux lignes avec « Lire la suite », et avec un set choisi le
-  numéro (`N° : LOB-001`) et les raretés en toutes lettres. À droite : possession, prix (tendance
+  numéro (`N° : LOB-001`) et les raretés en toutes lettres, puis un bouton « Corriger les impressions »
+  (icône seule) : une boîte de dialogue liste les impressions (code, set, rareté, « ajoutée par
+  vous », un bouton Retirer par ligne), « Retirées par vous » avec « Rétablir », et un formulaire
+  « Ajouter une impression » — set (liste cherchable), numéro (`022` ou le code imprimé), rareté ;
+  le set et la rareté restent choisis après un ajout ; refus dans le formulaire (impression déjà
+  là, set inconnu, numéro invalide). À droite : possession, prix (tendance
   ou « dès X € »), Ajouter + Cardmarket, « Voir les exemplaires » (→ la collection, cherchée sur le nom de la carte), « Prix par impression »
   (dépliable : une ligne par impression avec sa rareté quand elle est connue, « ≈ rareté estimée d'après le prix » quand elle est déduite des prix, « rareté choisie par vous » et un menu crayon « Choisir la rareté » — raretés du set, puis « Autres raretés », « Rareté déduite par l'import » pour revenir —, un lien vers la page du produit sur Cardmarket ; quand un même code de set couvre plusieurs extensions Cardmarket (LOB et ses réimpressions), le nom de l'extension remplace celui du set, moyennes, sparkline, « ≈ rapproché par nom »). Les
   filtres de monstre n'apparaissent qu'avec un cadre de monstre coché ; possession et rareté
@@ -235,7 +240,8 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   paramètres… » après une confirmation qui dit ce qui sera remplacé ; fichier refusé en alerte, rien
   n'est changé ; dossier de sauvegarde introuvable ici signalé, sauvegarde désactivée —) ; Collection (import CSV
   annulable, export, sauvegarde automatique — dossier choisi, dernière sauvegarde, échec
-  signalé en alerte, « Sauvegarder maintenant », « Changer de dossier… », « Désactiver » —,
+  signalé en alerte, « Sauvegarder maintenant », « Changer de dossier… », « Désactiver »,
+  « Restaurer les corrections… » (aussi sans dossier choisi) —,
   dossier des données) ; Données (import de la Database : état — à jour du, sets et cartes —, une carte par
   portée — toute la Database, un set avec ses suggestions, une carte par passcode à 8 chiffres
   reconnue ou non, banlist seule avec ses comptes —, « Forcer la mise à jour », ce qui va se

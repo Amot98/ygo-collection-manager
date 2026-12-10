@@ -38,6 +38,11 @@ export const commands = {
 	 *  file dialog.
 	 */
 	importSettings: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<SettingsImport_Serialize>("import_settings", { path }, options),
+	/**
+	 *  « Restaurer les corrections »: merges the printing corrections and product rarities of a
+	 *  `ygo-corrections.json`; `path` comes from the native file dialog.
+	 */
+	importCorrections: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<CorrectionsImport>("import_corrections", { path }, options),
 	getCollectionSummary: (options?: InvokeOptions) => __TAURI_INVOKE<CollectionSummary_Serialize>("get_collection_summary", undefined, options),
 	searchCollection: (query: CollectionQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CollectionPage_Serialize>("search_collection", { query }, options),
 	/**
@@ -91,6 +96,10 @@ export const commands = {
 	cancelImport: (jobId: string, options?: InvokeOptions) => __TAURI_INVOKE<ImportJob_Serialize>("cancel_import", { jobId }, options),
 	/**  The last imports, newest first (what the Data tab shows on opening). */
 	listImportJobs: (kind: ImportKind | null, options?: InvokeOptions) => __TAURI_INVOKE<ImportJob_Serialize[]>("list_import_jobs", { kind }, options),
+	/**  Adds a printing upstream does not list (or restores one the user removed); kept across imports. */
+	addPrinting: (printing: PrintingInput, options?: InvokeOptions) => __TAURI_INVOKE<null>("add_printing", { printing }, options),
+	/**  Removes a printing: one the user added is forgotten, one upstream lists stays removed. */
+	removePrinting: (printing: PrintingInput, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_printing", { printing }, options),
 	/**
 	 *  Every deck, most recently changed first, with what the list shows (sizes, problems,
 	 *  ownership, value, Genesys points).
@@ -278,15 +287,19 @@ export type CardDetail = CardDetail_Serialize | CardDetail_Deserialize;
 
 export type CardDetail_Deserialize = {
 	card: Card_Deserialize,
-	/**  Newest set first. */
+	/**  Newest set first, the user's corrections applied. */
 	printings: CardPrinting_Deserialize[],
+	/**  The printings the user removed, which imports no longer bring back; adding one restores it. */
+	removedPrintings: CardPrinting_Deserialize[],
 	ownership: CardOwnership_Deserialize,
 };
 
 export type CardDetail_Serialize = {
 	card: Card_Serialize,
-	/**  Newest set first. */
+	/**  Newest set first, the user's corrections applied. */
 	printings: CardPrinting_Serialize[],
+	/**  The printings the user removed, which imports no longer bring back; adding one restores it. */
+	removedPrintings: CardPrinting_Serialize[],
 	ownership: CardOwnership_Serialize,
 };
 
@@ -336,6 +349,8 @@ export type CardPrinting_Deserialize = {
 	releaseDate?: string | null,
 	number: string,
 	rarity: DatabaseRarity,
+	/**  Added by the user, upstream not listing it (`database/corrections.rs`). */
+	added: boolean,
 };
 
 export type CardPrinting_Serialize = {
@@ -344,6 +359,8 @@ export type CardPrinting_Serialize = {
 	releaseDate: string | null,
 	number: string,
 	rarity: DatabaseRarity,
+	/**  Added by the user, upstream not listing it (`database/corrections.rs`). */
+	added: boolean,
 };
 
 export type CardSuggestion = CardSuggestion_Serialize | CardSuggestion_Deserialize;
@@ -698,6 +715,15 @@ export type ConditionShare = {
 	condition: Condition,
 } & Tally;
 
+export type CorrectionsImport = {
+	/**  Printing corrections read from the file and stored. */
+	printings: number,
+	/**  Cardmarket product rarities read from the file and stored. */
+	priceRarities: number,
+	/**  Lines of the file that name no valid printing or rarity, left out. */
+	skipped: number,
+};
+
 /**  A stored theme: one the user made (a UUID id), or a built-in one they edited (its id). */
 export type CustomTheme = CustomTheme_Serialize | CustomTheme_Deserialize;
 
@@ -1047,7 +1073,12 @@ export type Deck_Serialize = {
 	updatedAt: string,
 };
 
-export type ErrorCode = "VALIDATION" | "NOT_FOUND" | "CONFLICT_PRINTING" | "STALE_VERSION" | "NOTHING_TO_UNDO" | "NOTHING_TO_REDO" | "IMPORT_RUNNING" | "IMPORT_NOT_CANCELLABLE" | "CSV_EMPTY" | "CSV_MISSING_COLUMNS" | "CSV_INVALID_ROWS" | "CSV_ENCODING" | "PRICE_FILE_WRONG_KIND" | "PRICE_FILE_UNREADABLE" | "SETTINGS_FILE_INVALID" | "UPSTREAM_UNAVAILABLE" | "UPSTREAM_NOT_FOUND" | "FILE_IO" | "DATABASE_TOO_NEW" | "UPDATE_FAILED" | 
+export type ErrorCode = "VALIDATION" | "NOT_FOUND" | "CONFLICT_PRINTING" | "STALE_VERSION" | "NOTHING_TO_UNDO" | "NOTHING_TO_REDO" | "IMPORT_RUNNING" | "IMPORT_NOT_CANCELLABLE" | "CSV_EMPTY" | "CSV_MISSING_COLUMNS" | "CSV_INVALID_ROWS" | "CSV_ENCODING" | "PRICE_FILE_WRONG_KIND" | "PRICE_FILE_UNREADABLE" | "SETTINGS_FILE_INVALID" | 
+/**
+ *  A file chosen to restore corrections that is not a ygo corrections file, or not one this
+ *  version reads.
+ */
+"CORRECTIONS_FILE_INVALID" | "UPSTREAM_UNAVAILABLE" | "UPSTREAM_NOT_FOUND" | "FILE_IO" | "DATABASE_TOO_NEW" | "UPDATE_FAILED" | 
 /**  A photo that could not be opened as an image. */
 "PHOTO_UNREADABLE" | 
 /**  This system has no OCR to read photos with. */
@@ -1380,6 +1411,18 @@ export type PricePoint_Serialize = {
 	/**  When the export was produced (or imported, if it did not say). */
 	at: string,
 	trendCents: number | null,
+};
+
+/**  A printing of a card, as the user names it to add or remove it. */
+export type PrintingInput = {
+	passcode: number,
+	setCode: string,
+	/**
+	 *  `022`, or the whole printed code (`DUAD-FR022`): the set and the language letters are
+	 *  dropped, as the import does.
+	 */
+	number: string,
+	rarity: DatabaseRarity,
 };
 
 export type PrintingPrice = PrintingPrice_Serialize | PrintingPrice_Deserialize;

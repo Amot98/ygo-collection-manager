@@ -780,3 +780,118 @@ fn artwork_is_fetched_on_demand_then_served_from_the_cache() {
     assert_eq!(bytes, (Some(b"JPEG".to_vec()), None));
     assert!(dir.path().join("images/46986414.jpg").is_file());
 }
+
+#[test]
+fn the_users_printing_corrections_outlive_every_import() {
+    use crate::database::corrections::{self, PrintingInput};
+    let server = upstream_server();
+    let (_dir, core) = core(&server);
+    assert_eq!(
+        run(&core, request(ImportScope::DATABASE)).status,
+        ImportStatus::COMPLETED
+    );
+
+    let printing = |set: &str, number: &str, rarity| PrintingInput {
+        passcode: 46986414,
+        set_code: set.into(),
+        number: number.into(),
+        rarity,
+    };
+    let printings = |core: &Core| {
+        let detail = search::card(core.db(), 46986414, CardLanguage::En).unwrap();
+        let shown = |p: &search::CardPrinting| format!("{}-{} {}", p.set, p.number, p.rarity);
+        (
+            detail
+                .printings
+                .iter()
+                .map(|p| format!("{}{}", shown(p), if p.added { " +" } else { "" }))
+                .collect::<Vec<_>>(),
+            detail
+                .removed_printings
+                .iter()
+                .map(shown)
+                .collect::<Vec<_>>(),
+        )
+    };
+
+    // Upstream misses a printing (the whole printed code is accepted), and lists a wrong one.
+    corrections::add_printing(
+        core.db(),
+        printing(" lob ", "LOB-FR099", DatabaseRarity::COMMON),
+    )
+    .unwrap();
+    corrections::remove_printing(core.db(), printing("SDY", "006", DatabaseRarity::COMMON))
+        .unwrap();
+    let corrected = (
+        vec![
+            "SDY-006 ULTRA_RARE".to_owned(),
+            "LOB-005 ULTRA_RARE".to_owned(),
+            "LOB-099 COMMON +".to_owned(),
+        ],
+        vec!["SDY-006 COMMON".to_owned()],
+    );
+    assert_eq!(printings(&core), corrected);
+
+    // An ordinary import, then forced runs of the set and of the card: the corrections stay.
+    assert_eq!(
+        run(&core, request(ImportScope::DATABASE)).status,
+        ImportStatus::COMPLETED
+    );
+    assert_eq!(printings(&core), corrected);
+    for forced in [
+        DatabaseImportRequest {
+            set_code: Some("LOB".into()),
+            force: true,
+            ..request(ImportScope::SET)
+        },
+        DatabaseImportRequest {
+            passcode: Some(46986414),
+            force: true,
+            ..request(ImportScope::CARD)
+        },
+    ] {
+        let forced = run(&core, forced);
+        assert_eq!(forced.status, ImportStatus::COMPLETED, "{:?}", forced.error);
+    }
+    assert_eq!(printings(&core), corrected);
+
+    // Refused: a set the Database does not have, a printing already there, no rarity.
+    let refused = |input| {
+        let error = corrections::add_printing(core.db(), input).unwrap_err();
+        (error.code, error.fields[0].code.clone())
+    };
+    assert_eq!(
+        refused(printing("XYZ", "1", DatabaseRarity::COMMON)),
+        (ErrorCode::Validation, "unknown_value".into())
+    );
+    assert_eq!(
+        refused(printing("LOB", "EN005", DatabaseRarity::ULTRA_RARE)),
+        (ErrorCode::Validation, "taken".into())
+    );
+    assert_eq!(
+        refused(printing("LOB", "", DatabaseRarity::UNKNOWN)),
+        (ErrorCode::Validation, "required".into())
+    );
+    assert_eq!(
+        corrections::remove_printing(core.db(), printing("LOB", "123", DatabaseRarity::RARE))
+            .unwrap_err()
+            .code,
+        ErrorCode::NotFound
+    );
+
+    // Undone: the added printing forgotten, the removed one restored, and imports follow.
+    corrections::remove_printing(core.db(), printing("LOB", "099", DatabaseRarity::COMMON))
+        .unwrap();
+    corrections::add_printing(core.db(), printing("SDY", "006", DatabaseRarity::COMMON)).unwrap();
+    assert_eq!(
+        run(&core, request(ImportScope::DATABASE)).status,
+        ImportStatus::COMPLETED
+    );
+    let (shown, removed) = printings(&core);
+    assert_eq!(
+        shown,
+        ["SDY-006 COMMON", "SDY-006 ULTRA_RARE", "LOB-005 ULTRA_RARE"]
+    );
+    assert!(removed.is_empty());
+    assert!(core.db().read(corrections::all).unwrap().is_empty());
+}

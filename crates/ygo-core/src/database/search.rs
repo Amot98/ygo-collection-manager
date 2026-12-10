@@ -140,14 +140,18 @@ pub struct CardPrinting {
     pub release_date: Option<String>,
     pub number: String,
     pub rarity: DatabaseRarity,
+    /// Added by the user, upstream not listing it (`database/corrections.rs`).
+    pub added: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct CardDetail {
     pub card: Card,
-    /// Newest set first.
+    /// Newest set first, the user's corrections applied.
     pub printings: Vec<CardPrinting>,
+    /// The printings the user removed, which imports no longer bring back; adding one restores it.
+    pub removed_printings: Vec<CardPrinting>,
     pub ownership: CardOwnership,
 }
 
@@ -529,7 +533,7 @@ pub fn autocomplete(
 
 /// One card with every printing and every copy owned.
 pub fn card(db: &Db, passcode: u32, lang: CardLanguage) -> AppResult<CardDetail> {
-    let (card, printings) = db.read(|conn| {
+    let (card, printings, removed_printings) = db.read(|conn| {
         let card = conn
             .query_row(
                 &format!(
@@ -542,23 +546,36 @@ pub fn card(db: &Db, passcode: u32, lang: CardLanguage) -> AppResult<CardDetail>
             .optional()?
             .ok_or_else(|| AppError::not_found("This card is not in the database"))?
             .0;
-        let mut statement = conn.prepare(
-            "select sc.set_code, s.name, s.release_date, sc.number, sc.rarity from set_cards sc
-             join sets s on s.code = sc.set_code where sc.passcode = ?1
-             order by (s.release_date is null), s.release_date desc, sc.set_code, sc.number, sc.rarity",
-        )?;
-        let printings = statement
-            .query_map([passcode], |row| {
-                Ok(CardPrinting {
-                    set: row.get(0)?,
-                    set_name: row.get(1)?,
-                    release_date: row.get(2)?,
-                    number: row.get(3)?,
-                    rarity: row.get(4)?,
-                })
-            })?
+        let printing = |row: &rusqlite::Row<'_>| {
+            Ok(CardPrinting {
+                set: row.get(0)?,
+                set_name: row.get(1)?,
+                release_date: row.get(2)?,
+                number: row.get(3)?,
+                rarity: row.get(4)?,
+                added: row.get(5)?,
+            })
+        };
+        let order = "order by (s.release_date is null), s.release_date desc, x.set_code, x.number, x.rarity";
+        let printings = conn
+            .prepare(&format!(
+                "select x.set_code, s.name, s.release_date, x.number, x.rarity,
+                        exists (select 1 from printing_corrections pc
+                                where pc.set_code = x.set_code and pc.passcode = x.passcode
+                                  and pc.number = x.number and pc.rarity = x.rarity and pc.action = 'ADD')
+                 from set_cards x join sets s on s.code = x.set_code where x.passcode = ?1 {order}"
+            ))?
+            .query_map([passcode], printing)?
             .collect::<Result<Vec<_>, _>>()?;
-        Ok((card, printings))
+        let removed_printings = conn
+            .prepare(&format!(
+                "select x.set_code, coalesce(s.name, x.set_code), s.release_date, x.number, x.rarity, 0
+                 from printing_corrections x left join sets s on s.code = x.set_code
+                 where x.passcode = ?1 and x.action = 'REMOVE' {order}"
+            ))?
+            .query_map([passcode], printing)?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok((card, printings, removed_printings))
     })?;
     let ownership = cards::ownership(db, vec![passcode])?
         .into_iter()
@@ -567,6 +584,7 @@ pub fn card(db: &Db, passcode: u32, lang: CardLanguage) -> AppResult<CardDetail>
     Ok(CardDetail {
         card,
         printings,
+        removed_printings,
         ownership,
     })
 }

@@ -6,9 +6,13 @@
 //! kept. Files are the export's dialect (`collection/csv.rs`), so a backup is restored with an
 //! ordinary CSV import in « Remplacer » mode.
 //!
-//! A backup is written when the collection's content differs from the last one written to that
-//! folder (a fingerprint of the CSV itself, so undo, redo and imports count like any edit), and on
-//! demand. The shell calls [`Core::start_backups`](crate::Core::start_backups), which checks every
+//! Next to them, `ygo-corrections.json` holds the user's corrections to reference data — printings
+//! added to or removed from the Database, rarities chosen for Cardmarket products
+//! (`corrections_file.rs`) — always the latest, restored with « Restaurer les corrections ».
+//!
+//! A backup is written when the collection's content or the corrections differ from the last ones
+//! written to that folder (a fingerprint of the files themselves, so undo, redo and imports count
+//! like any edit), and on demand. The shell calls [`Core::start_backups`](crate::Core::start_backups), which checks every
 //! [`CHECK_EVERY`], and [`backup_if_changed`] once more when the window closes. Nothing here
 //! touches the network: the sync client does that.
 //!
@@ -26,7 +30,7 @@ use specta::Type;
 use crate::collection::csv;
 use crate::error::{AppError, AppResult, FieldError};
 use crate::storage::Db;
-use crate::{now, settings};
+use crate::{corrections_file, now, settings};
 
 pub const LATEST_FILE: &str = "ygo-collection.csv";
 const DATED_PREFIX: &str = "ygo-collection-";
@@ -118,7 +122,8 @@ pub fn backup_if_changed(db: &Db) -> AppResult<bool> {
 fn run(db: &Db, dir: &str, force: bool) -> AppResult<bool> {
     let _writing = WRITING.lock().unwrap_or_else(|p| p.into_inner());
     let (text, rows) = csv::render(db)?;
-    let fingerprint = fingerprint(&text);
+    let corrections = db.read(corrections_file::render)?;
+    let fingerprint = fingerprint(&format!("{text}\n{corrections}"));
     let state = db.read(read_state)?;
     let unchanged = state.dir.as_deref() == Some(dir)
         && state.fingerprint.as_deref() == Some(fingerprint.as_str())
@@ -128,7 +133,7 @@ fn run(db: &Db, dir: &str, force: bool) -> AppResult<bool> {
     }
 
     let at = now();
-    match write_files(Path::new(dir), text.as_bytes()) {
+    match write_files(Path::new(dir), text.as_bytes(), corrections.as_bytes()) {
         Ok(()) => {
             tracing::info!(dir, rows, "collection backed up");
             db.write(|tx| {
@@ -168,7 +173,7 @@ fn run(db: &Db, dir: &str, force: bool) -> AppResult<bool> {
     }
 }
 
-fn write_files(dir: &Path, bytes: &[u8]) -> AppResult<()> {
+fn write_files(dir: &Path, bytes: &[u8], corrections: &[u8]) -> AppResult<()> {
     if !dir.is_dir() {
         return Err(AppError::new(
             crate::ErrorCode::FileIo,
@@ -177,6 +182,7 @@ fn write_files(dir: &Path, bytes: &[u8]) -> AppResult<()> {
     }
     csv::write_whole(&dir.join(LATEST_FILE), bytes)?;
     csv::write_whole(&dir.join(dated_name(&today())), bytes)?;
+    csv::write_whole(&dir.join(corrections_file::FILE_NAME), corrections)?;
     prune(dir);
     Ok(())
 }
@@ -384,6 +390,48 @@ mod tests {
         )
         .unwrap();
         assert_eq!(outcome.copies, 1);
+    }
+
+    #[test]
+    fn the_corrections_are_backed_up_and_restored() {
+        let (dir, core) = core();
+        let target = dir.path().join("Drive");
+        std::fs::create_dir(&target).unwrap();
+        choose(&core, Some(&target)).unwrap();
+        assert!(backup_if_changed(core.db()).unwrap());
+        assert!(target.join(corrections_file::FILE_NAME).is_file());
+
+        // A correction alone is a change: Pacte Artmage -Éveil-, a Common of DUAD upstream misses.
+        core.db()
+            .write(|tx| {
+                tx.execute_batch(
+                    "insert into printing_corrections values ('DUAD', 23314220, '022', 'COMMON', 'ADD', '2026-12-10T10:00:00.000000Z');
+                     insert into printing_corrections values ('LOB', 46986414, '005', 'SECRET_RARE', 'REMOVE', '2026-12-10T10:00:00.000000Z');
+                     insert into price_rarity_choices values (4242, 'ULTRA_RARE', '2026-12-10T10:00:00.000000Z');",
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        assert!(backup_if_changed(core.db()).unwrap());
+        assert!(!backup_if_changed(core.db()).unwrap(), "nothing changed");
+        let file = target.join(corrections_file::FILE_NAME);
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.contains("\"DUAD\"") && text.contains("4242"), "{text}");
+
+        let (_other, restored) = self::core();
+        let outcome = corrections_file::import(restored.db(), &file).unwrap();
+        assert_eq!(
+            (outcome.printings, outcome.price_rarities, outcome.skipped),
+            (2, 1, 0)
+        );
+        assert_eq!(
+            restored.db().read(corrections_file::render).unwrap(),
+            text,
+            "the same corrections, a card the Database lacks included"
+        );
+
+        let error = corrections_file::import(restored.db(), &target.join(LATEST_FILE)).unwrap_err();
+        assert_eq!(error.code, crate::ErrorCode::CorrectionsFileInvalid);
     }
 
     #[test]

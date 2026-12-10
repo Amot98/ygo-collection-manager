@@ -1,11 +1,12 @@
 //! Application-level commands: information, preferences, custom themes, the data folder, the
-//! automatic backup, the settings file.
+//! automatic backup and its corrections file, the settings file.
 
 use std::path::PathBuf;
 
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 use ygo_core::backup::{self, BackupStatus};
+use ygo_core::corrections_file::{self, CorrectionsImport};
 use ygo_core::settings::{self, Settings, SettingsPatch};
 use ygo_core::settings_file::{self, SettingsExport, SettingsImport};
 use ygo_core::themes::{self, CustomTheme, ThemeInput, ThemeLibrary};
@@ -123,4 +124,15 @@ pub async fn export_settings(core: State<'_, Core>, path: String) -> CommandResu
 #[specta::specta]
 pub async fn import_settings(core: State<'_, Core>, path: String) -> CommandResult<SettingsImport> {
     settings_file::import(core.db(), &PathBuf::from(path))
+}
+
+/// « Restaurer les corrections »: merges the printing corrections and product rarities of a
+/// `ygo-corrections.json`; `path` comes from the native file dialog.
+#[tauri::command]
+#[specta::specta]
+pub async fn import_corrections(
+    core: State<'_, Core>,
+    path: String,
+) -> CommandResult<CorrectionsImport> {
+    corrections_file::import(core.db(), &PathBuf::from(path))
 }

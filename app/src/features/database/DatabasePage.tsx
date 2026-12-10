@@ -5,6 +5,7 @@ import {
   ExternalLink,
   Eye,
   LayoutGrid,
+  ListPlus,
   PencilLine,
   Plus,
   SearchX,
@@ -68,6 +69,7 @@ import {
 } from "@/domain/vocabulary";
 import { activeFilterCount, withoutFilters } from "@/features/collection/search";
 import { useDatabaseNavigation } from "@/features/database/navigation";
+import { PrintingsDialog } from "@/features/database/PrintingsDialog";
 import { splitQuoted } from "@/features/database/quoted";
 import {
   DATABASE_FILTER_KEYS,
@@ -311,6 +313,7 @@ export function DatabaseCard({
   const add = useAddFromDatabase();
   const showCopies = useShowCopies();
   const [pricesOpen, setPricesOpen] = useState(false);
+  const [printingsOpen, setPrintingsOpen] = useState(false);
   const { card, printing, price, owned, printingsCount } = item;
   const subtitle = [
     card.cardType && t(`types.${card.cardType}`),
@@ -384,6 +387,19 @@ export function DatabaseCard({
               ) : (
                 <span>{t("form.printings", { count: printingsCount })}</span>
               )}
+              <IconButton
+                size="sm"
+                label={t("database.printings.open", { name: card.name })}
+                onClick={() => setPrintingsOpen(true)}
+              >
+                <ListPlus aria-hidden className="size-4" />
+              </IconButton>
+              <PrintingsDialog
+                passcode={card.passcode}
+                name={card.name}
+                open={printingsOpen}
+                onOpenChange={setPrintingsOpen}
+              />
             </div>
           </div>
 

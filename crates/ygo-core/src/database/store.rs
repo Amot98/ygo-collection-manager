@@ -197,6 +197,8 @@ fn write_translation(
 
 /// Inserts the printings the set does not have yet; returns how many were new. A printing is
 /// `(set, passcode, number, rarity)`; its columns are never updated, only added (idempotent runs).
+/// The user's corrections win (`database/corrections.rs`): a printing they removed is skipped, and
+/// the ones they added to the set are put back if missing (not counted).
 pub fn insert_printings(
     tx: &Transaction<'_>,
     set_code: &str,
@@ -206,13 +208,31 @@ pub fn insert_printings(
         return Ok(0);
     }
     let mut insert = tx.prepare_cached(
-        "insert or ignore into set_cards (set_code, passcode, number, rarity) values (?1, ?2, ?3, ?4)",
+        "insert or ignore into set_cards (set_code, passcode, number, rarity)
+         select ?1, ?2, ?3, ?4 where not exists (
+           select 1 from printing_corrections
+           where set_code = ?1 and passcode = ?2 and number = ?3 and rarity = ?4 and action = 'REMOVE')",
     )?;
     let mut inserted = 0;
     for p in printings {
         inserted += insert.execute(params![set_code, p.passcode, p.number, p.rarity])? as u32;
     }
+    apply_added(tx, set_code, None)?;
     Ok(inserted)
+}
+
+/// Puts back the printings the user added to the set (only `passcode`'s when given), for the cards
+/// the Database holds.
+pub fn apply_added(tx: &Transaction<'_>, set_code: &str, passcode: Option<u32>) -> AppResult<()> {
+    tx.prepare_cached(
+        "insert or ignore into set_cards (set_code, passcode, number, rarity)
+         select pc.set_code, pc.passcode, pc.number, pc.rarity from printing_corrections pc
+         where pc.action = 'ADD' and pc.set_code = ?1 and (?2 is null or pc.passcode = ?2)
+           and exists (select 1 from sets s where s.code = pc.set_code)
+           and exists (select 1 from cards c where c.passcode = pc.passcode)",
+    )?
+    .execute(params![set_code, passcode])?;
+    Ok(())
 }
 
 /// The forced counterpart: deletes the printings upstream is now the authority for — the set's,

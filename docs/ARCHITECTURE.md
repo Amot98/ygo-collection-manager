@@ -125,7 +125,8 @@ la Database et des raretés), `V4__rename_catalogue_to_database.sql` (le catalog
 Database : table `database_imports`, portées des filtres enregistrés `COLLECTION` et `DATABASE`),
 `V5__decks_and_genesys.sql` (decks, points Genesys, `cards.pendulum`), `V6__price_rarity.sql`
 (rareté des produits Cardmarket), `V7__price_rarity_choices.sql` (rareté choisie par l'utilisateur),
-`V8__cardmarket_expansions.sql` (nom des extensions Cardmarket).
+`V8__cardmarket_expansions.sql` (nom des extensions Cardmarket), `V9__printing_corrections.sql`
+(impressions ajoutées ou retirées par l'utilisateur).
 
 Connexion : `journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`, `synchronous=NORMAL`.
 Fonction SQL `fold(text)` enregistrée sur chaque connexion (minuscules + suppression des
@@ -255,6 +256,11 @@ create table price_rarity_choices (                          -- V7 : la rareté 
 create table cardmarket_expansions (                         -- V8 : le nom de chaque extension Cardmarket
   id_expansion integer primary key, name text not null
 );
+create table printing_corrections (                          -- V9 : les impressions corrigées par l'utilisateur
+  set_code text not null, passcode integer not null, number text not null, rarity text not null,
+  action text not null check (action in ('ADD', 'REMOVE')), corrected_at text not null,
+  primary key (set_code, passcode, number, rarity)
+);
 
 create table settings (key text primary key, value_json text not null);
 ```
@@ -347,12 +353,30 @@ version plus récente de l'application refuse de s'ouvrir avec `DATABASE_TOO_NEW
   `alreadyImported`) : Cardmarket ne publie qu'une fois par jour, et un doublon pousserait un
   instantané plus ancien hors des 12 gardés.
 
+- **Impressions corrigées par l'utilisateur** (`database/corrections.rs`, `printing_corrections`) :
+  quand YGOPRODeck oublie une impression (Pacte Artmage -Éveil-, Commune dans DUAD) ou en liste une
+  qui n'existe pas, l'utilisateur l'ajoute (`ADD`) ou la retire (`REMOVE`) depuis la carte de la
+  Database. La correction s'applique tout de suite à `set_cards`, que tout le reste lit (sets,
+  complétion, rapprochement des prix, photo). **Les imports la gardent** : `insert_printings` ne
+  réinsère jamais une impression retirée et remet les impressions ajoutées du set après chaque
+  écriture, import forcé compris (qui les aurait effacées). Le numéro est normalisé comme à l'import
+  (`DUAD-FR022`, `FR022` → `022`) ; le set doit exister ; `UNKNOWN` est refusée ; ajouter une
+  impression déjà là est refusé (`number` `taken`). Défaire est l'action inverse : retirer une
+  impression ajoutée l'oublie, ajouter une impression retirée la rétablit. Pas de clé étrangère :
+  une correction restaurée avant que la Database ait le set ou la carte attend l'import qui les
+  apporte. Hors journal, comme les raretés choisies.
+
 - **Sauvegarde automatique** : l'état (dossier, empreinte, dernière réussite, dernier échec) est
   rangé dans `settings` sous la clé `backup`, hors journal. Un dossier refusé au choix s'il
   n'existe pas (VALIDATION `backupDir` `not_a_directory`) ; s'il disparaît ensuite (disque
   débranché), l'échec est noté une fois et chaque tour réessaie ; la réussite suivante l'efface. Le
   nettoyage ne supprime que les noms `ygo-collection-AAAA-MM-JJ.csv` : le reste du dossier n'est
-  jamais touché. Désactiver laisse les fichiers en place. Le fil n'est lancé que par le shell
+  jamais touché. À côté du CSV, `ygo-corrections.json` (`corrections_file.rs`, toujours le
+  dernier) porte les corrections de l'utilisateur, absentes du CSV : impressions corrigées et
+  raretés choisies des produits Cardmarket ; l'empreinte couvre les deux fichiers, une correction
+  déclenche donc une sauvegarde. « Restaurer les corrections » le relit en **fusionnant** (chaque
+  correction du fichier remplace celle de la même impression ou du même produit, les autres
+  restent). Désactiver laisse les fichiers en place. Le fil n'est lancé que par le shell
   (`Core::start_backups`) : tests et `ygo-cli` n'écrivent jamais hors de leur dossier.
 
 - **Thèmes** : le cœur stocke le choix de l'utilisateur — un nom, quatre couleurs (`#RRGGBB`),

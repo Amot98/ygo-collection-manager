@@ -84,4 +84,34 @@ test.describe("La Database", () => {
     await expect(page.getByRole("searchbox")).toHaveValue('"Magicien Sombre"');
     await expect(page.getByRole("table")).toContainText("SDY");
   });
+
+  test("a card's printings are corrected: one added, one removed then restored", async ({ page }) => {
+    await openApp(page, { path: "/database?q=magicien sombre" });
+    const card = page.getByRole("article", { name: "Magicien Sombre" });
+    await card.getByRole("button", { name: "Corriger les impressions de Magicien Sombre" }).click();
+    const dialog = page.getByRole("dialog", { name: "Impressions de Magicien Sombre" });
+    await expect(dialog.getByRole("table")).toContainText("LOB-005");
+
+    // Upstream misses a printing: the whole printed code is accepted.
+    await dialog.getByRole("button", { name: /^Set : / }).click();
+    await page.getByRole("option", { name: /^SDY/ }).click();
+    await dialog.getByLabel("Numéro").fill("SDY-F006");
+    await dialog.getByLabel("Rareté").click();
+    await page.getByRole("option", { name: /Super Rare/ }).click();
+    await dialog.getByRole("button", { name: "Ajouter l'impression" }).click();
+    await expect(dialog.getByRole("row", { name: /SDY-006 .*Super Rare/ })).toContainText("ajoutée par vous");
+    // The same one again is refused, in the form (the set and the rarity stay chosen).
+    await dialog.getByLabel("Numéro").fill("006");
+    await dialog.getByRole("button", { name: "Ajouter l'impression" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("La carte a déjà cette impression.");
+
+    // Upstream lists a wrong one: removed, then restored.
+    await dialog.getByRole("button", { name: "Retirer l'impression LOB-005 Ultra Rare" }).click();
+    const removed = dialog.getByRole("region", { name: "Retirées par vous" });
+    await expect(removed).toContainText("LOB-005");
+    await expectAccessible(page, "database printings");
+    await removed.getByRole("button", { name: "Rétablir l'impression LOB-005 Ultra Rare" }).click();
+    await expect(removed).toBeHidden();
+    await expect(dialog.getByRole("table")).toContainText("LOB-005");
+  });
 });

@@ -6,6 +6,7 @@
 
 pub mod backup;
 pub mod collection;
+pub mod corrections_file;
 pub mod database;
 pub mod decks;
 pub mod error;

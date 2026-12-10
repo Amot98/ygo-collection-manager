@@ -28,6 +28,7 @@ import type {
   ImportJob_Serialize as ImportJob,
   ImportMode,
   PriceImportRequest,
+  PrintingInput,
   SaveFilter,
   SettingsPatch_Deserialize as SettingsPatch,
   Settings_Serialize as Settings,
@@ -313,6 +314,30 @@ export function useImportSettings(options?: Silent) {
   });
 }
 
+/**
+ * « Restaurer les corrections »: printings and product rarities merged from `ygo-corrections.json`.
+ * The Database's printings, the prices and the collection's values may all change.
+ */
+export function useImportCorrections(options?: Silent) {
+  const core = useCore();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (path: string) => core.importCorrections(path),
+    onSuccess: () => invalidateReferenceData(queryClient),
+    onError: options?.silent ? undefined : notifyError,
+  });
+}
+
+/** After a correction of the Database's printings or a product's rarity. */
+function invalidateReferenceData(queryClient: QueryClient) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["database"] }),
+    queryClient.invalidateQueries({ queryKey: ["prices"] }),
+    queryClient.invalidateQueries({ queryKey: ["collection"] }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.backup }),
+  ]);
+}
+
 // ── collection ──────────────────────────────────────────────────────────────────────────────
 
 export function useCollectionSummary() {
@@ -526,6 +551,21 @@ export function useCard(passcode: number | null, lang: CardLanguage) {
     queryKey: queryKeys.card(passcode ?? 0, lang),
     queryFn: () => core.getCard(passcode ?? 0, lang),
     enabled: passcode != null,
+  });
+}
+
+/**
+ * The user's corrections to a card's printings (upstream missing or inventing one): kept across
+ * Database imports. Sets, completion and prices read the corrected list.
+ */
+export function useCorrectPrinting(action: "add" | "remove", options?: Silent) {
+  const core = useCore();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (printing: PrintingInput) =>
+      action === "add" ? core.addPrinting(printing) : core.removePrinting(printing),
+    onError: options?.silent ? undefined : notifyError,
+    onSettled: () => invalidateReferenceData(queryClient),
   });
 }
 

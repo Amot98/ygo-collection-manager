@@ -1,15 +1,17 @@
-import { CloudUpload, FolderInput, FolderSync, PowerOff, TriangleAlert } from "lucide-react";
+import { CloudUpload, FileUp, FolderInput, FolderSync, PowerOff, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { notifySuccess } from "@/api/notify";
-import { useBackupNow, useBackupStatus, useSetBackupDir } from "@/api/queries";
+import { useBackupNow, useBackupStatus, useImportCorrections, useSetBackupDir } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/misc";
-import { pickFolder } from "@/lib/files";
+import { pickFileToOpen, pickFolder } from "@/lib/files";
 import { useFormat } from "@/lib/format";
 
 /**
  * Paramètres › Collection › Sauvegarde automatique: the core writes the collection as CSV into a
- * chosen folder whenever it changes (a synced folder puts it online), plus a dated copy a day.
+ * chosen folder whenever it changes (a synced folder puts it online), plus a dated copy a day, and
+ * the user's corrections to reference data as `ygo-corrections.json`, which « Restaurer les
+ * corrections » reads back.
  */
 export function BackupSettings() {
   const { t } = useTranslation();
@@ -17,7 +19,34 @@ export function BackupSettings() {
   const status = useBackupStatus().data;
   const setDir = useSetBackupDir();
   const backupNow = useBackupNow();
+  const importCorrections = useImportCorrections();
   const dir = status?.dir ?? null;
+
+  const restoreCorrections = async () => {
+    const path = await pickFileToOpen(
+      [{ name: t("backup.correctionsFiles"), extensions: ["json"] }],
+      "G:/Mon Drive/ygo/ygo-corrections.json",
+      dir ?? undefined,
+    );
+    if (!path) return;
+    importCorrections.mutate(path, {
+      onSuccess: (outcome) =>
+        notifySuccess(t("backup.correctionsRestored"), {
+          description: [
+            t("backup.correctionsCounts", { printings: outcome.printings, rarities: outcome.priceRarities }),
+            outcome.skipped > 0 ? t("backup.correctionsSkipped", { count: outcome.skipped }) : null,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        }),
+    });
+  };
+  const restoreButton = (
+    <Button variant="text" loading={importCorrections.isPending} onClick={() => void restoreCorrections()}>
+      <FileUp aria-hidden className="size-4" />
+      {t("backup.restoreCorrections")}
+    </Button>
+  );
 
   const choose = async () => {
     const picked = await pickFolder("G:/Mon Drive/ygo");
@@ -87,15 +116,17 @@ export function BackupSettings() {
               <PowerOff aria-hidden className="size-4" />
               {t("backup.disable")}
             </Button>
+            {restoreButton}
           </div>
           <p className="text-caption text-fg-secondary">{t("backup.restore")}</p>
         </>
       ) : (
-        <div>
+        <div className="flex flex-wrap gap-2">
           <Button loading={setDir.isPending} onClick={() => void choose()}>
             <FolderSync aria-hidden className="size-4" />
             {t("backup.choose")}
           </Button>
+          {restoreButton}
         </div>
       )}
     </section>

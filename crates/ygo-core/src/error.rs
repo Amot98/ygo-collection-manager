@@ -24,6 +24,9 @@ pub enum ErrorCode {
     PriceFileWrongKind,
     PriceFileUnreadable,
     SettingsFileInvalid,
+    /// A file chosen to restore corrections that is not a ygo corrections file, or not one this
+    /// version reads.
+    CorrectionsFileInvalid,
     UpstreamUnavailable,
     UpstreamNotFound,
     FileIo,

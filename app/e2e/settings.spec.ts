@@ -34,6 +34,11 @@ test.describe("Paramètres", () => {
     await section.getByRole("button", { name: "Sauvegarder maintenant" }).click();
     await expect(page.getByText("Collection sauvegardée")).toBeVisible();
 
+    // The corrections file written next to the CSV is read back.
+    answerFileDialog(page, "G:/Mon Drive/ygo/ygo-corrections.json");
+    await section.getByRole("button", { name: "Restaurer les corrections…" }).click();
+    await expect(page.getByText("Corrections restaurées")).toBeVisible();
+
     await section.getByRole("button", { name: "Désactiver" }).click();
     await expect(section.getByRole("button", { name: "Choisir un dossier…" })).toBeVisible();
   });
