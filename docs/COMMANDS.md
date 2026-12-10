@@ -30,7 +30,8 @@ champs sont en `camelCase` côté TypeScript.
 - **Tri** : `sort: { field, direction: "asc"|"desc" }[]` ; vide → pertinence si `q`, sinon nom
   croissant ; absents en dernier ; départage final stable.
 - **Texte** : règles de `ARCHITECTURE.md` §6 (passcode d'abord, préfixes, `OR` / `|`, `"mots dans
-  l'ordre"`, `-exclu`, `"nom exact"` pour une requête entièrement entre guillemets).
+  l'ordre"`, `-exclu`, `"nom exact"` pour une requête entièrement entre guillemets, un guillemet du nom doublé :
+  `"""Armes Nobles Inferno - Durendal"""`).
 - **Concurrence** : `update_card` exige la `version` lue ; écart → `STALE_VERSION`.
 
 ## 2. Commandes

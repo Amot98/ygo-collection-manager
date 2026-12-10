@@ -28,6 +28,7 @@ import { GallerySizeToggle, GallerySkeleton } from "@/components/domain/GalleryT
 import { useGallerySize, type GallerySize } from "@/components/domain/gallery";
 import { ActiveFilterChip } from "@/components/domain/layout";
 import { resultsHint } from "@/components/layout/resultsHint";
+import { exactNameQuery } from "@/lib/exactName";
 import { StatsBand } from "@/components/layout/StatsBand";
 import { useUiState } from "@/components/layout/UiState";
 import { Button } from "@/components/ui/button";
@@ -99,8 +100,7 @@ export function CollectionPage() {
   const actions: RowActions = {
     open: (row) => openCardForm({ mode: "edit", card: row }),
     // The card's exact name, as a phrase, in the Database: where its other printings and prices are.
-    showInDatabase: (name) =>
-      void navigate({ to: "/database", search: { q: `"${name.replaceAll('"', " ")}"` } }),
+    showInDatabase: (name) => void navigate({ to: "/database", search: { q: exactNameQuery(name) } }),
     filterSet: (set) => go((s) => ({ ...s, set: [set] })),
     filterArchetype: (archetype) => go((s) => ({ ...s, archetype: [archetype] })),
   };

@@ -241,7 +241,7 @@ pub fn search(db: &Db, query: DatabaseQuery) -> AppResult<DatabaseResults> {
 
         if let Some(q) = q {
             if let Some(exact) = exact_name(q) {
-                args.push(Value::Text(exact.into()));
+                args.push(Value::Text(exact));
                 let n = args.len();
                 conditions.push(format!("(c.name_sort = fold(?{n}) or t.name_sort = fold(?{n}))"));
             } else {
@@ -416,11 +416,13 @@ fn with_prices(
     Ok(items)
 }
 
-/// `"Dark Magician"` (one quoted block, the whole query) → `Dark Magician`. Quotes among other
-/// terms (`"Despia" OR "Marqué"`) are phrases of the search syntax instead.
-fn exact_name(q: &str) -> Option<&str> {
+/// `"Dark Magician"` (one quoted block, the whole query) → `Dark Magician`; a quote in the name
+/// is doubled, as in SQL (`"""Infernoble Arms - Durendal"""` → `"Infernoble Arms - Durendal"`).
+/// Quotes among other terms (`"Despia" OR "Marqué"`) are phrases of the search syntax instead.
+fn exact_name(q: &str) -> Option<String> {
     let inner = q.strip_prefix('"')?.strip_suffix('"')?;
-    (!inner.is_empty() && !inner.contains('"')).then_some(inner)
+    let name = inner.replace("\"\"", "\"");
+    (!inner.is_empty() && !inner.replace("\"\"", "").contains('"')).then_some(name)
 }
 
 fn order_by(sort: &[Sort<DatabaseSortField>], ranked: bool, in_set: bool) -> String {
@@ -618,4 +620,24 @@ pub fn archetypes(db: &Db) -> AppResult<Vec<String>> {
             .query_map([], |row| row.get(0))?
             .collect::<Result<_, _>>()?)
     })
+}
+
+#[cfg(test)]
+mod exact_name_tests {
+    use super::exact_name;
+
+    #[test]
+    fn a_quoted_query_is_an_exact_name_and_doubled_quotes_are_part_of_it() {
+        assert_eq!(
+            exact_name(r#""Dark Magician""#).as_deref(),
+            Some("Dark Magician")
+        );
+        assert_eq!(
+            exact_name(r#""""Infernoble Arms - Durendal""""#).as_deref(),
+            Some(r#""Infernoble Arms - Durendal""#)
+        );
+        assert_eq!(exact_name(r#""Despia" OR "Marqué""#), None);
+        assert_eq!(exact_name(r#""""#), None);
+        assert_eq!(exact_name("Dark Magician"), None);
+    }
 }

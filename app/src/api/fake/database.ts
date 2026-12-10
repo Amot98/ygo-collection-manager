@@ -26,6 +26,7 @@ import type {
   SetSummary_Serialize as SetSummary,
 } from "@/bindings";
 import { CoreError } from "@/api/core";
+import { parseExactName } from "@/lib/exactName";
 import type { FakeCollection } from "@/api/fake/collection";
 import {
   SAMPLE_DATABASE,
@@ -161,8 +162,8 @@ export class FakeDatabase {
           totalPages: 1,
         };
     }
-    const inner = q.length > 2 && q.startsWith('"') && q.endsWith('"') ? q.slice(1, -1) : null;
-    const exact = inner && !inner.includes('"') ? fold(inner) : null;
+    const inner = q ? parseExactName(q) : null;
+    const exact = inner ? fold(inner) : null;
     const parsed = q && !exact ? parse(q) : null;
     if (q && !exact && !parsed)
       return { items: [], totalCount: 0, page: query.page, pageSize: query.pageSize, totalPages: 0 };
