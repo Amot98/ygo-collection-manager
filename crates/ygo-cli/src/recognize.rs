@@ -68,15 +68,18 @@ struct Summary {
     images: usize,
     /// Photos the OCR could not open (unknown format, HEIC without its Windows extension…).
     unreadable: usize,
-    /// Photos where a code was read and found in the Database.
-    code_found: usize,
-    /// Photos named after their card, and among them those read to that very code.
+    /// Photos named after their card, and among them those whose code the Database has.
     with_expected: usize,
+    expected_in_database: usize,
+    /// The code read exactly: set, language and number.
     correct: usize,
-    /// Photos where the best printing is confirmed by its name or its passcode on the photo.
-    confirmed: usize,
-    /// Photos without a code where a card was still found, by its name or its passcode.
-    card_only: usize,
+    /// The card found (by its code, its name or its passcode), whatever its printing.
+    card_correct: usize,
+    /// The card found, and its printing among those offered to choose from.
+    printing_offered: usize,
+    /// The printing found too: read, or the one printing whose set code shows on the photo, or
+    /// the card's only printing.
+    printing_guessed: usize,
     first_edition: usize,
     average_ms: u128,
 }
@@ -95,7 +98,13 @@ struct ImageReport {
     #[serde(skip_serializing_if = "Option::is_none")]
     expected: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    expected_passcode: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     correct: Option<bool>,
+    /// The card, however it was found, and the printings to choose from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    card: Option<Card>,
+    /// The codes read, best first.
     #[serde(skip_serializing_if = "Option::is_none")]
     best: Option<Printing>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -105,7 +114,7 @@ struct ImageReport {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     passcodes: Vec<u32>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    by_name: Vec<NameHit>,
+    names: Vec<NameHit>,
     /// What each pass read, in order.
     lines: Vec<Vec<String>>,
 }
@@ -148,13 +157,43 @@ impl Printing {
     }
 }
 
-#[derive(Serialize)]
+/// A card name read on the photo, in some language.
+#[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 struct NameHit {
     passcode: u32,
-    /// The language whose name matched, or `passcode` when it is the passcode that was read.
     lang: String,
     name: String,
+    /// Characters the OCR got wrong.
+    distance: usize,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Card {
+    passcode: u32,
+    name: String,
+    /// What found it: `code`, `name` or `passcode`.
+    by: &'static str,
+    passcode_seen: bool,
+    /// The languages whose name for the card was read.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    languages: Vec<String>,
+    /// The card's printings, `SET-number`, to choose from.
+    choices: Vec<Choice>,
+    /// The printing, when the code was read, when one choice's set code shows on the photo, or
+    /// when the card has only one printing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    guess: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Choice {
+    code: String,
+    set_name: String,
+    rarities: Vec<String>,
+    set_seen: bool,
 }
 
 /// A card code as read, cut into its parts: `LOB` `FR` `001`.
@@ -218,16 +257,22 @@ fn image(db: &Db, engine: &ocr::Engine, path: &Path) -> AppResult<ImageReport> {
         passes: 0,
         error: None,
         expected: expected(path),
+        expected_passcode: None,
         correct: None,
+        card: None,
         best: None,
         others: Vec::new(),
         first_edition: false,
         passcodes: Vec::new(),
-        by_name: Vec::new(),
+        names: Vec::new(),
         lines: Vec::new(),
     };
-    // Upright first; a sideways or upside-down photo only costs more when upright reads little.
-    let mut upright: Option<(u32, Vec<String>)> = None;
+    if let Some(expected) = &report.expected {
+        report.expected_passcode = passcode_of(db, expected)?;
+    }
+    // Upright first; the other turns only when upright does not read as card text. Upside-down
+    // text still comes out as lines of letters, so it is the words that tell.
+    let mut upright: Option<(u32, Vec<String>, usize)> = None;
     for rotation in [0, 90, 270, 180] {
         let lines = match engine.read(path, rotation, PASSES[0]) {
             Ok(lines) => lines,
@@ -236,18 +281,16 @@ fn image(db: &Db, engine: &ocr::Engine, path: &Path) -> AppResult<ImageReport> {
                 break;
             }
         };
-        let readable = !candidates(&lines).is_empty() || lines.len() >= 6;
-        if upright
-            .as_ref()
-            .is_none_or(|(_, best)| lines.len() > best.len())
-        {
-            upright = Some((rotation, lines));
+        let words = legibility(&lines);
+        let readable = !candidates(&lines).is_empty() || words >= 8;
+        if upright.as_ref().is_none_or(|(_, _, best)| words > *best) {
+            upright = Some((rotation, lines, words));
         }
         if readable {
             break;
         }
     }
-    let Some((rotation, first)) = upright else {
+    let Some((rotation, first, _)) = upright else {
         report.ms = started.elapsed().as_millis();
         return Ok(report);
     };
@@ -274,14 +317,22 @@ fn image(db: &Db, engine: &ocr::Engine, path: &Path) -> AppResult<ImageReport> {
     }
     let all: Vec<String> = report.lines.iter().flatten().cloned().collect();
     report.first_edition = first_edition(&all);
-    if report.best.is_none() {
-        report.by_name = by_name(db, &all, &report.passcodes)?;
-    }
+    report.names = names_read(db, &all)?;
+    report.card = identify(db, &report, &all)?;
     if let Some(expected) = &report.expected {
         report.correct = Some(report.best.as_ref().is_some_and(|b| &b.code == expected));
     }
     report.ms = started.elapsed().as_millis();
     Ok(report)
+}
+
+/// `LOB-FR001` → `LOB-001`: the printing, whatever the card's language.
+fn printing_key(code: &str) -> Option<String> {
+    let (set, suffix) = code.split_once('-')?;
+    Some(format!(
+        "{set}-{}",
+        suffix.trim_start_matches(|c: char| c.is_ascii_alphabetic())
+    ))
 }
 
 fn summarise(images: &[ImageReport]) -> Summary {
@@ -291,17 +342,48 @@ fn summarise(images: &[ImageReport]) -> Summary {
     };
     for image in images {
         summary.unreadable += usize::from(image.error.is_some());
-        summary.code_found += usize::from(image.best.is_some());
         summary.with_expected += usize::from(image.expected.is_some());
+        summary.expected_in_database += usize::from(image.expected_passcode.is_some());
         summary.correct += usize::from(image.correct == Some(true));
-        summary.confirmed += usize::from(image.best.as_ref().is_some_and(Printing::confirmed));
-        summary.card_only += usize::from(image.best.is_none() && !image.by_name.is_empty());
         summary.first_edition += usize::from(image.first_edition);
+        let (Some(card), Some(expected)) = (&image.card, &image.expected) else {
+            continue;
+        };
+        let key = printing_key(expected);
+        summary.card_correct += usize::from(image.expected_passcode == Some(card.passcode));
+        summary.printing_offered += usize::from(
+            image.expected_passcode == Some(card.passcode)
+                && card.choices.iter().any(|c| Some(&c.code) == key.as_ref()),
+        );
+        summary.printing_guessed += usize::from(
+            image.expected_passcode == Some(card.passcode)
+                && card.guess.is_some()
+                && card.guess == key,
+        );
     }
     if !images.is_empty() {
         summary.average_ms = images.iter().map(|i| i.ms).sum::<u128>() / images.len() as u128;
     }
     summary
+}
+
+const COMMON_WORDS: &[&str] = &[
+    "le", "la", "les", "de", "des", "du", "un", "une", "et", "vous", "votre", "carte", "cette",
+    "monstre", "monstres", "effet", "the", "of", "your", "card", "this", "monster", "monsters",
+    "effect", "you", "can", "and", "atk", "def", "der", "die", "das", "und", "il", "di", "el",
+];
+
+/// How much of the lines reads as card text: the common words found.
+fn legibility(lines: &[String]) -> usize {
+    lines
+        .iter()
+        .map(|line| {
+            fold(line)
+                .split(|c: char| !c.is_alphanumeric())
+                .filter(|w| COMMON_WORDS.contains(w))
+                .count()
+        })
+        .sum()
 }
 
 // --- Reading the code ------------------------------------------------------------------------
@@ -326,6 +408,8 @@ static SPLIT_SET: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(^|[^A-Z0-9])([A-Z0-9]{1,3}) ([A-Z0-9]{1,3})-").expect("regex"));
 static FILE_CODE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^([A-Z0-9]{2,5})-([A-Z]{0,2})(\d{1,3})").expect("regex"));
+// `262.37713`: a speck read as a mark between two digits.
+static INNER_MARK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(\d)[.,'](\d)").expect("regex"));
 // The passcode printed bottom left: eight digits, a few of them possibly read as letters.
 static PASSCODE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?:^|[^A-Z0-9])([0-9OILSB]{8})(?:$|[^A-Z0-9])").expect("regex"));
@@ -492,7 +576,10 @@ fn language(letters: &str) -> Option<Language> {
 fn passcodes_read(lines: &[String]) -> Vec<u32> {
     let mut out = Vec::new();
     for line in lines {
-        for found in PASSCODE.captures_iter(&line.to_uppercase()) {
+        let line = INNER_MARK
+            .replace_all(&line.to_uppercase(), "$1$2")
+            .into_owned();
+        for found in PASSCODE.captures_iter(&line) {
             let digits: String = found[1].chars().map(as_digit).collect();
             let real = found[1].chars().filter(char::is_ascii_digit).count();
             if let (true, Ok(passcode)) = (real >= 6, digits.parse::<u32>())
@@ -608,7 +695,7 @@ fn weigh(db: &Db, passes: &[Vec<String>]) -> AppResult<Evidence> {
                     name,
                     rarities: rarities.split(',').map(str::to_owned).collect(),
                     name_seen: spellings.iter().any(|n| name_seen(n, &folded)),
-                    passcode_seen: passcodes.contains(&passcode),
+                    passcode_seen: passcode_in(&all, passcode),
                     via_passcode,
                 };
                 printings.insert((code, passcode), printing);
@@ -650,42 +737,210 @@ fn distance(a: &str, b: &str) -> usize {
     row[b.len()]
 }
 
-/// Cards found without a code: by a passcode read, or a line that is exactly a card name in
-/// some language.
-fn by_name(db: &Db, lines: &[String], passcodes: &[u32]) -> AppResult<Vec<NameHit>> {
-    db.read(|conn| {
-        let mut hits = Vec::new();
-        let mut card = conn.prepare("select name from cards where passcode = ?1")?;
-        for passcode in passcodes {
-            let name: String = card.query_row([passcode], |r| r.get(0))?;
-            hits.push(NameHit {
-                passcode: *passcode,
-                lang: "passcode".to_owned(),
-                name,
-            });
+static QUOTED: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"["“”«»]\s*([^"“”«»]{4,})"#).expect("regex"));
+
+/// The texts that may be a card name: lines short enough to be a title, and what the effect
+/// text quotes (`chaque effet de "Le Grand Bandit Galant"`), the card's own name often among it,
+/// readable even when the title, printed in foil, is not.
+fn titles(lines: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for line in lines {
+        if line.split_whitespace().count() <= 8 {
+            out.push(line.clone());
         }
-        let mut statement = conn.prepare(
-            "select passcode, 'en', name from cards where name_sort = ?1
-             union all select passcode, lang, name from card_translations where name_sort = ?1",
+        for found in QUOTED.captures_iter(line) {
+            out.push(found[1].to_owned());
+        }
+    }
+    out
+}
+
+/// Card names read on the photo, in any language, allowing a few OCR mistakes: the lines short
+/// enough to be a title are searched in the names index, and each name found is kept if it is
+/// close to the line. Closest first, one hit per card and language.
+fn names_read(db: &Db, lines: &[String]) -> AppResult<Vec<NameHit>> {
+    let words_of = |text: &str| -> Vec<String> {
+        fold(text)
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .map(str::to_owned)
+            .collect()
+    };
+    db.read(|conn| {
+        let mut index = conn.prepare(
+            "select passcode, lang, name from cards_fts where cards_fts match ?1
+              order by rank limit 300",
         )?;
-        for line in lines {
-            let folded = fold(line.trim());
-            if folded.chars().count() < 4 {
+        let mut hits: Vec<NameHit> = Vec::new();
+        for text in titles(lines) {
+            let words = words_of(&text);
+            if words.is_empty() || words.len() > 8 {
                 continue;
             }
-            let rows: Vec<NameHit> = statement
-                .query_map([&folded], |r| {
-                    Ok(NameHit {
-                        passcode: r.get(0)?,
-                        lang: r.get(1)?,
-                        name: r.get(2)?,
-                    })
+            let terms: Vec<String> = words
+                .iter()
+                .filter(|w| w.chars().count() >= 3)
+                .map(|w| format!("\"{w}\""))
+                .collect();
+            if terms.is_empty() {
+                continue;
+            }
+            let text = words.join(" ");
+            let rows: Vec<(u32, String, String)> = index
+                .query_map([terms.join(" OR ")], |r| {
+                    Ok((r.get(0)?, r.get(1)?, r.get(2)?))
                 })?
                 .collect::<Result<_, _>>()?;
-            hits.extend(rows);
+            for (passcode, lang, name) in rows {
+                let target = words_of(&name).join(" ");
+                let longest = target.chars().count().max(text.chars().count());
+                // A whole name inside a longer line; not a one-word name, found in any text.
+                let whole = target.chars().count() >= 10 && target.contains(' ');
+                let distance = if whole && text.contains(&target) {
+                    0
+                } else {
+                    distance(&target, &text)
+                };
+                if distance * 4 > longest {
+                    continue;
+                }
+                match hits
+                    .iter_mut()
+                    .find(|h| h.passcode == passcode && h.lang == lang)
+                {
+                    Some(hit) => hit.distance = hit.distance.min(distance),
+                    None => hits.push(NameHit {
+                        passcode,
+                        lang,
+                        name,
+                        distance,
+                    }),
+                }
+            }
         }
+        hits.sort_by_key(|h| h.distance);
         Ok(hits)
     })
+}
+
+/// The passcode of a printing named by its code, if the Database has it.
+fn passcode_of(db: &Db, code: &str) -> AppResult<Option<u32>> {
+    let Some((set, number)) = printing_key(code)
+        .and_then(|k| k.split_once('-').map(|(s, n)| (s.to_owned(), n.to_owned())))
+    else {
+        return Ok(None);
+    };
+    db.read(|conn| {
+        let mut statement =
+            conn.prepare("select passcode from set_cards where set_code = ?1 and number = ?2")?;
+        let mut rows = statement.query_map((&set, &number), |r| r.get(0))?;
+        Ok(rows.next().transpose()?)
+    })
+}
+
+/// Whether the passcode shows on the photo. Its last seven digits are enough: the first is often
+/// lost against the frame or merged with a mark (`9+4203749`).
+fn passcode_in(lines: &[String], passcode: u32) -> bool {
+    let tail = format!("{passcode:08}")[1..].to_owned();
+    lines.iter().any(|line| {
+        let digits: String = line
+            .to_uppercase()
+            .chars()
+            .filter(|c| !matches!(c, '.' | ',' | '\''))
+            .map(as_digit)
+            .collect();
+        digits.contains(&tail)
+    })
+}
+
+/// Whether a set code shows on the photo, maybe with one character wrong (`DUAI` for `DUAD`).
+fn set_seen(set: &str, lines: &[String]) -> bool {
+    lines.iter().any(|line| {
+        line.to_uppercase()
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .filter(|t| (3..=5).contains(&t.len()))
+            .any(|token| {
+                set_variants(token).iter().any(|(v, _)| v == set)
+                    || set.len() >= 4 && token.len() == set.len() && distance(set, token) <= 1
+            })
+    })
+}
+
+/// The card on the photo: from a confirmed code, else from its name, else from its passcode,
+/// else from a code nothing confirms; with its printings to choose from.
+fn identify(db: &Db, report: &ImageReport, lines: &[String]) -> AppResult<Option<Card>> {
+    let confirmed = report.best.as_ref().filter(|b| b.confirmed());
+    let (passcode, by) = if let Some(best) = confirmed {
+        (best.passcode, "code")
+    } else if let Some(hit) = report
+        .names
+        .iter()
+        .find(|h| report.passcodes.contains(&h.passcode) || passcode_in(lines, h.passcode))
+        .or(report.names.first())
+    {
+        (hit.passcode, "name")
+    } else if let Some(passcode) = report.passcodes.first() {
+        (*passcode, "passcode")
+    } else if let Some(best) = &report.best {
+        (best.passcode, "code")
+    } else {
+        return Ok(None);
+    };
+    let mut languages: Vec<String> = Vec::new();
+    for hit in report.names.iter().filter(|h| h.passcode == passcode) {
+        if !languages.contains(&hit.lang) {
+            languages.push(hit.lang.clone());
+        }
+    }
+    let (name, choices) = db.read(|conn| {
+        let name: String = conn.query_row(
+            "select name from cards where passcode = ?1",
+            [passcode],
+            |r| r.get(0),
+        )?;
+        let mut statement = conn.prepare(
+            "select s.set_code, s.number, t.name, group_concat(distinct s.rarity)
+               from set_cards s join sets t on t.code = s.set_code
+              where s.passcode = ?1
+              group by s.set_code, s.number, t.name
+              order by t.release_date desc",
+        )?;
+        let choices: Vec<Choice> = statement
+            .query_map([passcode], |r| {
+                let set: String = r.get(0)?;
+                let number: String = r.get(1)?;
+                let rarities: String = r.get(3)?;
+                Ok(Choice {
+                    set_seen: set_seen(&set, lines),
+                    code: format!("{set}-{number}"),
+                    set_name: r.get(2)?,
+                    rarities: rarities.split(',').map(str::to_owned).collect(),
+                })
+            })?
+            .collect::<Result<_, _>>()?;
+        Ok((name, choices))
+    })?;
+    let read = report
+        .best
+        .as_ref()
+        .filter(|b| b.passcode == passcode)
+        .and_then(|b| printing_key(&b.code));
+    let seen: Vec<&Choice> = choices.iter().filter(|c| c.set_seen).collect();
+    let guess = read.or_else(|| match (seen.as_slice(), choices.as_slice()) {
+        ([one], _) => Some(one.code.clone()),
+        ([], [one]) => Some(one.code.clone()),
+        _ => None,
+    });
+    Ok(Some(Card {
+        passcode,
+        name,
+        by,
+        passcode_seen: passcode_in(lines, passcode),
+        languages,
+        choices,
+        guess,
+    }))
 }
 
 // --- Image preparation -----------------------------------------------------------------------
@@ -926,6 +1181,20 @@ mod tests {
         ];
         assert_eq!(passcodes_read(&lines), vec![21858819, 38811586]);
         assert!(passcodes_read(&["ATK/3000 DEF/2500".to_owned()]).is_empty());
+    }
+
+    #[test]
+    fn takes_quoted_names_as_titles() {
+        let lines = [
+            "PETITE CHEVALERESSE".to_owned(),
+            "chacun des effets suivants de \"Le Grand Bandit Gala".to_owned(),
+            "Vous ne pouvez utiliser chaque effet de \"S:P Petite Chevaleresse\" qu'une fois par tour, et uniquement une fois".to_owned(),
+        ];
+        let titles = titles(&lines);
+        assert!(titles.contains(&"PETITE CHEVALERESSE".to_owned()));
+        assert!(titles.contains(&"Le Grand Bandit Gala".to_owned()));
+        assert!(titles.contains(&"S:P Petite Chevaleresse".to_owned()));
+        assert_eq!(titles.len(), 4, "{titles:?}");
     }
 
     #[test]
