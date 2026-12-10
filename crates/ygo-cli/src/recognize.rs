@@ -3,9 +3,15 @@
 //! Database. Nothing is written: it only measures how often a photo reads back to the right
 //! printing.
 //!
+//! A photo is read in passes, stopping as soon as one is confirmed: as taken, then with its local
+//! contrast raised (a code printed grey on a purple frame, behind a sleeve, is invisible to the
+//! OCR otherwise), at full and half size. What every pass read is pooled: a code read twice, a
+//! card name, or the passcode printed bottom left all count for a printing.
+//!
 //! A file named after its card (`LOB-FR001.jpg`, `LOB-FR001 (2).jpg`, `ROTD-EN045_holo.png`) is
 //! checked against that code, and the summary counts the right answers.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::time::Instant;
@@ -19,6 +25,34 @@ use ygo_core::vocabulary::Language;
 
 const EXTENSIONS: &[&str] = &[
     "jpg", "jpeg", "png", "bmp", "tif", "tiff", "heic", "heif", "webp",
+];
+
+/// How a pass prepares the photo before the OCR reads it.
+#[derive(Debug, Clone, Copy)]
+pub struct Pass {
+    /// Read at half size: the OCR finds some blurry text better smaller.
+    pub half: bool,
+    /// Local contrast: (radius in thousandths of the width, gain). None: the photo as taken.
+    pub contrast: Option<(u32, i32)>,
+}
+
+const PASSES: &[Pass] = &[
+    Pass {
+        half: false,
+        contrast: None,
+    },
+    Pass {
+        half: false,
+        contrast: Some((13, 4)),
+    },
+    Pass {
+        half: true,
+        contrast: Some((5, 4)),
+    },
+    Pass {
+        half: true,
+        contrast: Some((13, 4)),
+    },
 ];
 
 #[derive(Serialize)]
@@ -39,10 +73,10 @@ struct Summary {
     /// Photos named after their card, and among them those read to that very code.
     with_expected: usize,
     correct: usize,
-    /// Photos where the card's name was also read (in any language), confirming the code.
-    name_confirmed: usize,
-    /// Photos without a code where a line was exactly a card name.
-    name_only: usize,
+    /// Photos where the best printing is confirmed by its name or its passcode on the photo.
+    confirmed: usize,
+    /// Photos without a code where a card was still found, by its name or its passcode.
+    card_only: usize,
     first_edition: usize,
     average_ms: u128,
 }
@@ -54,6 +88,8 @@ struct ImageReport {
     ms: u128,
     /// Clockwise turn that gave the reading (0 unless the photo was sideways).
     rotation: u32,
+    /// Passes run before a printing was confirmed (all of them when none was).
+    passes: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -65,9 +101,13 @@ struct ImageReport {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     others: Vec<Printing>,
     first_edition: bool,
+    /// Passcodes read on the photo that the Database knows.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    passcodes: Vec<u32>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     by_name: Vec<NameHit>,
-    lines: Vec<String>,
+    /// What each pass read, in order.
+    lines: Vec<Vec<String>>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -79,6 +119,8 @@ struct Printing {
     read: String,
     /// Whether a letter/digit confusion had to be corrected to find it.
     corrected: bool,
+    /// Passes whose reading gave this code.
+    votes: usize,
     set: String,
     number: String,
     language: Option<Language>,
@@ -86,12 +128,31 @@ struct Printing {
     name: String,
     rarities: Vec<String>,
     name_seen: bool,
+    passcode_seen: bool,
+    /// Found from the passcode and the set code, the number being unreadable.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    via_passcode: bool,
+}
+
+impl Printing {
+    fn confirmed(&self) -> bool {
+        self.name_seen || self.passcode_seen
+    }
+
+    fn score(&self) -> usize {
+        self.votes.min(3)
+            + usize::from(!self.corrected)
+            + usize::from(self.language.is_some()) * 2
+            + usize::from(self.name_seen) * 4
+            + usize::from(self.passcode_seen) * 6
+    }
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct NameHit {
     passcode: u32,
+    /// The language whose name matched, or `passcode` when it is the passcode that was read.
     lang: String,
     name: String,
 }
@@ -154,40 +215,67 @@ fn image(db: &Db, engine: &ocr::Engine, path: &Path) -> AppResult<ImageReport> {
         path: path.display().to_string(),
         ms: 0,
         rotation: 0,
+        passes: 0,
         error: None,
         expected: expected(path),
         correct: None,
         best: None,
         others: Vec::new(),
         first_edition: false,
+        passcodes: Vec::new(),
         by_name: Vec::new(),
         lines: Vec::new(),
     };
-    // Upright first; a sideways or upside-down photo only costs more when upright reads nothing.
+    // Upright first; a sideways or upside-down photo only costs more when upright reads little.
+    let mut upright: Option<(u32, Vec<String>)> = None;
     for rotation in [0, 90, 270, 180] {
-        let lines = match engine.read(path, rotation) {
+        let lines = match engine.read(path, rotation, PASSES[0]) {
             Ok(lines) => lines,
             Err(error) => {
                 report.error = Some(error);
                 break;
             }
         };
-        let printings = lookup(db, &lines)?;
-        let found = !printings.is_empty();
-        if rotation == 0 || found {
-            report.rotation = rotation;
-            report.first_edition = first_edition(&lines);
-            report.lines = lines;
-            let mut printings = printings.into_iter();
-            report.best = printings.next();
-            report.others = printings.collect();
+        let readable = !candidates(&lines).is_empty() || lines.len() >= 6;
+        if upright
+            .as_ref()
+            .is_none_or(|(_, best)| lines.len() > best.len())
+        {
+            upright = Some((rotation, lines));
         }
-        if found {
+        if readable {
             break;
         }
     }
-    if report.best.is_none() && report.error.is_none() {
-        report.by_name = by_name(db, &report.lines)?;
+    let Some((rotation, first)) = upright else {
+        report.ms = started.elapsed().as_millis();
+        return Ok(report);
+    };
+    report.rotation = rotation;
+    report.lines.push(first);
+    loop {
+        let evidence = weigh(db, &report.lines)?;
+        report.passes = report.lines.len();
+        report.passcodes = evidence.passcodes;
+        let mut printings = evidence.printings.into_iter();
+        report.best = printings.next();
+        report.others = printings.collect();
+        let done = report.best.as_ref().is_some_and(Printing::confirmed);
+        if done || report.lines.len() == PASSES.len() {
+            break;
+        }
+        match engine.read(path, rotation, PASSES[report.lines.len()]) {
+            Ok(lines) => report.lines.push(lines),
+            Err(error) => {
+                report.error = Some(error);
+                break;
+            }
+        }
+    }
+    let all: Vec<String> = report.lines.iter().flatten().cloned().collect();
+    report.first_edition = first_edition(&all);
+    if report.best.is_none() {
+        report.by_name = by_name(db, &all, &report.passcodes)?;
     }
     if let Some(expected) = &report.expected {
         report.correct = Some(report.best.as_ref().is_some_and(|b| &b.code == expected));
@@ -206,8 +294,8 @@ fn summarise(images: &[ImageReport]) -> Summary {
         summary.code_found += usize::from(image.best.is_some());
         summary.with_expected += usize::from(image.expected.is_some());
         summary.correct += usize::from(image.correct == Some(true));
-        summary.name_confirmed += usize::from(image.best.as_ref().is_some_and(|b| b.name_seen));
-        summary.name_only += usize::from(image.best.is_none() && !image.by_name.is_empty());
+        summary.confirmed += usize::from(image.best.as_ref().is_some_and(Printing::confirmed));
+        summary.card_only += usize::from(image.best.is_none() && !image.by_name.is_empty());
         summary.first_edition += usize::from(image.first_edition);
     }
     if !images.is_empty() {
@@ -225,11 +313,22 @@ static CODE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?:^|[^A-Z0-9])([A-Z0-9]{2,5})-([A-Z0-9]{0,2} ?[A-Z0-9]{2,4})(?:$|[^A-Z0-9])")
         .expect("regex")
 });
+// `RA05UEN037`, `RA05EN037`: the dash lost or read as a letter. Only with a language the cards
+// print, so that any word followed by digits is not taken for a code.
+static UNDASHED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?:^|[^A-Z0-9])([A-Z0-9]{3,4})[A-Z0-9]?(EN|FR|DE|IT|SP|PT)([0-9OIDSBZ]{3})(?:$|[^A-Z0-9])",
+    )
+    .expect("regex")
+});
 // `CTI 5-FR005`: the OCR cut the set code in two.
 static SPLIT_SET: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(^|[^A-Z0-9])([A-Z0-9]{1,3}) ([A-Z0-9]{1,3})-").expect("regex"));
 static FILE_CODE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^([A-Z0-9]{2,5})-([A-Z]{0,2})(\d{1,3})").expect("regex"));
+// The passcode printed bottom left: eight digits, a few of them possibly read as letters.
+static PASSCODE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?:^|[^A-Z0-9])([0-9OILSB]{8})(?:$|[^A-Z0-9])").expect("regex"));
 
 /// The code a photo is named after, if it is: `lob-fr001 (2).jpg` → `LOB-FR001`.
 fn expected(path: &Path) -> Option<String> {
@@ -251,50 +350,69 @@ fn candidates(lines: &[String]) -> Vec<Candidate> {
         }
     }
     for line in &readable {
+        let mut readings = Vec::new();
         for found in CODE.captures_iter(line) {
             let set = &found[1];
             let suffix = found[2].replace(' ', "");
             let read = format!("{set}-{suffix}");
-            let mut readings = Vec::new();
             for lang_len in [2, 1, 0] {
                 if lang_len >= suffix.len() {
                     continue;
                 }
-                let (letters_read, number_read) = suffix.split_at(lang_len);
-                let letters: String = letters_read.chars().map(as_letter).collect();
-                let number: String = number_read.chars().map(as_digit).collect();
-                if !letters.chars().all(|c| c.is_ascii_uppercase())
-                    || !number.chars().all(|c| c.is_ascii_digit())
-                    || number.len() > 3
-                {
-                    continue;
-                }
-                let fixed = letters != letters_read || number != number_read;
-                for (variant, swapped) in set_variants(set) {
-                    let candidate = Candidate {
-                        read: read.clone(),
-                        set: variant,
-                        letters: letters.clone(),
-                        number: number.clone(),
-                        corrected: fixed || swapped,
-                    };
-                    readings.push(candidate);
-                }
+                let (letters, number) = suffix.split_at(lang_len);
+                readings.extend(readings_of(&read, set, letters, number, false));
             }
-            readings.sort_by_key(|c| c.corrected);
-            for candidate in readings {
-                let known = out.iter().any(|c| {
-                    c.set == candidate.set
-                        && c.letters == candidate.letters
-                        && c.number == candidate.number
-                });
-                if !known {
-                    out.push(candidate);
-                }
+        }
+        for found in UNDASHED.captures_iter(line) {
+            readings.extend(readings_of(
+                &found[0], &found[1], &found[2], &found[3], true,
+            ));
+        }
+        readings.sort_by_key(|c| c.corrected);
+        for candidate in readings {
+            let known = out.iter().any(|c| {
+                c.set == candidate.set
+                    && c.letters == candidate.letters
+                    && c.number == candidate.number
+            });
+            if !known {
+                out.push(candidate);
             }
         }
     }
     out
+}
+
+/// The codes one reading can stand for: letters as letters, the number as digits, and every
+/// spelling of the set code.
+fn readings_of(
+    read: &str,
+    set: &str,
+    letters_read: &str,
+    number_read: &str,
+    corrected: bool,
+) -> Vec<Candidate> {
+    let letters: String = letters_read.chars().map(as_letter).collect();
+    let number: String = number_read.chars().map(as_digit).collect();
+    if !letters.chars().all(|c| c.is_ascii_uppercase())
+        || !number.chars().all(|c| c.is_ascii_digit())
+        || number.len() > 3
+    {
+        return Vec::new();
+    }
+    let fixed = corrected || letters != letters_read || number != number_read;
+    set_variants(set)
+        .into_iter()
+        .map(|(variant, swapped)| Candidate {
+            read: read
+                .trim_matches(|c: char| !c.is_ascii_alphanumeric())
+                .to_owned(),
+            set: variant,
+            letters: letters.clone(),
+            number: number.clone(),
+            corrected: fixed || swapped,
+        })
+        .collect()
 }
 
 /// The set code as read, then with each letter/digit the OCR confuses swapped: set codes mix
@@ -370,6 +488,23 @@ fn language(letters: &str) -> Option<Language> {
     })
 }
 
+/// Eight-digit numbers read on the lines, letters the OCR confuses with digits corrected.
+fn passcodes_read(lines: &[String]) -> Vec<u32> {
+    let mut out = Vec::new();
+    for line in lines {
+        for found in PASSCODE.captures_iter(&line.to_uppercase()) {
+            let digits: String = found[1].chars().map(as_digit).collect();
+            let real = found[1].chars().filter(char::is_ascii_digit).count();
+            if let (true, Ok(passcode)) = (real >= 6, digits.parse::<u32>())
+                && !out.contains(&passcode)
+            {
+                out.push(passcode);
+            }
+        }
+    }
+    out
+}
+
 static FIRST_EDITION: LazyLock<Regex> = LazyLock::new(|| {
     // 1st Edition, 1re/1ère Édition, 1. Auflage, 1a Edizione, 1a Edición, 1.ª Edição.
     Regex::new(r"[1il]\s*(st|re|ere|\.|a|\.a|ª|\.ª)?\s*(edition|auflage|edizione|edicion|edicao)")
@@ -382,61 +517,110 @@ fn first_edition(lines: &[String]) -> bool {
 
 // --- Looking it up ---------------------------------------------------------------------------
 
-/// The printings the lines' codes name, best first: read without correction, with a known
-/// language, and with the card's name also on the photo.
-fn lookup(db: &Db, lines: &[String]) -> AppResult<Vec<Printing>> {
-    let candidates = candidates(lines);
-    if candidates.is_empty() {
-        return Ok(Vec::new());
+struct Evidence {
+    printings: Vec<Printing>,
+    passcodes: Vec<u32>,
+}
+
+/// The printings what the passes read can name, best first: read in several passes, without
+/// correction, with a known language, and above all confirmed by the card's name or passcode.
+fn weigh(db: &Db, passes: &[Vec<String>]) -> AppResult<Evidence> {
+    // Each code, with the number of passes that read it.
+    let mut read: Vec<(Candidate, usize)> = Vec::new();
+    for lines in passes {
+        for candidate in candidates(lines) {
+            let same = |c: &Candidate| {
+                c.set == candidate.set
+                    && c.letters == candidate.letters
+                    && c.number == candidate.number
+            };
+            match read.iter_mut().find(|(c, _)| same(c)) {
+                Some((known, votes)) => {
+                    *votes += 1;
+                    known.corrected &= candidate.corrected;
+                }
+                None => read.push((candidate, 1)),
+            }
+        }
     }
-    let folded: Vec<String> = lines.iter().map(|l| fold(l)).collect();
-    let mut found: Vec<Printing> = db.read(|conn| {
-        let mut printings = conn.prepare(
-            "select s.passcode, c.name, group_concat(distinct s.rarity)
+    let all: Vec<String> = passes.iter().flatten().cloned().collect();
+    let folded: Vec<String> = all.iter().map(|l| fold(l)).collect();
+    let numbers = passcodes_read(&all);
+    db.read(|conn| {
+        let mut known = conn.prepare("select 1 from cards where passcode = ?1")?;
+        let mut passcodes = Vec::new();
+        for passcode in numbers {
+            if known.exists([passcode])? {
+                passcodes.push(passcode);
+            }
+        }
+        let mut by_code = conn.prepare(
+            "select s.passcode, s.number, c.name, group_concat(distinct s.rarity)
                from set_cards s join cards c on c.passcode = s.passcode
               where s.set_code = ?1 and s.number = ?2
-              group by s.passcode, c.name",
+              group by s.passcode, s.number, c.name",
+        )?;
+        let mut by_passcode = conn.prepare(
+            "select s.passcode, s.number, c.name, group_concat(distinct s.rarity)
+               from set_cards s join cards c on c.passcode = s.passcode
+              where s.set_code = ?1 and s.passcode = ?2
+              group by s.passcode, s.number, c.name",
         )?;
         let mut names = conn.prepare(
             "select name_sort from cards where passcode = ?1
              union select name_sort from card_translations where passcode = ?1",
         )?;
-        let mut found = Vec::new();
-        for candidate in &candidates {
-            let rows: Vec<(u32, String, String)> = printings
+        let mut printings: BTreeMap<(String, u32), Printing> = BTreeMap::new();
+        for (candidate, votes) in &read {
+            let mut rows: Vec<(u32, String, String, String, bool)> = by_code
                 .query_map((&candidate.set, &candidate.number), |r| {
-                    Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+                    Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, false))
                 })?
                 .collect::<Result<_, _>>()?;
-            for (passcode, name, rarities) in rows {
-                let known: Vec<String> = names
+            // The set code read, and a passcode read: the printing even if the number is not.
+            for passcode in &passcodes {
+                let found: Vec<(u32, String, String, String, bool)> = by_passcode
+                    .query_map((&candidate.set, passcode), |r| {
+                        Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, true))
+                    })?
+                    .collect::<Result<_, _>>()?;
+                rows.extend(found);
+            }
+            for (passcode, number, name, rarities, via_passcode) in rows {
+                let code = format!("{}-{}{}", candidate.set, candidate.letters, number);
+                if let Some(seen) = printings.get_mut(&(code.clone(), passcode)) {
+                    seen.votes = seen.votes.max(*votes);
+                    seen.corrected &= candidate.corrected;
+                    continue;
+                }
+                let spellings: Vec<String> = names
                     .query_map([passcode], |r| r.get(0))?
                     .collect::<Result<_, _>>()?;
-                found.push(Printing {
-                    code: format!(
-                        "{}-{}{}",
-                        candidate.set, candidate.letters, candidate.number
-                    ),
+                let printing = Printing {
+                    code: code.clone(),
                     read: candidate.read.clone(),
-                    corrected: candidate.corrected,
+                    corrected: candidate.corrected || via_passcode && number != candidate.number,
+                    votes: *votes,
                     set: candidate.set.clone(),
-                    number: candidate.number.clone(),
+                    number,
                     language: language(&candidate.letters),
                     passcode,
                     name,
                     rarities: rarities.split(',').map(str::to_owned).collect(),
-                    name_seen: known.iter().any(|n| name_seen(n, &folded)),
-                });
+                    name_seen: spellings.iter().any(|n| name_seen(n, &folded)),
+                    passcode_seen: passcodes.contains(&passcode),
+                    via_passcode,
+                };
+                printings.insert((code, passcode), printing);
             }
         }
-        Ok(found)
-    })?;
-    let score = |p: &Printing| {
-        u8::from(!p.corrected) + u8::from(p.language.is_some()) * 2 + u8::from(p.name_seen) * 4
-    };
-    // Stable: equal scores keep the literal reading first.
-    found.sort_by_key(|p| std::cmp::Reverse(score(p)));
-    Ok(found)
+        let mut printings: Vec<Printing> = printings.into_values().collect();
+        printings.sort_by_key(|p| std::cmp::Reverse(p.score()));
+        Ok(Evidence {
+            printings,
+            passcodes,
+        })
+    })
 }
 
 /// Whether a line of the photo reads as this name, allowing a few OCR mistakes.
@@ -466,15 +650,24 @@ fn distance(a: &str, b: &str) -> usize {
     row[b.len()]
 }
 
-/// Cards whose name, in any language, is exactly a line of the photo: what is left when no code
-/// was read.
-fn by_name(db: &Db, lines: &[String]) -> AppResult<Vec<NameHit>> {
+/// Cards found without a code: by a passcode read, or a line that is exactly a card name in
+/// some language.
+fn by_name(db: &Db, lines: &[String], passcodes: &[u32]) -> AppResult<Vec<NameHit>> {
     db.read(|conn| {
+        let mut hits = Vec::new();
+        let mut card = conn.prepare("select name from cards where passcode = ?1")?;
+        for passcode in passcodes {
+            let name: String = card.query_row([passcode], |r| r.get(0))?;
+            hits.push(NameHit {
+                passcode: *passcode,
+                lang: "passcode".to_owned(),
+                name,
+            });
+        }
         let mut statement = conn.prepare(
             "select passcode, 'en', name from cards where name_sort = ?1
              union all select passcode, lang, name from card_translations where name_sort = ?1",
         )?;
-        let mut hits = Vec::new();
         for line in lines {
             let folded = fold(line.trim());
             if folded.chars().count() < 4 {
@@ -495,6 +688,54 @@ fn by_name(db: &Db, lines: &[String]) -> AppResult<Vec<NameHit>> {
     })
 }
 
+// --- Image preparation -----------------------------------------------------------------------
+
+/// Raises local contrast on a grey image: each pixel's distance to the mean of its
+/// neighbourhood, multiplied by `gain`, around mid-grey. Faint print on a coloured frame comes
+/// out black on grey, whatever the lighting across the photo.
+pub fn local_contrast(
+    grey: &[u8],
+    width: usize,
+    height: usize,
+    radius: usize,
+    gain: i32,
+) -> Vec<u8> {
+    let mean = box_blur(grey, width, height, radius.max(1));
+    grey.iter()
+        .zip(&mean)
+        .map(|(&g, &m)| (128 + (i32::from(g) - i32::from(m)) * gain).clamp(0, 255) as u8)
+        .collect()
+}
+
+/// Mean over a (2r+1)² square, edges clamped: two running sums, one per direction.
+fn box_blur(image: &[u8], width: usize, height: usize, radius: usize) -> Vec<u8> {
+    let span = |i: usize, len: usize| (i.saturating_sub(radius), (i + radius).min(len - 1));
+    let mut rows = vec![0u32; image.len()];
+    for y in 0..height {
+        let line = &image[y * width..(y + 1) * width];
+        let mut prefix = vec![0u32; width + 1];
+        for x in 0..width {
+            prefix[x + 1] = prefix[x] + u32::from(line[x]);
+        }
+        for x in 0..width {
+            let (a, b) = span(x, width);
+            rows[y * width + x] = (prefix[b + 1] - prefix[a]) * 256 / (b + 1 - a) as u32;
+        }
+    }
+    let mut out = vec![0u8; image.len()];
+    let mut prefix = vec![0u64; height + 1];
+    for x in 0..width {
+        for y in 0..height {
+            prefix[y + 1] = prefix[y] + u64::from(rows[y * width + x]);
+        }
+        for y in 0..height {
+            let (a, b) = span(y, height);
+            out[y * width + x] = ((prefix[b + 1] - prefix[a]) / (b + 1 - a) as u64 / 256) as u8;
+        }
+    }
+    out
+}
+
 // --- The OCR ---------------------------------------------------------------------------------
 
 #[cfg(windows)]
@@ -504,11 +745,14 @@ mod ocr {
     use windows::Globalization::Language;
     use windows::Graphics::Imaging::{
         BitmapAlphaMode, BitmapDecoder, BitmapPixelFormat, BitmapRotation, BitmapTransform,
-        ColorManagementMode, ExifOrientationMode,
+        ColorManagementMode, ExifOrientationMode, SoftwareBitmap,
     };
     use windows::Media::Ocr::OcrEngine;
+    use windows::Storage::Streams::{Buffer, DataReader, DataWriter};
     use windows::Storage::{FileAccessMode, StorageFile};
     use windows::core::HSTRING;
+
+    use super::Pass;
 
     pub struct Engine(OcrEngine);
 
@@ -527,36 +771,11 @@ mod ocr {
                 .map_err(|_| "recognize: Windows has no OCR language installed".to_owned())
         }
 
-        pub fn read(&self, path: &Path, rotation: u32) -> Result<Vec<String>, String> {
-            let path = std::path::absolute(path).map_err(|e| e.to_string())?;
-            let file = w(w(StorageFile::GetFileFromPathAsync(&HSTRING::from(
-                path.as_os_str(),
-            )))?
-            .join())?;
-            let stream = w(w(file.OpenAsync(FileAccessMode::Read))?.join())?;
-            let decoder = w(w(BitmapDecoder::CreateAsync(&stream))?.join())?;
-            let transform = w(BitmapTransform::new())?;
-            let (width, height) = (w(decoder.PixelWidth())?, w(decoder.PixelHeight())?);
-            let max = w(OcrEngine::MaxImageDimension())?;
-            if width.max(height) > max {
-                let scale = f64::from(max) / f64::from(width.max(height));
-                w(transform.SetScaledWidth((f64::from(width) * scale) as u32))?;
-                w(transform.SetScaledHeight((f64::from(height) * scale) as u32))?;
+        pub fn read(&self, path: &Path, rotation: u32, pass: Pass) -> Result<Vec<String>, String> {
+            let mut bitmap = decode(path, rotation, pass.half)?;
+            if let Some((per_mille, gain)) = pass.contrast {
+                bitmap = contrast(&bitmap, per_mille, gain)?;
             }
-            w(transform.SetRotation(match rotation {
-                90 => BitmapRotation::Clockwise90Degrees,
-                180 => BitmapRotation::Clockwise180Degrees,
-                270 => BitmapRotation::Clockwise270Degrees,
-                _ => BitmapRotation::None,
-            }))?;
-            let bitmap = w(w(decoder.GetSoftwareBitmapTransformedAsync(
-                BitmapPixelFormat::Bgra8,
-                BitmapAlphaMode::Premultiplied,
-                &transform,
-                ExifOrientationMode::RespectExifOrientation,
-                ColorManagementMode::DoNotColorManage,
-            ))?
-            .join())?;
             let result = w(w(self.0.RecognizeAsync(&bitmap))?.join())?;
             let mut lines = Vec::new();
             for line in w(result.Lines())? {
@@ -565,11 +784,83 @@ mod ocr {
             Ok(lines)
         }
     }
+
+    fn decode(path: &Path, rotation: u32, half: bool) -> Result<SoftwareBitmap, String> {
+        let path = std::path::absolute(path).map_err(|e| e.to_string())?;
+        let file = w(w(StorageFile::GetFileFromPathAsync(&HSTRING::from(
+            path.as_os_str(),
+        )))?
+        .join())?;
+        let stream = w(w(file.OpenAsync(FileAccessMode::Read))?.join())?;
+        let decoder = w(w(BitmapDecoder::CreateAsync(&stream))?.join())?;
+        let transform = w(BitmapTransform::new())?;
+        let (width, height) = (w(decoder.PixelWidth())?, w(decoder.PixelHeight())?);
+        let max = f64::from(w(OcrEngine::MaxImageDimension())?);
+        let longest = f64::from(width.max(height));
+        let scale = (max / longest).min(1.0) * if half { 0.5 } else { 1.0 };
+        if scale < 1.0 {
+            w(transform.SetScaledWidth((f64::from(width) * scale) as u32))?;
+            w(transform.SetScaledHeight((f64::from(height) * scale) as u32))?;
+        }
+        w(transform.SetRotation(match rotation {
+            90 => BitmapRotation::Clockwise90Degrees,
+            180 => BitmapRotation::Clockwise180Degrees,
+            270 => BitmapRotation::Clockwise270Degrees,
+            _ => BitmapRotation::None,
+        }))?;
+        w(w(decoder.GetSoftwareBitmapTransformedAsync(
+            BitmapPixelFormat::Bgra8,
+            BitmapAlphaMode::Premultiplied,
+            &transform,
+            ExifOrientationMode::RespectExifOrientation,
+            ColorManagementMode::DoNotColorManage,
+        ))?
+        .join())
+    }
+
+    /// The bitmap in grey with its local contrast raised (`super::local_contrast`).
+    fn contrast(
+        bitmap: &SoftwareBitmap,
+        per_mille: u32,
+        gain: i32,
+    ) -> Result<SoftwareBitmap, String> {
+        let width = w(bitmap.PixelWidth())? as usize;
+        let height = w(bitmap.PixelHeight())? as usize;
+        let size = (width * height * 4) as u32;
+        let buffer = w(Buffer::Create(size))?;
+        w(bitmap.CopyToBuffer(&buffer))?;
+        let reader = w(DataReader::FromBuffer(&buffer))?;
+        let mut bgra = vec![0u8; size as usize];
+        w(reader.ReadBytes(&mut bgra))?;
+        let grey: Vec<u8> = bgra
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|p| {
+                ((u32::from(p[0]) * 29 + u32::from(p[1]) * 150 + u32::from(p[2]) * 77) >> 8) as u8
+            })
+            .collect();
+        let radius = width * per_mille as usize / 1000;
+        let out = super::local_contrast(&grey, width, height, radius, gain);
+        let pixels: Vec<u8> = out.iter().flat_map(|&g| [g, g, g, 255]).collect();
+        let writer = w(DataWriter::new())?;
+        w(writer.WriteBytes(&pixels))?;
+        let buffer = w(writer.DetachBuffer())?;
+        w(SoftwareBitmap::CreateCopyWithAlphaFromBuffer(
+            &buffer,
+            BitmapPixelFormat::Bgra8,
+            width as i32,
+            height as i32,
+            BitmapAlphaMode::Premultiplied,
+        ))
+    }
 }
 
 #[cfg(not(windows))]
 mod ocr {
     use std::path::Path;
+
+    use super::Pass;
 
     pub struct Engine;
 
@@ -578,7 +869,7 @@ mod ocr {
             Err("recognize: the OCR is Windows' own; this system has none".to_owned())
         }
 
-        pub fn read(&self, _: &Path, _: u32) -> Result<Vec<String>, String> {
+        pub fn read(&self, _: &Path, _: u32, _: Pass) -> Result<Vec<String>, String> {
             unreachable!()
         }
     }
@@ -604,6 +895,13 @@ mod tests {
     }
 
     #[test]
+    fn reads_a_code_whose_dash_was_lost() {
+        assert!(codes("RA05UEN037").contains(&"RA05-EN037".to_owned()));
+        assert!(codes("RA05EN037").contains(&"RA05-EN037".to_owned()));
+        assert!(codes("Studio 2020").is_empty());
+    }
+
+    #[test]
     fn corrects_the_usual_confusions() {
         // The number takes digits, the letters take letters.
         assert!(codes("LOB-FROOI").contains(&"LOB-FR001".to_owned()));
@@ -618,6 +916,16 @@ mod tests {
     fn ignores_what_is_not_a_code() {
         assert!(codes("ATK/2500 DEF/2100").is_empty());
         assert!(codes("Dragon Blanc aux Yeux Bleus").is_empty());
+    }
+
+    #[test]
+    fn reads_a_passcode() {
+        let lines = [
+            "21858819 lère Édition ©2020 Studio".to_owned(),
+            "38811S86 1st".to_owned(),
+        ];
+        assert_eq!(passcodes_read(&lines), vec![21858819, 38811586]);
+        assert!(passcodes_read(&["ATK/3000 DEF/2500".to_owned()]).is_empty());
     }
 
     #[test]
@@ -659,5 +967,22 @@ mod tests {
             "dragon blanc aux yeux bleus",
             &["magicien sombre".to_owned()]
         ));
+    }
+
+    #[test]
+    fn raises_faint_print_to_black_on_grey() {
+        // A frame at 140 with a stroke at 110: 30 levels apart, far apart after.
+        let (width, height) = (21, 5);
+        let mut grey = vec![140u8; width * height];
+        for y in 0..height {
+            grey[y * width + 10] = 110;
+        }
+        let out = local_contrast(&grey, width, height, 5, 4);
+        assert!(out[2 * width + 10] < 30, "stroke {}", out[2 * width + 10]);
+        assert!(
+            (120..=150).contains(&out[2 * width]),
+            "frame {}",
+            out[2 * width]
+        );
     }
 }
