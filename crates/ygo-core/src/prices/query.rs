@@ -50,6 +50,9 @@ pub struct PrintingPrice {
     pub rarity_estimated: bool,
     /// Chosen by the user (`prices/choices.rs`), over whatever the import told.
     pub rarity_chosen: bool,
+    /// Removed by the user (`prices/choices.rs`): Cardmarket lists it, but it is not the card. It
+    /// prices nothing; [`card_prices`] still returns it, so that it can be restored.
+    pub removed: bool,
     /// The rarities the Database knows for this card in this set: those the user can choose.
     pub set_rarities: Vec<DatabaseRarity>,
     pub avg_cents: Option<u32>,
@@ -79,10 +82,14 @@ const COLUMNS: &str =
     p.avg_cents, p.low_cents, p.trend_cents, p.avg1_cents, p.avg7_cents, p.avg30_cents,
     coalesce(ps.export_created_at, ps.imported_at), coalesce(rc.rarity, p.rarity),
     case when rc.rarity is null then p.rarity_estimated else 0 end, rc.rarity is not null,
-    p.id_expansion, ce.name";
+    p.id_expansion, ce.name, pr.id_product is not null";
 const FROM: &str = "from card_prices p join price_snapshots ps on ps.id = p.snapshot_id left join sets s on s.code = p.set_code
     left join price_rarity_choices rc on rc.id_product = p.id_product
-    left join cardmarket_expansions ce on ce.id_expansion = p.id_expansion";
+    left join cardmarket_expansions ce on ce.id_expansion = p.id_expansion
+    left join price_products_removed pr on pr.id_product = p.id_product";
+/// SQL keeping the products the user did not remove (`p` aliases `card_prices`).
+pub(crate) const NOT_REMOVED: &str =
+    "p.id_product not in (select id_product from price_products_removed)";
 
 fn read(row: &Row<'_>) -> rusqlite::Result<PrintingPrice> {
     Ok(PrintingPrice {
@@ -105,6 +112,7 @@ fn read(row: &Row<'_>) -> rusqlite::Result<PrintingPrice> {
         rarity_chosen: row.get(16)?,
         id_expansion: row.get(17)?,
         expansion_name: row.get(18)?,
+        removed: row.get(19)?,
         set_rarities: Vec::new(),
         history: Vec::new(),
     })
@@ -129,7 +137,7 @@ pub fn card_prices(db: &Db, passcode: u32) -> AppResult<Vec<PrintingPrice>> {
         // A rarity the user gave one product is no longer the import's guess for another.
         let chosen: Vec<(String, Option<DatabaseRarity>)> = prices
             .iter()
-            .filter(|p| p.rarity_chosen)
+            .filter(|p| p.rarity_chosen && !p.removed)
             .map(|p| (p.set_code.clone(), p.rarity))
             .collect();
         for price in &mut prices {
@@ -187,10 +195,11 @@ pub(crate) fn best_prices_in(
         .filter(|s| !s.is_empty());
     let mut in_set = conn.prepare_cached(&format!(
         "select {COLUMNS} {FROM} where p.snapshot_id = ?1 and p.passcode = ?2 and p.set_code = ?3
+           and pr.id_product is null
          order by (p.version is not null), p.version, p.id_product limit 1"
     ))?;
     let mut cheapest = conn.prepare_cached(&format!(
-        "select {COLUMNS} {FROM} where p.snapshot_id = ?1 and p.passcode = ?2
+        "select {COLUMNS} {FROM} where p.snapshot_id = ?1 and p.passcode = ?2 and pr.id_product is null
          order by (p.trend_cents is null), p.trend_cents, p.id_product limit 1"
     ))?;
     let mut seen = std::collections::HashSet::new();
@@ -231,6 +240,7 @@ pub(crate) fn row_trend(snapshot: &str) -> String {
     format!(
         "(select p.trend_cents from card_prices p
           where p.snapshot_id = {snapshot} and p.set_code = c.set_code and p.passcode = c.passcode
+            and {NOT_REMOVED}
           {} limit 1)",
         row_product_order("c.rarity")
     )
@@ -259,7 +269,8 @@ pub(crate) fn row_market(
         return Ok(None);
     };
     let mut statement = conn.prepare_cached(&format!(
-        "select {COLUMNS} {FROM} where p.snapshot_id = ?1 and p.passcode = ?2 and p.set_code = ?3 {} limit 1",
+        "select {COLUMNS} {FROM} where p.snapshot_id = ?1 and p.passcode = ?2 and p.set_code = ?3
+           and pr.id_product is null {} limit 1",
         row_product_order("?4")
     ))?;
     Ok(statement

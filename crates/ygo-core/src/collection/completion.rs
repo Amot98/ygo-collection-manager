@@ -12,7 +12,7 @@ use specta::Type;
 
 use crate::collection::search::{CollectionFilters, rows_matching};
 use crate::error::AppResult;
-use crate::prices::query::LATEST_SNAPSHOT;
+use crate::prices::query::{LATEST_SNAPSHOT, NOT_REMOVED};
 use crate::storage::Db;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
@@ -50,7 +50,8 @@ pub fn set_completion(
                            o.passcode is not null as held,
                            (select min(p.trend_cents) from card_prices p
                             where p.snapshot_id = {LATEST_SNAPSHOT}
-                              and p.set_code = m.set_code and p.passcode = m.passcode) as trend
+                              and p.set_code = m.set_code and p.passcode = m.passcode
+                              and {NOT_REMOVED}) as trend
                     from (select distinct set_code, passcode from set_cards
                           where set_code in (select set_code from owned)) m
                     left join owned o on o.set_code = m.set_code and o.passcode = m.passcode)

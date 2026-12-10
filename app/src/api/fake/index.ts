@@ -43,6 +43,7 @@ type CorrectionsFile = {
   version?: number;
   printings?: { passcode: number; setCode: string; number: string; rarity: DatabaseRarity; action: string }[];
   priceRarities?: { idProduct: number; rarity: DatabaseRarity }[];
+  removedProducts?: { idProduct: number; removedAt: string }[];
 };
 
 export const SCENARIOS = [
@@ -203,6 +204,7 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
       format: "ygo-corrections",
       version: 1,
       printings: database.printingCorrectionList(),
+      removedProducts: database.prices.removedProducts.map((idProduct) => ({ idProduct, removedAt: now() })),
     };
     collection.files.set(
       `${dir.replaceAll("\\", "/")}/ygo-corrections.json`,
@@ -269,8 +271,23 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
         // counted as skipped
       }
     }
-    const lines = (file.printings?.length ?? 0) + (file.priceRarities?.length ?? 0);
-    return { printings, priceRarities, skipped: lines - printings - priceRarities };
+    let removedProducts = 0;
+    for (const r of file.removedProducts ?? []) {
+      try {
+        database.prices.remove(r.idProduct);
+        removedProducts += 1;
+      } catch {
+        // counted as skipped
+      }
+    }
+    const lines =
+      (file.printings?.length ?? 0) + (file.priceRarities?.length ?? 0) + (file.removedProducts?.length ?? 0);
+    return {
+      printings,
+      priceRarities,
+      removedProducts,
+      skipped: lines - printings - priceRarities - removedProducts,
+    };
   };
   const importSettings = (path: string) => {
     const text = collection.files.get(path);
@@ -454,6 +471,8 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     getCardPrices: (passcode) => call(() => database.prices.cardPrices(passcode)),
     getBestPrices: (passcodes, setCode) => call(() => database.prices.best(passcodes, setCode)),
     choosePriceRarity: (idProduct, rarity) => call(() => database.prices.choose(idProduct, rarity), write),
+    removePriceProduct: (idProduct) => call(() => database.prices.remove(idProduct), write),
+    restorePriceProduct: (idProduct) => call(() => database.prices.restore(idProduct), write),
 
     // `update-available` offers 1.1.0; installing downloads in four steps, then « restarts »
     // (sets `window.__ygoUpdated`, which the browser tests read).

@@ -33,7 +33,11 @@ export function BackupSettings() {
       onSuccess: (outcome) =>
         notifySuccess(t("backup.correctionsRestored"), {
           description: [
-            t("backup.correctionsCounts", { printings: outcome.printings, rarities: outcome.priceRarities }),
+            t("backup.correctionsCounts", {
+              printings: outcome.printings,
+              rarities: outcome.priceRarities,
+              products: outcome.removedProducts,
+            }),
             outcome.skipped > 0 ? t("backup.correctionsSkipped", { count: outcome.skipped }) : null,
           ]
             .filter(Boolean)

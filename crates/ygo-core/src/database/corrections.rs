@@ -166,6 +166,85 @@ pub(crate) fn restore(tx: &Transaction<'_>, correction: &PrintingCorrection) -> 
     Ok(())
 }
 
+/// Prints `(set, passcode, number, rarity)` for a Cardmarket product the user gave that rarity
+/// (`prices/choices.rs`), as « Ajouter l'impression » would: a printing the user removed is
+/// restored, a missing one is added, one already there stays as it is.
+pub(crate) fn print(
+    tx: &Transaction<'_>,
+    set_code: &str,
+    passcode: u32,
+    number: &str,
+    rarity: DatabaseRarity,
+) -> AppResult<()> {
+    let key = Key {
+        set_code: set_code.to_owned(),
+        passcode,
+        number: number.to_owned(),
+        rarity,
+    };
+    match action_of(tx, &key)?.as_deref() {
+        Some(REMOVE) => delete(tx, &key)?,
+        _ if printed(tx, &key)? => return Ok(()),
+        _ => record(tx, &key, ADD)?,
+    }
+    tx.execute(
+        "insert or ignore into set_cards (set_code, passcode, number, rarity) values (?1, ?2, ?3, ?4)",
+        params![key.set_code, key.passcode, key.number, key.rarity],
+    )?;
+    Ok(())
+}
+
+/// Removes every printing of the card at `rarity` in the set, as « Retirer » would: one the user
+/// added is forgotten, one upstream lists is removed for good.
+pub(crate) fn unprint(
+    tx: &Transaction<'_>,
+    set_code: &str,
+    passcode: u32,
+    rarity: DatabaseRarity,
+) -> AppResult<()> {
+    let numbers = tx
+        .prepare_cached(
+            "select number from set_cards where set_code = ?1 and passcode = ?2 and rarity = ?3",
+        )?
+        .query_map(params![set_code, passcode, rarity], |row| {
+            row.get::<_, String>(0)
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    for number in numbers {
+        let key = Key {
+            set_code: set_code.to_owned(),
+            passcode,
+            number,
+            rarity,
+        };
+        match action_of(tx, &key)?.as_deref() {
+            Some(ADD) => delete(tx, &key)?,
+            Some(_) => {}
+            None => record(tx, &key, REMOVE)?,
+        }
+        tx.execute(
+            "delete from set_cards where set_code = ?1 and passcode = ?2 and number = ?3 and rarity = ?4",
+            params![key.set_code, key.passcode, key.number, key.rarity],
+        )?;
+    }
+    Ok(())
+}
+
+/// Whether the card's printing at `rarity` in the set is one the user added.
+pub(crate) fn added(
+    conn: &Connection,
+    set_code: &str,
+    passcode: u32,
+    rarity: DatabaseRarity,
+) -> AppResult<bool> {
+    Ok(conn
+        .prepare_cached(
+            "select 1 from printing_corrections
+             where set_code = ?1 and passcode = ?2 and rarity = ?3 and action = 'ADD'",
+        )?
+        .exists(params![set_code, passcode, rarity])?)
+}
+
 /// The printed number as the import stores it: `DUAD-FR022`, `FR022` and `022` are all `022`.
 pub fn normalize_number(text: &str) -> String {
     let text = text.trim();

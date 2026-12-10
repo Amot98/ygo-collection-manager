@@ -1,6 +1,6 @@
 //! The user's corrections to reference data, as a file: the printings they added to or removed
-//! from the Database (`database/corrections.rs`) and the rarities they chose for Cardmarket
-//! products (`prices/choices.rs`). Neither is in the collection's CSV, and both would be lost with
+//! from the Database (`database/corrections.rs`), the rarities they chose for Cardmarket products
+//! and the products they removed (`prices/choices.rs`). Neither is in the collection's CSV, and both would be lost with
 //! the database: the automatic backup writes this file next to the CSV
 //! ([`FILE_NAME`]), and « Restaurer les corrections » reads it back.
 //!
@@ -37,6 +37,16 @@ struct CorrectionsFile {
     printings: Vec<PrintingCorrection>,
     #[serde(default)]
     price_rarities: Vec<PriceRarity>,
+    /// Since 1.5.5; older files have none, and older builds ignore them.
+    #[serde(default)]
+    removed_products: Vec<RemovedProduct>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RemovedProduct {
+    id_product: u32,
+    removed_at: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -54,6 +64,8 @@ pub struct CorrectionsImport {
     pub printings: u32,
     /// Cardmarket product rarities read from the file and stored.
     pub price_rarities: u32,
+    /// Cardmarket products removed from the prices, read from the file and stored.
+    pub removed_products: u32,
     /// Lines of the file that name no valid printing or rarity, left out.
     pub skipped: u32,
 }
@@ -73,11 +85,23 @@ pub fn render(conn: &Connection) -> AppResult<String> {
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
+    let removed_products = conn
+        .prepare_cached(
+            "select id_product, removed_at from price_products_removed order by id_product",
+        )?
+        .query_map([], |row| {
+            Ok(RemovedProduct {
+                id_product: row.get(0)?,
+                removed_at: row.get(1)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
     let file = CorrectionsFile {
         format: FORMAT.to_owned(),
         version: FORMAT_VERSION,
         printings: corrections::all(conn)?,
         price_rarities,
+        removed_products,
     };
     let mut text = serde_json::to_string_pretty(&file)?;
     text.push('\n');
@@ -106,6 +130,14 @@ pub fn import(db: &Db, path: &Path) -> AppResult<CorrectionsImport> {
             valid
         })
         .collect();
+    let removed: Vec<RemovedProduct> = file
+        .removed_products
+        .into_iter()
+        .filter(|r| {
+            skipped += u32::from(r.id_product == 0);
+            r.id_product > 0
+        })
+        .collect();
     db.write(|tx| {
         for correction in &printings {
             corrections::restore(tx, correction)?;
@@ -117,12 +149,20 @@ pub fn import(db: &Db, path: &Path) -> AppResult<CorrectionsImport> {
                 rusqlite::params![rarity.id_product, rarity.rarity, rarity.chosen_at],
             )?;
         }
+        for product in &removed {
+            tx.execute(
+                "insert into price_products_removed (id_product, removed_at) values (?1, ?2)
+                 on conflict (id_product) do update set removed_at = excluded.removed_at",
+                rusqlite::params![product.id_product, product.removed_at],
+            )?;
+        }
         Ok(())
     })?;
     tracing::info!(path = %path.display(), printings = printings.len(), rarities = rarities.len(), "corrections restored");
     Ok(CorrectionsImport {
         printings: count(printings.len()),
         price_rarities: count(rarities.len()),
+        removed_products: count(removed.len()),
         skipped,
     })
 }

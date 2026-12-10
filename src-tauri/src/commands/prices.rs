@@ -71,3 +71,18 @@ pub async fn choose_price_rarity(
 ) -> CommandResult<()> {
     choices::choose_rarity(core.db(), id_product, rarity)
 }
+
+/// Removes a Cardmarket product from the card's prices: Cardmarket lists it, but it is not the
+/// card. It is still listed by `get_card_prices`, marked `removed`, to be restored.
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_price_product(core: State<'_, Core>, id_product: u32) -> CommandResult<()> {
+    choices::remove_product(core.db(), id_product)
+}
+
+/// Gives a removed Cardmarket product back to the card's prices.
+#[tauri::command]
+#[specta::specta]
+pub async fn restore_price_product(core: State<'_, Core>, id_product: u32) -> CommandResult<()> {
+    choices::restore_product(core.db(), id_product)
+}

@@ -407,7 +407,8 @@ mod tests {
                 tx.execute_batch(
                     "insert into printing_corrections values ('DUAD', 23314220, '022', 'COMMON', 'ADD', '2026-12-10T10:00:00.000000Z');
                      insert into printing_corrections values ('LOB', 46986414, '005', 'SECRET_RARE', 'REMOVE', '2026-12-10T10:00:00.000000Z');
-                     insert into price_rarity_choices values (4242, 'ULTRA_RARE', '2026-12-10T10:00:00.000000Z');",
+                     insert into price_rarity_choices values (4242, 'ULTRA_RARE', '2026-12-10T10:00:00.000000Z');
+                     insert into price_products_removed values (4343, '2026-12-10T10:00:00.000000Z');",
                 )?;
                 Ok(())
             })
@@ -416,13 +417,21 @@ mod tests {
         assert!(!backup_if_changed(core.db()).unwrap(), "nothing changed");
         let file = target.join(corrections_file::FILE_NAME);
         let text = std::fs::read_to_string(&file).unwrap();
-        assert!(text.contains("\"DUAD\"") && text.contains("4242"), "{text}");
+        assert!(
+            text.contains("\"DUAD\"") && text.contains("4242") && text.contains("4343"),
+            "{text}"
+        );
 
         let (_other, restored) = self::core();
         let outcome = corrections_file::import(restored.db(), &file).unwrap();
         assert_eq!(
-            (outcome.printings, outcome.price_rarities, outcome.skipped),
-            (2, 1, 0)
+            (
+                outcome.printings,
+                outcome.price_rarities,
+                outcome.removed_products,
+                outcome.skipped
+            ),
+            (2, 1, 1, 0)
         );
         assert_eq!(
             restored.db().read(corrections_file::render).unwrap(),

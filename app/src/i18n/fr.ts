@@ -529,6 +529,9 @@ const fr = {
     chooseRarity: "Choisir la rareté de ce produit {{set}}",
     rarityAutomatic: "Rareté déduite par l'import",
     otherRarities: "Autres raretés",
+    removeProduct: "Retirer des prix le produit {{set}} {{rarity}}",
+    removedProducts: "Produits retirés par vous (absents des prix)",
+    restoreProduct: "Rétablir le produit {{set}} {{rarity}}",
     noPrices: "Pas de prix Cardmarket pour cette carte.",
     sparkline: "Tendance de {{from}} à {{to}}",
     printings: {
@@ -565,7 +568,13 @@ const fr = {
   settings: {
     title: "Paramètres",
     subtitle: "Réglages de l'application, import et export de la collection, téléchargement des données.",
-    tabs: { preferences: "Préférences", collection: "Collection", backup: "Sauvegarde", data: "Données", releases: "Nouveautés" },
+    tabs: {
+      preferences: "Préférences",
+      collection: "Collection",
+      backup: "Sauvegarde",
+      data: "Données",
+      releases: "Nouveautés",
+    },
     uiLanguage: "Langue de l'interface",
     uiLanguageHint: "Langue des menus, boutons et messages.",
     cardLanguage: "Langue des cartes",
@@ -659,7 +668,8 @@ const fr = {
     restoreCorrections: "Restaurer les corrections…",
     correctionsFiles: "Fichier de corrections JSON",
     correctionsRestored: "Corrections restaurées",
-    correctionsCounts: "Impressions : {{printings}} · raretés des prix : {{rarities}}",
+    correctionsCounts:
+      "Impressions : {{printings}} · raretés des prix : {{rarities}} · produits retirés : {{products}}",
     correctionsSkipped_one: "{{count}} ligne invalide ignorée",
     correctionsSkipped_other: "{{count}} lignes invalides ignorées",
   },

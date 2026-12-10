@@ -659,7 +659,10 @@ export function useCardPrices(passcode: number | null) {
   });
 }
 
-/** The user's rarity for a Cardmarket product: its prices, and the collection's values, change. */
+/**
+ * The user's rarity for a Cardmarket product: its prices, the collection's values and the card's
+ * printings (which follow the rarity) change.
+ */
 export function useChoosePriceRarity() {
   const core = useCore();
   const queryClient = useQueryClient();
@@ -667,12 +670,19 @@ export function useChoosePriceRarity() {
     mutationFn: ({ idProduct, rarity }: { idProduct: number; rarity: DatabaseRarity | null }) =>
       core.choosePriceRarity(idProduct, rarity),
     onError: notifyError,
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["prices"] }),
-        queryClient.invalidateQueries({ queryKey: ["collection"] }),
-        queryClient.invalidateQueries({ queryKey: ["database", "search"] }),
-      ]),
+    onSettled: () => invalidateReferenceData(queryClient),
+  });
+}
+
+/** A Cardmarket product that is not the card, removed from its prices, or given back. */
+export function useRemovePriceProduct(action: "remove" | "restore") {
+  const core = useCore();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (idProduct: number) =>
+      action === "remove" ? core.removePriceProduct(idProduct) : core.restorePriceProduct(idProduct),
+    onError: notifyError,
+    onSettled: () => invalidateReferenceData(queryClient),
   });
 }
 

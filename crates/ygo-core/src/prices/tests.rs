@@ -974,3 +974,160 @@ fn a_rarity_chosen_by_the_user_wins_and_values_the_collection() {
     choices::choose_rarity(core.db(), 101, None).unwrap();
     assert_eq!(value(&core), 999, "given back to the import");
 }
+
+/// Dark Magician's printings in LOB, as the Database now lists them.
+fn lob_printings(core: &Core) -> Vec<(String, DatabaseRarity)> {
+    core.db()
+        .read(|conn| {
+            let mut statement = conn.prepare(
+                "select number, rarity from set_cards where set_code = 'LOB' and passcode = 46986414",
+            )?;
+            let mut printings = statement
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+                .collect::<Result<Vec<(String, DatabaseRarity)>, _>>()?;
+            printings.sort_by_key(|p| p.1);
+            Ok(printings)
+        })
+        .unwrap()
+}
+
+#[test]
+fn the_printings_follow_the_rarity_a_product_is_given() {
+    let (dir, core) = setup();
+    run(&core, &export(dir.path(), "a", 2.5));
+    let printing = |rarity| ("005".to_owned(), rarity);
+    use DatabaseRarity as R;
+    assert_eq!(
+        lob_printings(&core),
+        [
+            printing(R::ULTRA_RARE),
+            printing(R::QUARTER_CENTURY_SECRET_RARE)
+        ]
+    );
+
+    // 100, estimated the Ultra Rare, is an Overframe Ultra Rare: it replaces the Ultra Rare.
+    choices::choose_rarity(core.db(), 100, Some(R::OVERFRAME_ULTRA_RARE)).unwrap();
+    assert_eq!(
+        lob_printings(&core),
+        [
+            printing(R::OVERFRAME_ULTRA_RARE),
+            printing(R::QUARTER_CENTURY_SECRET_RARE)
+        ]
+    );
+    // Kept by the next Database import, as any correction of the printings.
+    core.db()
+        .write(|tx| {
+            store::insert_printings(
+                tx,
+                "LOB",
+                &[PrintingKey {
+                    passcode: 46986414,
+                    number: "005".into(),
+                    rarity: R::ULTRA_RARE,
+                }],
+            )
+        })
+        .unwrap();
+    assert_eq!(
+        lob_printings(&core),
+        [
+            printing(R::OVERFRAME_ULTRA_RARE),
+            printing(R::QUARTER_CENTURY_SECRET_RARE)
+        ]
+    );
+
+    // Given back to the import: the Ultra Rare again, the Overframe forgotten.
+    choices::choose_rarity(core.db(), 100, None).unwrap();
+    assert_eq!(
+        lob_printings(&core),
+        [
+            printing(R::ULTRA_RARE),
+            printing(R::QUARTER_CENTURY_SECRET_RARE)
+        ]
+    );
+
+    // A rarity the Database lists already changes nothing; one another product still stands for
+    // is kept.
+    choices::choose_rarity(core.db(), 101, Some(R::ULTRA_RARE)).unwrap();
+    assert_eq!(
+        lob_printings(&core),
+        [
+            printing(R::ULTRA_RARE),
+            printing(R::QUARTER_CENTURY_SECRET_RARE)
+        ]
+    );
+    choices::choose_rarity(core.db(), 101, None).unwrap();
+}
+
+#[test]
+fn a_product_removed_by_the_user_prices_nothing_until_restored() {
+    let (dir, core) = setup();
+    run(&core, &export(dir.path(), "a", 2.5));
+    cards::add_cards(
+        core.db(),
+        vec![UpsertCard {
+            passcode: 46986414,
+            name: "x".into(),
+            language: Language::EN,
+            quantity: 1,
+            set: "LOB".into(),
+            rarity: CollectionRarity::QUARTER_CENTURY_SECRET_RARE,
+            first_edition: false,
+            condition: Condition::NM,
+            archetype: None,
+            price_cents: 0,
+            comment: None,
+        }],
+    )
+    .unwrap();
+    let value = |core: &Core| cards::summary(core.db()).unwrap().estimated_value_cents;
+    let cheapest =
+        |core: &Core| query::best_prices(core.db(), &[46986414], None).unwrap()[0].id_product;
+    assert_eq!((value(&core), cheapest(&core)), (999, 105));
+
+    // 105, the cheapest, and 101, the Quarter Century, are not the card.
+    choices::remove_product(core.db(), 105).unwrap();
+    choices::remove_product(core.db(), 101).unwrap();
+    choices::remove_product(core.db(), 101).unwrap();
+    assert_eq!(cheapest(&core), 100);
+    assert_eq!(value(&core), 250, "valued at the base printing");
+    let removed: Vec<u32> = query::card_prices(core.db(), 46986414)
+        .unwrap()
+        .into_iter()
+        .filter(|p| p.removed)
+        .map(|p| p.id_product)
+        .collect();
+    assert_eq!(removed.len(), 2, "still listed, to be restored");
+    assert!(removed.contains(&101) && removed.contains(&105));
+    assert_eq!(
+        lob_printings(&core).len(),
+        2,
+        "the Database's printings stay"
+    );
+    // Kept by the next import.
+    run(&core, &export(dir.path(), "b", 2.5));
+    assert_eq!(value(&core), 250);
+
+    choices::restore_product(core.db(), 101).unwrap();
+    choices::restore_product(core.db(), 105).unwrap();
+    assert_eq!((value(&core), cheapest(&core)), (999, 105));
+
+    // A product given a rarity the Database lacks (which replaces its Quarter Century), then
+    // removed: the rarity goes with it.
+    choices::choose_rarity(core.db(), 101, Some(DatabaseRarity::SECRET_RARE)).unwrap();
+    let rarities = |core: &Core| {
+        lob_printings(core)
+            .into_iter()
+            .map(|p| p.1)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        rarities(&core),
+        [DatabaseRarity::ULTRA_RARE, DatabaseRarity::SECRET_RARE]
+    );
+    choices::remove_product(core.db(), 101).unwrap();
+    assert_eq!(rarities(&core), [DatabaseRarity::ULTRA_RARE]);
+
+    let unknown = choices::remove_product(core.db(), 4242).unwrap_err();
+    assert_eq!(unknown.code, ErrorCode::NotFound);
+}

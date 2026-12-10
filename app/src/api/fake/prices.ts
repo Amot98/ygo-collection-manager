@@ -27,6 +27,8 @@ export class FakePrices {
   private snapshots: string[];
   /** The rarities the user chose, by product id (`choose_price_rarity`). */
   private readonly chosen = new Map<number, DatabaseRarity>();
+  /** The products the user removed (`remove_price_product`). */
+  private readonly removed = new Set<number>();
 
   constructor(
     private readonly cards: () => FakeDatabaseCard[],
@@ -78,10 +80,10 @@ export class FakePrices {
       .sort((a, b) => release(b.setCode).localeCompare(release(a.setCode)));
   }
 
-  /** The base printing in `setCode`, or the cheapest one. */
+  /** The base printing in `setCode`, or the cheapest one, among the products not removed. */
   best(passcodes: number[], setCode: string | null): PrintingPrice[] {
     return passcodes.flatMap((passcode) => {
-      const prices = this.cardPrices(passcode);
+      const prices = this.cardPrices(passcode).filter((p) => !p.removed);
       const pick = setCode
         ? prices.find((p) => p.setCode === setCode.toUpperCase())
         : [...prices].sort((a, b) => (a.trendCents ?? Infinity) - (b.trendCents ?? Infinity))[0];
@@ -102,18 +104,13 @@ export class FakePrices {
       : null;
   }
 
-  /** The user's rarity for a product: any but UNKNOWN. */
+  /** The user's rarity for a product: any but UNKNOWN. (The core also corrects the printings.) */
   choose(idProduct: number, rarity: DatabaseRarity | null): null {
     if (rarity === null) {
       this.chosen.delete(idProduct);
       return null;
     }
-    const product = this.cards()
-      .flatMap((card) => this.cardPrices(card.passcode))
-      .find((price) => price.idProduct === idProduct);
-    if (!product) {
-      throw new CoreError({ code: "NOT_FOUND", message: `No priced product ${idProduct}`, fields: [] });
-    }
+    this.product(idProduct);
     if (rarity === "UNKNOWN") {
       throw new CoreError({
         code: "VALIDATION",
@@ -123,6 +120,33 @@ export class FakePrices {
     }
     this.chosen.set(idProduct, rarity);
     return null;
+  }
+
+  /** A product that is not the card, out of its prices until restored. */
+  remove(idProduct: number): null {
+    this.product(idProduct);
+    this.removed.add(idProduct);
+    return null;
+  }
+
+  restore(idProduct: number): null {
+    this.removed.delete(idProduct);
+    return null;
+  }
+
+  /** The products the user removed, by id, as the corrections file lists them. */
+  get removedProducts(): number[] {
+    return [...this.removed].sort((a, b) => a - b);
+  }
+
+  private product(idProduct: number): PrintingPrice {
+    const product = this.cards()
+      .flatMap((card) => this.cardPrices(card.passcode))
+      .find((price) => price.idProduct === idProduct);
+    if (!product) {
+      throw new CoreError({ code: "NOT_FOUND", message: `No priced product ${idProduct}`, fields: [] });
+    }
+    return product;
   }
 
   inspect(path: string): PriceFileInfo {
@@ -166,6 +190,7 @@ export class FakePrices {
       rarity: chosen ?? (rarity as DatabaseRarity),
       rarityEstimated: chosen === undefined && index === 1,
       rarityChosen: chosen !== undefined,
+      removed: this.removed.has(idProduct),
       setRarities,
       avgCents: trend(latest),
       lowCents: Math.round(trend(latest) * 0.6),

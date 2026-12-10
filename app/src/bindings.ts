@@ -147,6 +147,13 @@ export const commands = {
 	 *  to the import.
 	 */
 	choosePriceRarity: (idProduct: number, rarity: DatabaseRarity | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("choose_price_rarity", { idProduct, rarity }, options),
+	/**
+	 *  Removes a Cardmarket product from the card's prices: Cardmarket lists it, but it is not the
+	 *  card. It is still listed by `get_card_prices`, marked `removed`, to be restored.
+	 */
+	removePriceProduct: (idProduct: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_price_product", { idProduct }, options),
+	/**  Gives a removed Cardmarket product back to the card's prices. */
+	restorePriceProduct: (idProduct: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("restore_price_product", { idProduct }, options),
 	/**  Asks the release manifest whether a newer version exists. `None`: up to date. */
 	checkUpdate: (options?: InvokeOptions) => __TAURI_INVOKE<AvailableUpdate_Serialize | null>("check_update", undefined, options),
 	/**
@@ -727,6 +734,8 @@ export type CorrectionsImport = {
 	printings: number,
 	/**  Cardmarket product rarities read from the file and stored. */
 	priceRarities: number,
+	/**  Cardmarket products removed from the prices, read from the file and stored. */
+	removedProducts: number,
 	/**  Lines of the file that name no valid printing or rarity, left out. */
 	skipped: number,
 };
@@ -1461,6 +1470,11 @@ export type PrintingPrice_Deserialize = {
 	rarityEstimated: boolean,
 	/**  Chosen by the user (`prices/choices.rs`), over whatever the import told. */
 	rarityChosen: boolean,
+	/**
+	 *  Removed by the user (`prices/choices.rs`): Cardmarket lists it, but it is not the card. It
+	 *  prices nothing; [`card_prices`] still returns it, so that it can be restored.
+	 */
+	removed: boolean,
 	/**  The rarities the Database knows for this card in this set: those the user can choose. */
 	setRarities: DatabaseRarity[],
 	avgCents?: number | null,
@@ -1501,6 +1515,11 @@ export type PrintingPrice_Serialize = {
 	rarityEstimated: boolean,
 	/**  Chosen by the user (`prices/choices.rs`), over whatever the import told. */
 	rarityChosen: boolean,
+	/**
+	 *  Removed by the user (`prices/choices.rs`): Cardmarket lists it, but it is not the card. It
+	 *  prices nothing; [`card_prices`] still returns it, so that it can be restored.
+	 */
+	removed: boolean,
 	/**  The rarities the Database knows for this card in this set: those the user can choose. */
 	setRarities: DatabaseRarity[],
 	avgCents: number | null,

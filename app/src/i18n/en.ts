@@ -525,6 +525,9 @@ const en: Messages = {
     chooseRarity: "Choose this {{set}} product's rarity",
     rarityAutomatic: "Rarity told by the import",
     otherRarities: "Other rarities",
+    removeProduct: "Remove the {{set}} {{rarity}} product from the prices",
+    removedProducts: "Products you removed (left out of the prices)",
+    restoreProduct: "Restore the {{set}} {{rarity}} product",
     noPrices: "No Cardmarket price for this card.",
     sparkline: "Trend from {{from}} to {{to}}",
     printings: {
@@ -561,7 +564,13 @@ const en: Messages = {
   settings: {
     title: "Settings",
     subtitle: "Application settings, collection import and export, data downloads.",
-    tabs: { preferences: "Preferences", collection: "Collection", backup: "Backup", data: "Data", releases: "What's new" },
+    tabs: {
+      preferences: "Preferences",
+      collection: "Collection",
+      backup: "Backup",
+      data: "Data",
+      releases: "What's new",
+    },
     uiLanguage: "Interface language",
     uiLanguageHint: "Language of menus, buttons and messages.",
     cardLanguage: "Card language",
@@ -654,7 +663,8 @@ const en: Messages = {
     restoreCorrections: "Restore the corrections…",
     correctionsFiles: "JSON corrections file",
     correctionsRestored: "Corrections restored",
-    correctionsCounts: "Printings: {{printings}} · price rarities: {{rarities}}",
+    correctionsCounts:
+      "Printings: {{printings}} · price rarities: {{rarities}} · removed products: {{products}}",
     correctionsSkipped_one: "{{count}} invalid line left out",
     correctionsSkipped_other: "{{count}} invalid lines left out",
   },

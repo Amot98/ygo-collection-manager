@@ -130,7 +130,9 @@ Database : table `database_imports`, portées des filtres enregistrés `COLLECTI
 `V5__decks_and_genesys.sql` (decks, points Genesys, `cards.pendulum`), `V6__price_rarity.sql`
 (rareté des produits Cardmarket), `V7__price_rarity_choices.sql` (rareté choisie par l'utilisateur),
 `V8__cardmarket_expansions.sql` (nom des extensions Cardmarket), `V9__printing_corrections.sql`
-(impressions ajoutées ou retirées par l'utilisateur).
+(impressions ajoutées ou retirées par l'utilisateur), `V10__scan_folder.sql` (dossier de
+numérisation), `V11__price_products_removed.sql` (produits Cardmarket retirés des prix par
+l'utilisateur).
 
 Connexion : `journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`, `synchronous=NORMAL`.
 Fonction SQL `fold(text)` enregistrée sur chaque connexion (minuscules + suppression des
@@ -257,6 +259,9 @@ create index idx_card_prices_passcode on card_prices (snapshot_id, passcode);
 create table price_rarity_choices (                          -- V7 : la rareté choisie par l'utilisateur
   id_product integer primary key, rarity text not null, chosen_at text not null
 );
+create table price_products_removed (                         -- V11 : les produits retirés par l'utilisateur
+  id_product integer primary key, removed_at text not null
+);
 create table cardmarket_expansions (                         -- V8 : le nom de chaque extension Cardmarket
   id_expansion integer primary key, name text not null
 );
@@ -344,8 +349,19 @@ version plus récente de l'application refuse de s'ouvrir avec `DATABASE_TOO_NEW
   Modern Decks 2026 : une rareté connue, trois produits) ; seule `UNKNOWN` est refusée. Son choix passe avant celui de l'import, s'applique tout de
   suite à tous les instantanés (il est lu, pas recopié) et survit aux imports, l'identifiant d'un
   produit Cardmarket ne changeant pas ; la même rareté devinée par l'import sur un autre produit de
-  la carte est alors oubliée. Hors journal, comme les decks : il ne change aucun exemplaire,
-  seulement le prix qui le valorise. **Un code de set peut couvrir plusieurs extensions
+  la carte est alors oubliée. **Les impressions suivent** (depuis 1.5.5) : un produit d'une rareté
+  dit que la carte existe à cette rareté, donc les impressions de la carte dans le set sont
+  corrigées comme le ferait « Corriger les impressions » (`database/corrections.rs`). Une rareté
+  choisie que la Database ne liste pas est ajoutée (au numéro de l'impression que le produit
+  représentait) et **remplace** la rareté que le produit représentait jusque-là si aucun autre
+  produit ne la représente (BLGG : l'Ultra Rare est une Overframe Ultra Rare) ; une rareté ajoutée
+  par l'utilisateur qu'aucun produit ne représente plus est retirée (choix changé, rendu à
+  l'import, produit retiré). Rendre la rareté à l'import rétablit l'impression qu'elle avait
+  remplacée. **Un produit qui n'est pas la carte** (une rareté que Cardmarket liste à tort),
+  l'utilisateur le **retire** (`price_products_removed`) : il ne compte plus nulle part (« dès »,
+  valeur de la collection, complétion des sets) et reste listé à part pour être rétabli ; les
+  imports le gardent retiré. Hors journal, comme les decks : ni l'un ni l'autre ne change un
+  exemplaire, seulement le prix qui le valorise. **Un code de set peut couvrir plusieurs extensions
   Cardmarket** (LOB : l'originale, ses réimpressions européennes (LDD) et (LDB), l'édition 25e
   anniversaire) : chaque import nomme les extensions rapprochées d'après leurs produits scellés,
   sans les mots d'emballage mais avec l'édition (`names::expansion_label`, table

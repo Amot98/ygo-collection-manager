@@ -102,6 +102,14 @@ test.describe("La Database", () => {
     await card.getByRole("button", { name: "Choisir la rareté de ce produit LOB" }).first().click();
     await page.getByRole("menuitem", { name: "Rareté déduite par l'import" }).click();
     await expect(lob).not.toContainText("rareté choisie par vous");
+    // A product that is not the card leaves the prices, listed apart, then comes back.
+    await card.getByRole("button", { name: /^Retirer des prix le produit SDY/ }).click();
+    await expect(card.getByRole("table")).not.toContainText("SDY");
+    const removed = card.getByRole("region", { name: /Produits retirés par vous/ });
+    await expect(removed).toContainText("SDY");
+    await removed.getByRole("button", { name: /^Rétablir le produit SDY/ }).click();
+    await expect(removed).toBeHidden();
+    await expect(card.getByRole("table")).toContainText("SDY");
     await card.getByRole("button", { name: /Voir les exemplaires/ }).click();
     await expect(page.getByRole("searchbox")).toHaveValue('"Magicien Sombre"');
     await expect(page.getByRole("table")).toContainText("SDY");

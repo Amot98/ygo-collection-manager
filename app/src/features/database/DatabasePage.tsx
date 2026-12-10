@@ -8,9 +8,11 @@ import {
   ListPlus,
   PencilLine,
   Plus,
+  RotateCcw,
   SearchX,
   ServerCrash,
   Table2,
+  Trash2,
 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,6 +27,7 @@ import {
   useChoosePriceRarity,
   useDatabaseSearch,
   useDatabaseStatus,
+  useRemovePriceProduct,
   useSettings,
 } from "@/api/queries";
 import { CardThumb } from "@/components/domain/CardThumb";
@@ -731,19 +734,30 @@ function PricesPanel({ passcode }: { passcode: number }) {
   const { t } = useTranslation();
   const format = useFormat();
   const prices = useCardPrices(passcode);
+  const remove = useRemovePriceProduct("remove");
+  const restore = useRemovePriceProduct("restore");
   if (prices.isPending) return <Spinner label={t("states.loading")} />;
-  const rows = prices.data ?? [];
-  if (rows.length === 0) return <p className="text-caption text-fg-secondary">{t("database.noPrices")}</p>;
+  const all = prices.data ?? [];
+  if (all.length === 0) return <p className="text-caption text-fg-secondary">{t("database.noPrices")}</p>;
+  // The products the user removed (not the card: a rarity Cardmarket lists by mistake) are listed
+  // apart, to be restored.
+  const rows = all.filter((r) => !r.removed);
+  const removed = all.filter((r) => r.removed);
   // A set code standing for several Cardmarket expansions (LOB, its reprints, its 25th
   // anniversary edition): each row then says which one it comes from.
   const expansions = new Map<string, Set<number>>();
   for (const row of rows)
     expansions.set(row.setCode, (expansions.get(row.setCode) ?? new Set()).add(row.idExpansion));
   const severalExpansions = (row: PrintingPrice) => (expansions.get(row.setCode)?.size ?? 0) > 1;
-  const updated = rows.reduce(
+  const updated = all.reduce(
     (latest, r) => (r.updatedAt > latest ? r.updatedAt : latest),
-    rows[0]?.updatedAt ?? "",
+    all[0]?.updatedAt ?? "",
   );
+  const label = (row: PrintingPrice) =>
+    severalExpansions(row)
+      ? (row.expansionName ?? t("database.expansionNumber", { id: row.idExpansion }))
+      : (row.setName ?? row.productName);
+  const rarityName = (row: PrintingPrice) => (row.rarity ? t(`rarities.${row.rarity}`) : "");
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-2">
@@ -768,11 +782,7 @@ function PricesPanel({ passcode }: { passcode: number }) {
             <tr key={row.idProduct} className="border-t border-border">
               <td className="py-1.5">
                 <span className="font-mono text-code">{row.setCode}</span>{" "}
-                <span className="text-fg-secondary">
-                  {severalExpansions(row)
-                    ? (row.expansionName ?? t("database.expansionNumber", { id: row.idExpansion }))
-                    : (row.setName ?? row.productName)}
-                </span>
+                <span className="text-fg-secondary">{label(row)}</span>
                 {row.version != null && (
                   <span className="text-caption text-fg-secondary"> · V{row.version}</span>
                 )}
@@ -791,6 +801,14 @@ function PricesPanel({ passcode }: { passcode: number }) {
                     onClick={() => openExternal(cardmarketProductUrl(row.idProduct))}
                   >
                     <ExternalLink aria-hidden className="size-4" />
+                  </IconButton>
+                  <IconButton
+                    size="sm"
+                    label={t("database.removeProduct", { set: row.setCode, rarity: rarityName(row) }).trim()}
+                    disabled={remove.isPending}
+                    onClick={() => remove.mutate(row.idProduct)}
+                  >
+                    <Trash2 aria-hidden className="size-4" />
                   </IconButton>
                 </span>
                 {!row.exactMatch && (
@@ -816,6 +834,36 @@ function PricesPanel({ passcode }: { passcode: number }) {
           ))}
         </tbody>
       </table>
+      {removed.length > 0 && (
+        <section aria-labelledby={`removed-products-${passcode}`} className="flex flex-col gap-1">
+          <h5 id={`removed-products-${passcode}`} className="text-caption font-semibold text-fg-secondary">
+            {t("database.removedProducts")}
+          </h5>
+          <ul className="flex flex-col">
+            {removed.map((row) => (
+              <li key={row.idProduct} className="flex items-center gap-2 text-body text-fg-secondary">
+                <span className="font-mono text-code">{row.setCode}</span>
+                <span>{label(row)}</span>
+                {row.version != null && <span className="text-caption"> · V{row.version}</span>}
+                {row.rarity && <RarityBadge rarity={row.rarity} full />}
+                <Button
+                  size="sm"
+                  variant="text"
+                  aria-label={t("database.restoreProduct", {
+                    set: row.setCode,
+                    rarity: rarityName(row),
+                  }).trim()}
+                  disabled={restore.isPending}
+                  onClick={() => restore.mutate(row.idProduct)}
+                >
+                  <RotateCcw aria-hidden className="size-4" />
+                  {t("database.printings.restore")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
