@@ -57,6 +57,28 @@ test.describe("La Database", () => {
     await expect(sheet.getByLabel("Nom de la carte")).toHaveValue("Magicien Sombre");
   });
 
+  test("a rarity given to a Cardmarket product is offered in the form, with its price", async ({ page }) => {
+    await openApp(page, { path: "/database?q=magicien sombre" });
+    const card = page.getByRole("article", { name: "Magicien Sombre" });
+    await card.getByRole("button", { name: "Prix par impression" }).click();
+    // Neither YGOPRODeck nor Cardmarket knows Overframe: the user says which product it is (the
+    // second, not the base printing a copy takes by default).
+    await card.getByRole("button", { name: "Choisir la rareté de ce produit LOB" }).nth(1).click();
+    await page.getByRole("menuitem", { name: /^Overframe Ultra Rare/ }).click();
+    const overframe = card.getByRole("row", { name: /LOB/ }).nth(1);
+    await expect(overframe).toContainText("rareté choisie par vous");
+    const price = ((await overframe.getByRole("cell").nth(1).textContent()) ?? "").trim();
+
+    await card.getByRole("button", { name: "Ajouter" }).click();
+    const sheet = page.getByRole("dialog", { name: "Ajouter un exemplaire" });
+    await sheet.getByLabel("Set / code d'impression").fill("LOB");
+    const rarities = sheet.getByRole("radiogroup", { name: "Rareté" });
+    await expect(rarities.getByRole("radio", { name: "Ultra Rare", exact: true })).toBeVisible();
+    await rarities.getByRole("radio", { name: "Overframe Ultra Rare" }).click();
+    expect(price).toMatch(/\d\s€$/);
+    await expect(sheet).toContainText(`Marché : ${price}`);
+  });
+
   test("shows market prices per printing and the copies held", async ({ page }) => {
     await openApp(page, { path: "/database" });
     await page.getByRole("searchbox").fill("magicien sombre");

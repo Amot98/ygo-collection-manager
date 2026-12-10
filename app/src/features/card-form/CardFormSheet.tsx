@@ -213,7 +213,16 @@ function CardForm({ target, onClose }: { target: CardFormTarget; onClose: () => 
     return sets;
   }, [detail.data]);
   const setCode = form.set.trim().toUpperCase();
-  const knownRarities = printingSets.get(setCode)?.rarities;
+  // The set's rarities: the Database's printings, and those the user gave the card's Cardmarket
+  // products in the set (an Overframe, which neither YGOPRODeck nor Cardmarket tells apart).
+  const knownRarities = useMemo(() => {
+    const rarities = new Set(printingSets.get(setCode)?.rarities);
+    if (rarities.size === 0) return undefined;
+    for (const p of prices.data ?? []) {
+      if (p.setCode === setCode && p.rarityChosen && p.rarity) rarities.add(p.rarity);
+    }
+    return RARITIES.filter((r): r is DatabaseRarity => rarities.has(r as DatabaseRarity));
+  }, [printingSets, setCode, prices.data]);
   // « Inconnue » is not offered; a row that already has it keeps it.
   const rarityOptions = (
     (knownRarities?.length ? knownRarities : RARITIES) as readonly CollectionRarity[]
@@ -227,7 +236,9 @@ function CardForm({ target, onClose }: { target: CardFormTarget; onClose: () => 
         entry.name.toUpperCase().includes(setCode),
     )
     .map(([code, entry]) => ({ value: code, label: entry.name }));
-  const market = prices.data?.find((p) => p.setCode === setCode) ?? null;
+  // The product the copy is valued at: the one of its rarity, else the set's base printing.
+  const inSet = prices.data?.filter((p) => p.setCode === setCode) ?? [];
+  const market = inSet.find((p) => p.rarity === form.rarity) ?? inSet[0] ?? null;
 
   if (autoRarity && knownRarities && detail.data?.card.passcode === form.card?.passcode) {
     setAutoRarity(false);
