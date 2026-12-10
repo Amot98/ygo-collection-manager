@@ -213,7 +213,9 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   filtres de monstre n'apparaissent qu'avec un cadre de monstre coché ; possession et rareté
   qu'avec un set.
 - **Formulaire** (panneau à droite) : en ajout, « Depuis une photo » (boîte de dialogue native,
-  photos JPEG, PNG, HEIC…) ; la carte reconnue remplit nom, set, langue, 1re édition (seulement si
+  photos JPEG, PNG, HEIC…), ou une photo glissée sur la fenêtre (la zone en pointillés se colore
+  pendant le survol ; parmi plusieurs fichiers, la première photo ; un autre fichier : « … n'est
+  pas une photo ») ; la carte reconnue remplit nom, set, langue, 1re édition (seulement si
   lue) et la rareté quand le set n'en a qu'une, et un bandeau dit comment elle a été reconnue
   (code imprimé, nom, passcode), s'il reste le set à choisir, et propose les autres cartes possibles
   (« Pas cette carte ? ») ; il disparaît si une autre carte est choisie à la main. Aucune carte :

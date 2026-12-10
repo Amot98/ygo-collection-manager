@@ -376,7 +376,10 @@ const fr = {
     required: "Obligatoire",
     photo: {
       pick: "Depuis une photo",
-      pickHint: "Lit le code, le nom ou le passcode imprimé sur la carte",
+      pickHint: "ou glissez-la ici · lit le code, le nom ou le passcode imprimé sur la carte",
+      dropNow: "Déposez la photo pour la lire",
+      notAPhoto: "« {{name}} » n'est pas une photo",
+      notAPhotoHint: "Glissez une photo JPEG, PNG ou HEIC de la carte.",
       fileFilter: "Photos",
       reading: "Lecture de la photo…",
       found: "Reconnue sur la photo : {{name}}",

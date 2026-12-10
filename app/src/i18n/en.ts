@@ -372,7 +372,10 @@ const en: Messages = {
     required: "Required",
     photo: {
       pick: "From a photo",
-      pickHint: "Reads the code, the name or the passcode printed on the card",
+      pickHint: "or drop it here · reads the code, the name or the passcode printed on the card",
+      dropNow: "Drop the photo to read it",
+      notAPhoto: "“{{name}}” is not a photo",
+      notAPhotoHint: "Drop a JPEG, PNG or HEIC photo of the card.",
       fileFilter: "Photos",
       reading: "Reading the photo…",
       found: "Recognised on the photo: {{name}}",

@@ -1,5 +1,5 @@
 import { Camera, Minus, Plus, RotateCw, ScanText, Trash2, Zap } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   CardLanguage,
@@ -41,7 +41,7 @@ import { Switch } from "@/components/ui/switch";
 import { SegmentedGroup } from "@/components/ui/toggle-group";
 import { CONDITION_DOT, CONDITIONS, LANGUAGES, RARITIES } from "@/domain/vocabulary";
 import { CardNameField, type PickedCard } from "@/features/card-form/CardNameField";
-import { pickFileToOpen } from "@/lib/files";
+import { onFilesDropped, pickFileToOpen } from "@/lib/files";
 import { useFormat } from "@/lib/format";
 import { cn } from "@/lib/cn";
 
@@ -49,6 +49,9 @@ const QUICK_PRICES = [10, 25, 50, 100, 200, 500, 1000];
 
 /** What the OCR opens: phone photos (HEIC needs Windows' HEIF extension) and the usual images. */
 const PHOTO_EXTENSIONS = ["jpg", "jpeg", "png", "heic", "heif", "webp", "bmp", "tif", "tiff"];
+
+const isPhoto = (path: string) => PHOTO_EXTENSIONS.includes(path.split(".").pop()?.toLowerCase() ?? "");
+const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
 type FormState = {
   card: PickedCard | null;
@@ -165,6 +168,9 @@ function CardForm({ target, onClose }: { target: CardFormTarget; onClose: () => 
   const recognize = useRecognizeCardPhoto();
   const [photo, setPhoto] = useState<PhotoRecognition | null>(null);
   const [photoFailure, setPhotoFailure] = useState<unknown>(null);
+  /** The name of a dropped file that is not a photo. */
+  const [notAPhoto, setNotAPhoto] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   // A card from a photo takes its set's rarity once the set's printings are known, if only one.
   const [autoRarity, setAutoRarity] = useState(false);
 
@@ -225,14 +231,10 @@ function CardForm({ target, onClose }: { target: CardFormTarget; onClose: () => 
     setAutoRarity(true);
   };
 
-  const fromPhoto = async () => {
-    const path = await pickFileToOpen(
-      [{ name: t("form.photo.fileFilter"), extensions: PHOTO_EXTENSIONS }],
-      "SDY-FR006.jpg",
-    );
-    if (!path) return;
+  const readPhoto = (path: string) => {
     setPhoto(null);
     setPhotoFailure(null);
+    setNotAPhoto(null);
     recognize.mutate(
       { path, lang },
       {
@@ -245,6 +247,36 @@ function CardForm({ target, onClose }: { target: CardFormTarget; onClose: () => 
       },
     );
   };
+
+  const fromPhoto = async () => {
+    const path = await pickFileToOpen(
+      [{ name: t("form.photo.fileFilter"), extensions: PHOTO_EXTENSIONS }],
+      "SDY-FR006.jpg",
+    );
+    if (path) readPhoto(path);
+  };
+
+  // A photo dropped anywhere on the window while the add form is open: the form is modal, so
+  // the drop can only be for it. Several files: the first photo among them.
+  const drop = (paths: string[]) => {
+    if (recognize.isPending) return;
+    const path = paths.find(isPhoto);
+    if (path) readPhoto(path);
+    else {
+      setPhoto(null);
+      setPhotoFailure(null);
+      setNotAPhoto(fileName(paths[0] ?? ""));
+    }
+  };
+  // The listener is registered once and calls the latest `drop`.
+  const dropped = useRef(drop);
+  useEffect(() => {
+    dropped.current = drop;
+  });
+  useEffect(() => {
+    if (editing) return;
+    return onFilesDropped({ over: setDragging, drop: (paths) => dropped.current(paths) });
+  }, [editing]);
   // The banner speaks of the card in the form; another one picked by hand hides it.
   const fromThePhoto = photo?.cards.find((c) => c.passcode === form.card?.passcode) ?? null;
 
@@ -491,7 +523,12 @@ function CardForm({ target, onClose }: { target: CardFormTarget; onClose: () => 
 
         {!editing && (
           <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div
+              className={cn(
+                "flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border-2 border-dashed p-3 transition-colors",
+                dragging ? "border-primary bg-primary/8" : "border-border",
+              )}
+            >
               <Button
                 variant="outlined"
                 size="sm"
@@ -501,8 +538,17 @@ function CardForm({ target, onClose }: { target: CardFormTarget; onClose: () => 
                 <Camera aria-hidden className="size-4" />
                 {recognize.isPending ? t("form.photo.reading") : t("form.photo.pick")}
               </Button>
-              <span className="text-caption text-fg-secondary">{t("form.photo.pickHint")}</span>
+              {dragging ? (
+                <span className="text-body-strong">{t("form.photo.dropNow")}</span>
+              ) : (
+                <span className="text-caption text-fg-secondary">{t("form.photo.pickHint")}</span>
+              )}
             </div>
+            {notAPhoto && (
+              <Alert tone="error" title={t("form.photo.notAPhoto", { name: notAPhoto })}>
+                {t("form.photo.notAPhotoHint")}
+              </Alert>
+            )}
             {photoFailure !== null && (
               <Alert tone="error" title={t("form.photo.failed")}>
                 {errorText(photoFailure)}

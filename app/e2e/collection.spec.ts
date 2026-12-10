@@ -38,6 +38,27 @@ test.describe("Ma collection", () => {
     await expect(page.getByText(/Carte ajoutée · Magicien Sombre ×1|Déjà possédée/)).toBeVisible();
   });
 
+  test("a photo dropped on the window fills the form; another file is refused", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Ajouter une carte" }).click();
+    const sheet = page.getByRole("dialog", { name: "Ajouter un exemplaire" });
+    const drop = (names: string[]) =>
+      page.evaluate((names) => {
+        const files = new DataTransfer();
+        for (const name of names) files.items.add(new File(["photo"], name, { type: "image/jpeg" }));
+        window.dispatchEvent(new DragEvent("dragover", { dataTransfer: files, cancelable: true }));
+        window.dispatchEvent(new DragEvent("drop", { dataTransfer: files, cancelable: true }));
+      }, names);
+    await drop(["notes.txt"]);
+    await expect(sheet.getByRole("alert")).toContainText("« notes.txt » n'est pas une photo");
+    await drop(["notes.txt", "SDY-FR006.jpg"]);
+    await expect(
+      sheet.getByRole("status").filter({ hasText: "Reconnue sur la photo : Magicien Sombre" }),
+    ).toBeVisible();
+    await expect(sheet.getByRole("alert")).toHaveCount(0);
+    await expect(sheet.getByRole("combobox", { name: "Set / code d'impression" })).toHaveValue("SDY");
+  });
+
   test("a photo without a card, or that does not open, says so and keeps the form", async ({ page }) => {
     await openApp(page);
     await page.getByRole("button", { name: "Ajouter une carte" }).click();
