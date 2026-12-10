@@ -84,6 +84,7 @@ pub(crate) const RARITY_ORDER: &[CollectionRarity] = &[
     CollectionRarity::COLLECTOR_RARE,
     CollectionRarity::QUARTER_CENTURY_SECRET_RARE,
     CollectionRarity::PRISMATIC_SECRET_RARE,
+    CollectionRarity::PLATINUM_RARE,
     CollectionRarity::PLATINUM_SECRET_RARE,
     CollectionRarity::GOLD_RARE,
     CollectionRarity::GOLD_SECRET_RARE,

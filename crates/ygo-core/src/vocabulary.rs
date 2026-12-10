@@ -92,6 +92,7 @@ vocabulary!(
         OVERFRAME_ULTRA_RARE,
         SECRET_RARE,
         PRISMATIC_SECRET_RARE,
+        PLATINUM_RARE,
         PLATINUM_SECRET_RARE,
         COLLECTOR_RARE,
         ULTIMATE_RARE,
@@ -141,6 +142,7 @@ vocabulary!(
         OVERFRAME_ULTRA_RARE,
         SECRET_RARE,
         PRISMATIC_SECRET_RARE,
+        PLATINUM_RARE,
         PLATINUM_SECRET_RARE,
         COLLECTOR_RARE,
         ULTIMATE_RARE,
@@ -357,5 +359,19 @@ mod tests {
             serde_json::to_string(&CollectionRarity::SUPER_RARE).unwrap(),
             "\"SUPER_RARE\""
         );
+    }
+
+    #[test]
+    fn upstream_labels_map_to_their_rarity_and_notes_to_unknown() {
+        for (label, rarity) in [
+            ("Platinum Rare", DatabaseRarity::PLATINUM_RARE),
+            ("PLatinum Secret Rare", DatabaseRarity::PLATINUM_SECRET_RARE),
+            ("Starfoil", DatabaseRarity::FOIL_RARE),
+            ("New", DatabaseRarity::UNKNOWN),
+            ("2", DatabaseRarity::UNKNOWN),
+            ("", DatabaseRarity::UNKNOWN),
+        ] {
+            assert_eq!(DatabaseRarity::from_label(label), rarity, "{label}");
+        }
     }
 }

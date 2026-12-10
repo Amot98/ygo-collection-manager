@@ -10,6 +10,7 @@ use crate::database::model::{CardRow, PrintingKey, Translation, UNLIMITED};
 use crate::error::AppResult;
 use crate::now;
 use crate::text::fold;
+use crate::vocabulary::DatabaseRarity;
 
 pub const SET_CODE_MAX: usize = 8;
 
@@ -198,7 +199,9 @@ fn write_translation(
 /// Inserts the printings the set does not have yet; returns how many were new. A printing is
 /// `(set, passcode, number, rarity)`; its columns are never updated, only added (idempotent runs).
 /// The user's corrections win (`database/corrections.rs`): a printing they removed is skipped, and
-/// the ones they added to the set are put back if missing (not counted).
+/// the ones they added to the set are put back if missing (not counted). A known rarity replaces
+/// an `UNKNOWN` printing at the same number (`model::printings_by_set`): upstream turned its note
+/// into the rarity, or this version reads a label an older one did not (Platinum Rare).
 pub fn insert_printings(
     tx: &Transaction<'_>,
     set_code: &str,
@@ -213,9 +216,20 @@ pub fn insert_printings(
            select 1 from printing_corrections
            where set_code = ?1 and passcode = ?2 and number = ?3 and rarity = ?4 and action = 'REMOVE')",
     )?;
+    let mut replaced = tx.prepare_cached(
+        "delete from set_cards where set_code = ?1 and passcode = ?2 and number = ?3 and rarity = 'UNKNOWN'",
+    )?;
+    let mut forgotten = tx.prepare_cached(
+        "delete from printing_corrections
+         where set_code = ?1 and passcode = ?2 and number = ?3 and rarity = 'UNKNOWN'",
+    )?;
     let mut inserted = 0;
     for p in printings {
         inserted += insert.execute(params![set_code, p.passcode, p.number, p.rarity])? as u32;
+        if p.rarity != DatabaseRarity::UNKNOWN {
+            replaced.execute(params![set_code, p.passcode, p.number])?;
+            forgotten.execute(params![set_code, p.passcode, p.number])?;
+        }
     }
     apply_added(tx, set_code, None)?;
     Ok(inserted)

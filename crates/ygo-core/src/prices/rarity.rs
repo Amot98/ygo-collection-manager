@@ -28,6 +28,7 @@ fn tier(rarity: DatabaseRarity) -> Option<u8> {
         | R::GOLD_RARE
         | R::ULTIMATE_RARE
         | R::PRISMATIC_SECRET_RARE
+        | R::PLATINUM_RARE
         | R::PLATINUM_SECRET_RARE
         | R::GOLD_SECRET_RARE => Some(2),
         R::COLLECTOR_RARE

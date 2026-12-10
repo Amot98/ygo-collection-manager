@@ -958,4 +958,28 @@ fn a_printing_upstream_lists_without_a_rarity_can_be_removed_and_restored() {
         ..saved[0].clone()
     };
     assert!(corrections::checked(added).is_none());
+
+    // Removed again, then an import brings the known rarity at that number: the UNKNOWN printing
+    // and its removal go (upstream turned its note into the rarity, or a newer label is read).
+    corrections::remove_printing(core.db(), unknown("005")).unwrap();
+    core.db()
+        .write(|tx| {
+            tx.execute(
+                "insert into set_cards (set_code, passcode, number, rarity) values ('LOB', 46986414, '005', 'UNKNOWN')",
+                [],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(
+        run(&core, request(ImportScope::DATABASE)).status,
+        ImportStatus::COMPLETED
+    );
+    let (shown, removed) = rarities(&core);
+    assert!(
+        shown.contains(&"LOB-005 ULTRA_RARE".to_owned()),
+        "{shown:?}"
+    );
+    assert!(!shown.contains(&"LOB-005 UNKNOWN".to_owned()), "{shown:?}");
+    assert!(removed.is_empty(), "{removed:?}");
 }

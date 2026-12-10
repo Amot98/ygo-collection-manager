@@ -88,6 +88,7 @@ const vocabulary: typeof vocabularyFr = {
     SECRET_RARE: "Secret Rare",
     PRISMATIC_SECRET_RARE: "Prismatic Secret Rare",
     GOLD_SECRET_RARE: "Gold Secret Rare",
+    PLATINUM_RARE: "Platinum Rare",
     PLATINUM_SECRET_RARE: "Platinum Secret Rare",
     COLLECTOR_RARE: "Collector's Rare",
     ULTIMATE_RARE: "Ultimate Rare",

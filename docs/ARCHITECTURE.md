@@ -44,8 +44,10 @@ Choix de comportement à connaître :
   constante (`Gold Secret Rare` → `GOLD_SECRET_RARE`), sinon `UNKNOWN`. YGOPRODeck écrit parfois
   une note à la place de la rareté (`New`, `Reprint`, `2`) : une ligne `UNKNOWN` est ignorée quand
   la carte a une rareté connue au même numéro du set, gardée sinon (la carte quitterait le set ;
-  migration V12 pour celles déjà importées). Une impression `UNKNOWN` se retire et se rétablit
-  comme une autre. Les impressions Overframe
+  migration V12 pour celles déjà importées). Un import qui apporte une rareté connue à un numéro
+  efface l'impression `UNKNOWN` qui s'y trouvait, et son retrait éventuel (YGOPRODeck a remplacé
+  sa note, ou cette version lit une étiquette qu'une ancienne ignorait : Platinum Rare depuis
+  1.5.6). Une impression `UNKNOWN` se retire et se rétablit comme une autre. Les impressions Overframe
   comptent comme Ultra Rare et Starlight Rare : ni YGOPRODeck ni Cardmarket ne les distinguent.
   Overframe Ultra Rare et Overframe Starlight Rare (de nouveau depuis 1.5.3, retirées par la
   migration V3) sont des raretés que l'utilisateur choisit, proposées partout comme les autres.

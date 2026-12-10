@@ -147,6 +147,14 @@
   background: var(--rarity-gold);
 }
 
+/* Platinum: Gold's solid shine in platinum — light grey metal, dark text. (Platinum Secret keeps
+ * the rainbow outline of the secret pattern.) */
+.rarity-badge[data-rarity="PLATINUM_RARE"] {
+  color: #262a32;
+  border-color: #9aa1ad;
+  background: linear-gradient(180deg, #eef0f4, #b9bec8);
+}
+
 /* Ghost/Gold: washed pale gold with a halo — Gold's gilding, Ghost's pallor. */
 .rarity-badge[data-rarity="GOLD_GHOST_RARE"] {
   color: #4a3712;

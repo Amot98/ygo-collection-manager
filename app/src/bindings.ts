@@ -659,7 +659,7 @@ export type CollectionQuery_Serialize = {
  *  The collection's rarity vocabulary. Independent from the Database's on purpose: the
  *  Database's is upstream's, this one is the user's.
  */
-export type CollectionRarity = "COMMON" | "FOIL_RARE" | "RARE" | "SUPER_RARE" | "ULTRA_RARE" | "OVERFRAME_ULTRA_RARE" | "SECRET_RARE" | "PRISMATIC_SECRET_RARE" | "PLATINUM_SECRET_RARE" | "COLLECTOR_RARE" | "ULTIMATE_RARE" | "GOLD_RARE" | "GOLD_SECRET_RARE" | "GOLD_GHOST_RARE" | "GHOST_RARE" | "QUARTER_CENTURY_SECRET_RARE" | "STARLIGHT_RARE" | "OVERFRAME_STARLIGHT_RARE" | "GRAND_MASTER_RARE" | "UNKNOWN";
+export type CollectionRarity = "COMMON" | "FOIL_RARE" | "RARE" | "SUPER_RARE" | "ULTRA_RARE" | "OVERFRAME_ULTRA_RARE" | "SECRET_RARE" | "PRISMATIC_SECRET_RARE" | "PLATINUM_RARE" | "PLATINUM_SECRET_RARE" | "COLLECTOR_RARE" | "ULTIMATE_RARE" | "GOLD_RARE" | "GOLD_SECRET_RARE" | "GOLD_GHOST_RARE" | "GHOST_RARE" | "QUARTER_CENTURY_SECRET_RARE" | "STARLIGHT_RARE" | "OVERFRAME_STARLIGHT_RARE" | "GRAND_MASTER_RARE" | "UNKNOWN";
 
 /**  A row of the collection as the table shows it: the card and the market price of its printing. */
 export type CollectionRow = CollectionRow_Serialize | CollectionRow_Deserialize;
@@ -897,7 +897,7 @@ export type DatabaseQuery_Serialize = {
  *  The Database's rarity vocabulary: upstream's, mapped from its labels by
  *  [`DatabaseRarity::from_label`]. Independent from [`CollectionRarity`] on purpose.
  */
-export type DatabaseRarity = "COMMON" | "FOIL_RARE" | "RARE" | "SUPER_RARE" | "ULTRA_RARE" | "OVERFRAME_ULTRA_RARE" | "SECRET_RARE" | "PRISMATIC_SECRET_RARE" | "PLATINUM_SECRET_RARE" | "COLLECTOR_RARE" | "ULTIMATE_RARE" | "GOLD_RARE" | "GOLD_SECRET_RARE" | "GOLD_GHOST_RARE" | "GHOST_RARE" | "QUARTER_CENTURY_SECRET_RARE" | "STARLIGHT_RARE" | "OVERFRAME_STARLIGHT_RARE" | "GRAND_MASTER_RARE" | "UNKNOWN";
+export type DatabaseRarity = "COMMON" | "FOIL_RARE" | "RARE" | "SUPER_RARE" | "ULTRA_RARE" | "OVERFRAME_ULTRA_RARE" | "SECRET_RARE" | "PRISMATIC_SECRET_RARE" | "PLATINUM_RARE" | "PLATINUM_SECRET_RARE" | "COLLECTOR_RARE" | "ULTIMATE_RARE" | "GOLD_RARE" | "GOLD_SECRET_RARE" | "GOLD_GHOST_RARE" | "GHOST_RARE" | "QUARTER_CENTURY_SECRET_RARE" | "STARLIGHT_RARE" | "OVERFRAME_STARLIGHT_RARE" | "GRAND_MASTER_RARE" | "UNKNOWN";
 
 export type DatabaseResults = DatabaseResults_Serialize | DatabaseResults_Deserialize;
 
