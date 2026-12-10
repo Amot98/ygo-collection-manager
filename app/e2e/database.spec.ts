@@ -79,6 +79,22 @@ test.describe("La Database", () => {
     await expect(sheet).toContainText(`Marché : ${price}`);
   });
 
+  test("keeps one price table open: opening another card's closes the first", async ({ page }) => {
+    await openApp(page, { path: "/database" });
+    const list = page.getByRole("list", { name: "Database" });
+    await list.getByRole("button", { name: "Prix par impression" }).first().click();
+    await expect(list.getByRole("table")).toHaveCount(1);
+    const first = list.getByRole("article").filter({ has: page.getByRole("table") });
+    const firstName = await first.getByRole("heading", { level: 3 }).textContent();
+    await list.getByRole("button", { name: "Prix par impression" }).first().click();
+    await expect(list.getByRole("table")).toHaveCount(1);
+    await expect(list.getByRole("button", { name: "Masquer" })).toHaveCount(1);
+    const second = list.getByRole("article").filter({ has: page.getByRole("table") });
+    await expect(second.getByRole("heading", { level: 3 })).not.toHaveText(firstName ?? "");
+    await second.getByRole("button", { name: "Masquer" }).click();
+    await expect(list.getByRole("table")).toHaveCount(0);
+  });
+
   test("shows market prices per printing and the copies held", async ({ page }) => {
     await openApp(page, { path: "/database" });
     await page.getByRole("searchbox").fill("magicien sombre");

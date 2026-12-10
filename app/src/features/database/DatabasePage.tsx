@@ -103,6 +103,8 @@ export function DatabasePage() {
   const filterCount = activeFilterCount(search, DATABASE_FILTER_KEYS);
   const [gallerySize, setGallerySize] = useGallerySize();
   const inGallery = search.view === "gallery";
+  // One « Prix par impression » table open at a time: opening another card's closes this one.
+  const [pricesOpenKey, setPricesOpenKey] = useState<string | null>(null);
 
   if (empty) return <FirstLaunch />;
 
@@ -161,14 +163,19 @@ export function DatabasePage() {
       {items.length > 0 && inGallery && <DatabaseGallery items={items} size={gallerySize} />}
       {items.length > 0 && !inGallery && (
         <ul aria-label={t("nav.database")} className="flex flex-col gap-3">
-          {items.map((item) => (
-            <li key={`${item.card.passcode}-${item.printing?.set ?? ""}`}>
-              <DatabaseCard
-                item={item}
-                onArchetype={(archetype) => go((s) => ({ ...s, archetype: [archetype] }))}
-              />
-            </li>
-          ))}
+          {items.map((item) => {
+            const key = `${item.card.passcode}-${item.printing?.set ?? ""}`;
+            return (
+              <li key={key}>
+                <DatabaseCard
+                  item={item}
+                  pricesOpen={pricesOpenKey === key}
+                  onPricesOpenChange={(open) => setPricesOpenKey(open ? key : null)}
+                  onArchetype={(archetype) => go((s) => ({ ...s, archetype: [archetype] }))}
+                />
+              </li>
+            );
+          })}
         </ul>
       )}
 
@@ -308,14 +315,18 @@ function useAddFromDatabase() {
 export function DatabaseCard({
   item,
   onArchetype,
+  pricesOpen,
+  onPricesOpenChange,
 }: {
   item: DatabaseItem;
   onArchetype: (archetype: string) => void;
+  /** Whether its « Prix par impression » table is open: the list keeps one open at a time. */
+  pricesOpen: boolean;
+  onPricesOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation();
   const add = useAddFromDatabase();
   const showCopies = useShowCopies();
-  const [pricesOpen, setPricesOpen] = useState(false);
   const [printingsOpen, setPrintingsOpen] = useState(false);
   const { card, printing, price, owned, printingsCount } = item;
   const subtitle = [
@@ -327,7 +338,7 @@ export function DatabaseCard({
   const id = `card-${card.passcode}-${printing?.set ?? ""}`;
 
   return (
-    <CollapsiblePrimitive.Root open={pricesOpen} onOpenChange={setPricesOpen} asChild>
+    <CollapsiblePrimitive.Root open={pricesOpen} onOpenChange={onPricesOpenChange} asChild>
       <article
         aria-labelledby={id}
         className={cn(
