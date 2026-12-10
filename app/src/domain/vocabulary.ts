@@ -147,6 +147,10 @@ export const cardmarketUrl = (name: string) =>
 export const cardmarketProductUrl = (idProduct: number) =>
   `https://www.cardmarket.com/fr/YuGiOh/Products?idProduct=${idProduct}`;
 
+/** Where a collection row is sold: its priced product's page, else a search for its name. */
+export const cardmarketRowUrl = (row: { name: string; market?: { idProduct: number } | null }) =>
+  row.market ? cardmarketProductUrl(row.market.idProduct) : cardmarketUrl(row.name);
+
 /**
  * An ATK or DEF as printed: the Database (YGOPRODeck) stores the printed « ? » as -1, and a
  * monster without a value shows « ? » too.

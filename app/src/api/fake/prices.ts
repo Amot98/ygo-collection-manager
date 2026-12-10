@@ -93,6 +93,7 @@ export class FakePrices {
     const [price] = this.best([passcode], setCode);
     return price
       ? {
+          idProduct: price.idProduct,
           trendCents: price.trendCents,
           avg30Cents: price.avg30Cents,
           exactMatch: price.exactMatch,

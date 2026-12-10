@@ -10,7 +10,7 @@ import { GalleryGrid, GalleryTile, TileAction } from "@/components/domain/Galler
 import { useTypeLine, type GallerySize } from "@/components/domain/gallery";
 import { Price, PriceTrend } from "@/components/domain/price";
 import { Button } from "@/components/ui/button";
-import { CONDITION_DOT, FRAME_COLOR, cardmarketUrl } from "@/domain/vocabulary";
+import { CONDITION_DOT, FRAME_COLOR, cardmarketRowUrl } from "@/domain/vocabulary";
 import type { RowActions } from "@/features/collection/CollectionTable";
 import { openExternal } from "@/lib/external";
 import { cn } from "@/lib/cn";
@@ -122,7 +122,7 @@ export function CollectionGallery({
                   </TileAction>
                   <TileAction
                     label={t("common.viewOnCardmarket", { name: row.name })}
-                    onClick={() => openExternal(cardmarketUrl(row.name))}
+                    onClick={() => openExternal(cardmarketRowUrl(row))}
                   >
                     <ExternalLink aria-hidden className="size-4" />
                   </TileAction>
@@ -219,7 +219,7 @@ export function CollectionGallery({
                       <Pencil aria-hidden className="size-4" />
                       {t("common.edit")}
                     </Button>
-                    <Button variant="outlined" onClick={() => openExternal(cardmarketUrl(preview.name))}>
+                    <Button variant="outlined" onClick={() => openExternal(cardmarketRowUrl(preview))}>
                       <ExternalLink aria-hidden className="size-4" />
                       {t("common.cardmarket")}
                     </Button>

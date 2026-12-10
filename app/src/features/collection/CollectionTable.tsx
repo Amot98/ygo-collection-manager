@@ -7,7 +7,7 @@ import { PrintingDetails } from "@/components/domain/chips";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ResizeHandle } from "@/components/ui/resize-handle";
 import { useStoredWidths } from "@/lib/storedWidths";
-import { cardmarketUrl } from "@/domain/vocabulary";
+import { cardmarketRowUrl } from "@/domain/vocabulary";
 import { openExternal } from "@/lib/external";
 import { useFormat } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -263,7 +263,7 @@ export function CollectionTable({
                   <button
                     type="button"
                     aria-label={t("common.viewOnCardmarket", { name: row.name })}
-                    onClick={(e) => (stop(e), openExternal(cardmarketUrl(row.name)))}
+                    onClick={(e) => (stop(e), openExternal(cardmarketRowUrl(row)))}
                     className="rounded-sm p-1.5 text-fg-secondary hover:bg-surface-hover hover:text-fg"
                   >
                     <ExternalLink aria-hidden className="size-4" />

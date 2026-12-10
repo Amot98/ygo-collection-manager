@@ -1259,6 +1259,8 @@ export type LanguageShare = {
 export type MarketPrice = MarketPrice_Serialize | MarketPrice_Deserialize;
 
 export type MarketPrice_Deserialize = {
+	/**  The Cardmarket product the price is read from: its page is where the row is sold. */
+	idProduct: number,
 	trendCents?: number | null,
 	avg30Cents?: number | null,
 	exactMatch: boolean,
@@ -1266,6 +1268,8 @@ export type MarketPrice_Deserialize = {
 };
 
 export type MarketPrice_Serialize = {
+	/**  The Cardmarket product the price is read from: its page is where the row is sold. */
+	idProduct: number,
 	trendCents: number | null,
 	avg30Cents: number | null,
 	exactMatch: boolean,

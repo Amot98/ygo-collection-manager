@@ -239,6 +239,8 @@ pub(crate) fn row_trend(snapshot: &str) -> String {
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct MarketPrice {
+    /// The Cardmarket product the price is read from: its page is where the row is sold.
+    pub id_product: u32,
     pub trend_cents: Option<u32>,
     pub avg30_cents: Option<u32>,
     pub exact_match: bool,
@@ -267,6 +269,7 @@ pub(crate) fn row_market(
         )
         .optional()?
         .map(|p| MarketPrice {
+            id_product: p.id_product,
             trend_cents: p.trend_cents,
             avg30_cents: p.avg30_cents,
             exact_match: p.exact_match,
