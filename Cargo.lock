@@ -5734,8 +5734,10 @@ dependencies = [
 name = "ygo-cli"
 version = "1.4.5"
 dependencies = [
+ "regex",
  "serde",
  "serde_json",
+ "windows",
  "ygo-core",
 ]
 

@@ -8,6 +8,8 @@
 //! stderr and exits with 2; a usage error exits with 64. JSON arguments use the same shapes as
 //! the Tauri commands (app/src/bindings.ts).
 
+mod recognize;
+
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -37,7 +39,8 @@ const USAGE: &str = "usage: ygo-cli <command> [args]
   database-search <DatabaseQuery json>            card <passcode> <en|fr|de|it|es|pt>
   price-import <PriceImportRequest json>           (waits for the end)
   price-download                                   (downloads Cardmarket's three files, imports them; waits)
-  card-prices <passcode>   best-prices <number[] json> [setCode]   prices-dump   (latest snapshot)";
+  card-prices <passcode>   best-prices <number[] json> [setCode]   prices-dump   (latest snapshot)
+  recognize <image|folder>...                      (reads card photos with Windows' OCR; writes nothing)";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -165,6 +168,8 @@ fn run(core: &Core, command: &str, args: &[String]) -> Outcome {
                 json(&format!("\"{}\"", arg(1)?))?,
             ))
         }
+        "recognize" => Ok(recognize::run(db, args)?
+            .map(|report| serde_json::to_string_pretty(&report).expect("results serialise"))),
         other => Err(format!("unknown command '{other}'")),
     }
 }
