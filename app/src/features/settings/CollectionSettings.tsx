@@ -1,16 +1,9 @@
-import { FileDown, FileUp, FolderOpen, HardDrive, Info } from "lucide-react";
+import { FileDown, FileUp, Info } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ImportMode } from "@/bindings";
 import { notifySuccess } from "@/api/notify";
-import {
-  useAppInfo,
-  useCollectionSummary,
-  useExportCsv,
-  useImportCsv,
-  useOpenDataDir,
-  useUndo,
-} from "@/api/queries";
+import { useCollectionSummary, useExportCsv, useImportCsv, useUndo } from "@/api/queries";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/misc";
 import { SegmentedGroup } from "@/components/ui/toggle-group";
@@ -19,16 +12,14 @@ import { ScanFolderSettings } from "@/features/settings/ScanFolderSettings";
 import { pickFileToOpen, pickFileToSave } from "@/lib/files";
 import { useFormat } from "@/lib/format";
 
-/** Paramètres › Collection: CSV in and out, the scan folder, and where the data lives. */
+/** Paramètres › Collection: CSV in and out and the scan folder. */
 export function CollectionSettings() {
   const { t } = useTranslation();
   const format = useFormat();
   const summary = useCollectionSummary().data;
-  const info = useAppInfo().data;
   const importCsv = useImportCsv({ silent: true });
   const exportCsv = useExportCsv();
   const undo = useUndo();
-  const openDataDir = useOpenDataDir();
   const [mode, setMode] = useState<ImportMode>("merge");
   const csv = [{ name: t("collectionSettings.csvFiles"), extensions: ["csv"] }];
 
@@ -120,22 +111,6 @@ export function CollectionSettings() {
       </section>
 
       <ScanFolderSettings />
-
-      <Alert
-        tone="success"
-        icon={<HardDrive aria-hidden className="size-4 text-success" />}
-        title={t("collectionSettings.local")}
-        action={
-          <Button variant="text" size="sm" onClick={() => openDataDir.mutate()}>
-            <FolderOpen aria-hidden className="size-4" />
-            {t("settings.openDataDir")}
-          </Button>
-        }
-      >
-        <span className="font-mono text-code">
-          {t("collectionSettings.localBody", { dir: info?.dataDir ?? "~/.ygo" })}
-        </span>
-      </Alert>
     </div>
   );
 }

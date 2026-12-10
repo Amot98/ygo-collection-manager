@@ -246,8 +246,9 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
 - **Paramètres** : Préférences (langues, mode, thème — une carte par thème et « Créer un thème »,
   §8 —, mises à jour) ; Collection (import CSV annulable, export, dossier de numérisation — sans
   dossier : « Utiliser le dossier Caméra de <téléphone> » si un téléphone est relié, « Choisir un
-  dossier » ; avec : le dossier, ce qui est lu, « Changer de dossier », « Désactiver » —,
-  dossier des données) ; Sauvegarde (sauvegarde automatique — dossier choisi, dernière sauvegarde,
+  dossier » ; avec : le dossier, ce qui est lu, « Changer de dossier », « Désactiver » —) ;
+  Sauvegarde (dossier des données — conservé après désinstallation, « Ouvrir le dossier » —,
+  sauvegarde automatique — dossier choisi, dernière sauvegarde,
   échec signalé en alerte, « Sauvegarder maintenant », « Changer de dossier… », « Désactiver »,
   « Restaurer les corrections… » (aussi sans dossier choisi) —, fichier de paramètres — « Exporter
   les paramètres » en JSON, « Importer des paramètres… » après une confirmation qui dit ce qui sera

@@ -11,6 +11,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { BackupSettings } from "@/features/settings/BackupSettings";
 import { CollectionSettings } from "@/features/settings/CollectionSettings";
+import { DataLocation } from "@/features/settings/DataLocation";
 import { DataSettings } from "@/features/settings/DataSettings";
 import { ReleaseNotes } from "@/features/settings/ReleaseNotes";
 import { SettingsFile } from "@/features/settings/SettingsFile";
@@ -63,6 +64,7 @@ export function SettingsPage() {
         <CollectionSettings />
       ) : tab === "backup" ? (
         <div className="flex flex-col gap-6">
+          <DataLocation />
           <BackupSettings />
           <SettingsFile />
         </div>
