@@ -66,7 +66,6 @@ export function SettingsPage() {
         <div className="flex flex-col gap-6">
           <DataLocation />
           <BackupSettings />
-          <SettingsFile />
         </div>
       ) : tab === "data" ? (
         <DataSettings />
@@ -86,60 +85,63 @@ function Preferences() {
   if (!settings) return null;
 
   return (
-    <div className="flex flex-col divide-y divide-border rounded-md border border-border bg-paper">
-      <SettingRow label={t("settings.uiLanguage")} hint={t("settings.uiLanguageHint")}>
-        <Segmented<UiLanguage>
-          label={t("settings.uiLanguage")}
-          value={settings.uiLanguage}
-          options={[
-            { value: "fr", label: t("uiLanguages.fr"), leading: <Flag language="FR" /> },
-            { value: "en", label: t("uiLanguages.en"), leading: <Flag language="EN" /> },
-          ]}
-          onChange={(uiLanguage) => update.mutate({ uiLanguage })}
-        />
-      </SettingRow>
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col divide-y divide-border rounded-md border border-border bg-paper">
+        <SettingRow label={t("settings.uiLanguage")} hint={t("settings.uiLanguageHint")}>
+          <Segmented<UiLanguage>
+            label={t("settings.uiLanguage")}
+            value={settings.uiLanguage}
+            options={[
+              { value: "fr", label: t("uiLanguages.fr"), leading: <Flag language="FR" /> },
+              { value: "en", label: t("uiLanguages.en"), leading: <Flag language="EN" /> },
+            ]}
+            onChange={(uiLanguage) => update.mutate({ uiLanguage })}
+          />
+        </SettingRow>
 
-      <SettingRow label={t("settings.cardLanguage")} hint={t("settings.cardLanguageHint")}>
-        <Select<CardLanguage>
-          label={t("settings.cardLanguage")}
-          value={settings.cardLanguage}
-          onValueChange={(cardLanguage) => update.mutate({ cardLanguage })}
-          options={(["fr", "en", "de", "it", "es", "pt"] as const).map((value) => ({
-            value,
-            textValue: t(`cardLanguages.${value}`),
-            label: (
-              <span className="inline-flex items-center gap-2">
-                <Flag language={value.toUpperCase() as Language} />
-                {t(`cardLanguages.${value}`)}
-              </span>
-            ),
-          }))}
-          className="w-48"
-        />
-      </SettingRow>
+        <SettingRow label={t("settings.cardLanguage")} hint={t("settings.cardLanguageHint")}>
+          <Select<CardLanguage>
+            label={t("settings.cardLanguage")}
+            value={settings.cardLanguage}
+            onValueChange={(cardLanguage) => update.mutate({ cardLanguage })}
+            options={(["fr", "en", "de", "it", "es", "pt"] as const).map((value) => ({
+              value,
+              textValue: t(`cardLanguages.${value}`),
+              label: (
+                <span className="inline-flex items-center gap-2">
+                  <Flag language={value.toUpperCase() as Language} />
+                  {t(`cardLanguages.${value}`)}
+                </span>
+              ),
+            }))}
+            className="w-48"
+          />
+        </SettingRow>
 
-      <SettingRow label={t("settings.mode")} hint={t("settings.modeHint")}>
-        <Segmented<ThemeMode>
-          label={t("settings.mode")}
-          value={settings.mode}
-          options={[
-            { value: "dark", label: t("modes.dark"), icon: Moon },
-            { value: "light", label: t("modes.light"), icon: Sun },
-          ]}
-          onChange={(mode) => update.mutate({ mode })}
-        />
-      </SettingRow>
+        <SettingRow label={t("settings.mode")} hint={t("settings.modeHint")}>
+          <Segmented<ThemeMode>
+            label={t("settings.mode")}
+            value={settings.mode}
+            options={[
+              { value: "dark", label: t("modes.dark"), icon: Moon },
+              { value: "light", label: t("modes.light"), icon: Sun },
+            ]}
+            onChange={(mode) => update.mutate({ mode })}
+          />
+        </SettingRow>
 
-      <SettingRow label={t("settings.theme")} hint={t("settings.themeHint")} stacked>
-        <ThemePicker active={settings.theme} mode={settings.mode} />
-      </SettingRow>
+        <SettingRow label={t("settings.theme")} hint={t("settings.themeHint")} stacked>
+          <ThemePicker active={settings.theme} mode={settings.mode} />
+        </SettingRow>
 
-      <SettingRow label={t("update.title")} hint={t("update.hint")}>
-        <Updates
-          checkUpdates={settings.checkUpdates}
-          onToggle={(checkUpdates) => update.mutate({ checkUpdates })}
-        />
-      </SettingRow>
+        <SettingRow label={t("update.title")} hint={t("update.hint")}>
+          <Updates
+            checkUpdates={settings.checkUpdates}
+            onToggle={(checkUpdates) => update.mutate({ checkUpdates })}
+          />
+        </SettingRow>
+      </div>
+      <SettingsFile />
     </div>
   );
 }

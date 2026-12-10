@@ -211,16 +211,14 @@ test.describe("Paramètres", () => {
   });
 
   test("exports the settings as JSON and imports them back after a confirmation", async ({ page }) => {
-    await openApp(page, { path: "/settings/backup" });
+    await openApp(page, { path: "/settings/preferences" });
     const section = page.getByRole("region", { name: "Fichier de paramètres" });
     answerFileDialog(page, "C:/tests/ygo-parametres.json");
     await section.getByRole("button", { name: "Exporter les paramètres" }).click();
     await expect(page.getByText("Paramètres exportés")).toBeVisible();
 
-    await page.getByRole("link", { name: "Préférences" }).click();
     await page.getByRole("group", { name: "Mode" }).getByRole("button", { name: "Clair" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
-    await page.getByRole("link", { name: "Sauvegarde" }).click();
 
     answerFileDialog(page, "C:/tests/ygo-parametres.json");
     await section.getByRole("button", { name: "Importer des paramètres…" }).click();
@@ -238,7 +236,7 @@ test.describe("Paramètres", () => {
     await page.getByRole("button", { name: "Exporter en CSV" }).click();
     await expect(page.getByText(/lignes exportées/)).toBeVisible();
 
-    await page.getByRole("link", { name: "Sauvegarde" }).click();
+    await page.getByRole("link", { name: "Préférences" }).click();
     const section = page.getByRole("region", { name: "Fichier de paramètres" });
     answerFileDialog(page, "C:/tests/collection.csv");
     await section.getByRole("button", { name: "Importer des paramètres…" }).click();

@@ -244,16 +244,15 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   puis les champs modifiés), date relative ; « Annuler ce changement » (lui seul) et
   « Revenir ici » (lui et tous les plus récents).
 - **Paramètres** : Préférences (langues, mode, thème — une carte par thème et « Créer un thème »,
-  §8 —, mises à jour) ; Collection (import CSV annulable, export, dossier de numérisation — sans
+  §8 —, mises à jour, fichier de paramètres — « Exporter les paramètres » en JSON, « Importer des
+  paramètres… » après une confirmation qui dit ce qui sera remplacé ; fichier refusé en alerte, rien
+  n'est changé ; dossier de sauvegarde introuvable ici signalé, sauvegarde désactivée —) ; Collection (import CSV annulable, export, dossier de numérisation — sans
   dossier : « Utiliser le dossier Caméra de <téléphone> » si un téléphone est relié, « Choisir un
   dossier » ; avec : le dossier, ce qui est lu, « Changer de dossier », « Désactiver » —) ;
   Sauvegarde (dossier des données — conservé après désinstallation, « Ouvrir le dossier » —,
   sauvegarde automatique — dossier choisi, dernière sauvegarde,
   échec signalé en alerte, « Sauvegarder maintenant », « Changer de dossier… », « Désactiver »,
-  « Restaurer les corrections… » (aussi sans dossier choisi) —, fichier de paramètres — « Exporter
-  les paramètres » en JSON, « Importer des paramètres… » après une confirmation qui dit ce qui sera
-  remplacé ; fichier refusé en alerte, rien n'est changé ; dossier de sauvegarde introuvable ici
-  signalé, sauvegarde désactivée —) ; Données (import de la Database : état — à jour du, sets et cartes —, une carte par
+  « Restaurer les corrections… » (aussi sans dossier choisi) —) ; Données (import de la Database : état — à jour du, sets et cartes —, une carte par
   portée — toute la Database, un set avec ses suggestions, une carte par passcode à 8 chiffres
   reconnue ou non, banlist seule avec ses comptes —, « Forcer la mise à jour », ce qui va se
   passer, un bouton qui nomme ce qu'il lance et dit pourquoi il est désactivé ; import des prix Cardmarket — date des prix courants, « Télécharger et importer les prix » en un
