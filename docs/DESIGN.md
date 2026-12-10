@@ -150,7 +150,7 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
 
 ## 6. Écrans
 
-- **Ma collection — tableau** : sélection, carte (vignette, nom → recherche, archétype → filtre),
+- **Ma collection — tableau** : sélection, carte (vignette, nom ↗ → la Database, cherchée sur le nom exact, archétype → filtre),
   set (→ filtre), rareté · langue · état · 1re éd., quantité, prix (total si quantité > 1, marché
   en or), commentaire tronqué, date relative, lien Cardmarket. Colonnes redimensionnables
   (mémorisées), la colonne Carte prend le reste. En-têtes triables avec sens et rang ; le menu de

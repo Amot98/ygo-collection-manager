@@ -275,7 +275,7 @@ const fr = {
     selectAll: "Tout sélectionner sur cette page",
     selectRow: "Sélectionner {{name}}",
     filterBy: "Filtrer par {{value}}",
-    searchName: "Chercher {{name}}",
+    showInDatabase: "Voir {{name}} dans la Database",
     sortBy: "Trier par {{column}}",
     sortRank: "tri n° {{rank}}",
     rowsPerPage: "Lignes par page",

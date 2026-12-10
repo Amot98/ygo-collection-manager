@@ -271,7 +271,7 @@ const en: Messages = {
     selectAll: "Select everything on this page",
     selectRow: "Select {{name}}",
     filterBy: "Filter by {{value}}",
-    searchName: "Search {{name}}",
+    showInDatabase: "Show {{name}} in the Database",
     sortBy: "Sort by {{column}}",
     sortRank: "sort #{{rank}}",
     rowsPerPage: "Rows per page",

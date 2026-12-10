@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ExternalLink } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpRight, ExternalLink } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { CollectionRow_Serialize as CollectionRow } from "@/bindings";
@@ -41,7 +41,7 @@ const CARD_MIN = 220;
 
 export type RowActions = {
   open: (row: CollectionRow) => void;
-  searchName: (name: string) => void;
+  showInDatabase: (name: string) => void;
   filterSet: (set: string) => void;
   filterArchetype: (archetype: string) => void;
 };
@@ -200,11 +200,15 @@ export function CollectionTable({
                     <div className="flex min-w-0 flex-col">
                       <button
                         type="button"
-                        onClick={(e) => (stop(e), actions.searchName(row.name))}
-                        className="truncate text-left text-body-strong hover:underline"
-                        aria-label={t("table.searchName", { name: row.name })}
+                        onClick={(e) => (stop(e), actions.showInDatabase(row.name))}
+                        className="group flex min-w-0 items-center gap-1 text-left text-body-strong"
+                        aria-label={t("table.showInDatabase", { name: row.name })}
                       >
-                        {row.name}
+                        <span className="truncate group-hover:underline">{row.name}</span>
+                        <ArrowUpRight
+                          aria-hidden
+                          className="size-3.5 shrink-0 text-fg-secondary group-hover:text-primary-text"
+                        />
                       </button>
                       {row.archetype && (
                         <button

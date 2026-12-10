@@ -115,6 +115,13 @@ test.describe("Ma collection", () => {
     await expect(page.getByRole("option", { name: /Inconnue/ })).toHaveCount(0);
   });
 
+  test("a card's name leads to the Database, searched on that exact name", async ({ page }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Voir Magicien Sombre dans la Database" }).first().click();
+    await expect(page.getByRole("searchbox")).toHaveValue('"Magicien Sombre"');
+    await expect(page.getByRole("article", { name: "Magicien Sombre" })).toBeVisible();
+  });
+
   test("a search narrows the estimated value and the cards to what it matches", async ({ page }) => {
     await openApp(page);
     const value = page.getByText("Valeur estimée", { exact: true }).locator("..");
