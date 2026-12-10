@@ -79,7 +79,10 @@ pub fn add_printing(db: &crate::storage::Db, input: PrintingInput) -> AppResult<
                     ]),
                 );
             }
-            _ => record(tx, &key, ADD)?,
+            _ => {
+                refuse_unknown(key.rarity)?;
+                record(tx, &key, ADD)?;
+            }
         }
         tx.execute(
             "insert or ignore into set_cards (set_code, passcode, number, rarity) values (?1, ?2, ?3, ?4)",
@@ -90,7 +93,8 @@ pub fn add_printing(db: &crate::storage::Db, input: PrintingInput) -> AppResult<
 }
 
 /// Removes a printing: one the user added is forgotten, one upstream lists is removed for good
-/// (the next imports skip it).
+/// (the next imports skip it). An `UNKNOWN` one included: upstream writes notes where the rarity
+/// goes (`New`, `Reprint`), which the import reads as `UNKNOWN`.
 pub fn remove_printing(db: &crate::storage::Db, input: PrintingInput) -> AppResult<()> {
     let key = validate(&input)?;
     db.write(|tx| {
@@ -265,7 +269,7 @@ pub(crate) fn checked(correction: PrintingCorrection) -> Option<PrintingCorrecti
     })
     .ok()?;
     let action = correction.action.trim().to_uppercase();
-    if action != ADD && action != REMOVE {
+    if action != REMOVE && (action != ADD || refuse_unknown(key.rarity).is_err()) {
         return None;
     }
     Some(PrintingCorrection {
@@ -302,9 +306,6 @@ fn validate(input: &PrintingInput) -> AppResult<Key> {
     } else if number.len() > NUMBER_MAX || !number.chars().all(|c| c.is_ascii_alphanumeric()) {
         errors.push(FieldError::new("number", "invalid").with_value(input.number.trim()));
     }
-    if input.rarity == DatabaseRarity::UNKNOWN {
-        errors.push(FieldError::new("rarity", "unknown_value").with_value(input.rarity.as_str()));
-    }
     if input.passcode == 0 {
         errors.push(FieldError::new("passcode", "required"));
     }
@@ -317,6 +318,17 @@ fn validate(input: &PrintingInput) -> AppResult<Key> {
         number,
         rarity: input.rarity,
     })
+}
+
+/// The user adds a printing at a rarity: `UNKNOWN` is not one. Restoring or removing an `UNKNOWN`
+/// printing upstream lists is allowed.
+fn refuse_unknown(rarity: DatabaseRarity) -> AppResult<()> {
+    if rarity == DatabaseRarity::UNKNOWN {
+        return Err(AppError::validation("Invalid printing").with_fields(vec![
+            FieldError::new("rarity", "unknown_value").with_value(rarity.as_str()),
+        ]));
+    }
+    Ok(())
 }
 
 fn action_of(conn: &Connection, key: &Key) -> AppResult<Option<String>> {

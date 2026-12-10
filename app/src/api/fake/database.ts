@@ -374,6 +374,7 @@ export class FakeDatabase {
         message: "The card already has this printing",
         fields: [{ path: "number", code: "taken", value: printing[1] }],
       });
+    refuseUnknown(printing[2]);
     this.printingCorrections.set(key, { passcode, printing, action: "ADD" });
     return null;
   }
@@ -416,7 +417,7 @@ export class FakeDatabase {
   ) {
     let restored = 0;
     for (const c of corrections) {
-      if (c.action !== "ADD" && c.action !== "REMOVE") continue;
+      if (c.action !== "REMOVE" && (c.action !== "ADD" || c.rarity === "UNKNOWN")) continue;
       const { passcode, printing, key } = this.checkPrinting(c);
       this.printingCorrections.set(key, { passcode, printing, action: c.action });
       restored += 1;
@@ -424,6 +425,7 @@ export class FakeDatabase {
     return restored;
   }
 
+  /** Upstream's `UNKNOWN` printings (a note where the rarity goes) can be removed and restored. */
   private checkPrinting(input: PrintingInput) {
     const setCode = input.setCode.trim().toUpperCase();
     const raw = input.number.trim();
@@ -433,7 +435,6 @@ export class FakeDatabase {
     const fields = [
       ...(setCode ? [] : [{ path: "setCode", code: "required" }]),
       ...(number ? [] : [{ path: "number", code: "required" }]),
-      ...(input.rarity === "UNKNOWN" ? [{ path: "rarity", code: "unknown_value" }] : []),
     ];
     if (fields.length > 0) throw new CoreError({ code: "VALIDATION", message: "Invalid printing", fields });
     const printing: Printing = [setCode, number, input.rarity];
@@ -716,4 +717,14 @@ export class FakeDatabase {
   private publish(job: ImportJob) {
     for (const listener of this.listeners) listener(structuredClone(job));
   }
+}
+
+/** The user adds a printing at a rarity: `UNKNOWN` is not one. */
+function refuseUnknown(rarity: DatabaseRarity) {
+  if (rarity === "UNKNOWN")
+    throw new CoreError({
+      code: "VALIDATION",
+      message: "Invalid printing",
+      fields: [{ path: "rarity", code: "unknown_value", value: rarity }],
+    });
 }

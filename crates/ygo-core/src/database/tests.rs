@@ -895,3 +895,67 @@ fn the_users_printing_corrections_outlive_every_import() {
     assert!(removed.is_empty());
     assert!(core.db().read(corrections::all).unwrap().is_empty());
 }
+
+#[test]
+fn a_printing_upstream_lists_without_a_rarity_can_be_removed_and_restored() {
+    use crate::database::corrections::{self, PrintingInput};
+    let server = upstream_server();
+    let (_dir, core) = core(&server);
+    assert_eq!(
+        run(&core, request(ImportScope::DATABASE)).status,
+        ImportStatus::COMPLETED
+    );
+    // YGOPRODeck writes notes where the rarity goes (`New`), which the import reads as UNKNOWN.
+    core.db()
+        .write(|tx| {
+            tx.execute(
+                "insert into set_cards (set_code, passcode, number, rarity) values ('LOB', 46986414, '005', 'UNKNOWN')",
+                [],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    let unknown = |number: &str| PrintingInput {
+        passcode: 46986414,
+        set_code: "LOB".into(),
+        number: number.into(),
+        rarity: DatabaseRarity::UNKNOWN,
+    };
+    let rarities = |core: &Core| {
+        let detail = search::card(core.db(), 46986414, CardLanguage::En).unwrap();
+        let of = |printings: &[search::CardPrinting]| {
+            printings
+                .iter()
+                .map(|p| format!("{}-{} {}", p.set, p.number, p.rarity))
+                .collect::<Vec<_>>()
+        };
+        (of(&detail.printings), of(&detail.removed_printings))
+    };
+
+    corrections::remove_printing(core.db(), unknown("005")).unwrap();
+    let (shown, removed) = rarities(&core);
+    assert!(!shown.contains(&"LOB-005 UNKNOWN".to_owned()), "{shown:?}");
+    assert_eq!(removed, ["LOB-005 UNKNOWN"]);
+    let saved = core.db().read(corrections::all).unwrap();
+    assert!(
+        corrections::checked(saved[0].clone()).is_some(),
+        "the backup keeps it"
+    );
+
+    corrections::add_printing(core.db(), unknown("005")).unwrap();
+    let (shown, removed) = rarities(&core);
+    assert!(shown.contains(&"LOB-005 UNKNOWN".to_owned()), "{shown:?}");
+    assert!(removed.is_empty());
+
+    // Adding a new printing still needs a rarity, here and from a backup.
+    let error = corrections::add_printing(core.db(), unknown("077")).unwrap_err();
+    assert_eq!(
+        (error.code, error.fields[0].code.as_str()),
+        (ErrorCode::Validation, "unknown_value")
+    );
+    let added = corrections::PrintingCorrection {
+        action: corrections::ADD.into(),
+        ..saved[0].clone()
+    };
+    assert!(corrections::checked(added).is_none());
+}
