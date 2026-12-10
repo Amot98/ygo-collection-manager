@@ -101,6 +101,25 @@
   background: var(--rarity-gold-tint);
 }
 
+/* Overframe: the card's frame pushed out to its edges, the art spilling past the old one. The
+ * badge keeps its rarity's finish and draws the old frame as a second line inside the border. */
+.rarity-badge[data-rarity="OVERFRAME_ULTRA_RARE"],
+.rarity-badge[data-rarity="OVERFRAME_STARLIGHT_RARE"] {
+  outline: 1px solid var(--rarity-overframe-line);
+  outline-offset: -3px;
+}
+
+/* Overframe Ultra: Ultra's gold name, a stronger tint, and the double gold frame. */
+.rarity-badge[data-rarity="OVERFRAME_ULTRA_RARE"] {
+  --rarity-overframe-line: var(--rarity-gold-line);
+  color: var(--rarity-gold-text);
+  border-color: var(--rarity-gold-line);
+  background: rgba(217, 169, 58, 0.2);
+}
+[data-mode="light"] .rarity-badge[data-rarity="OVERFRAME_ULTRA_RARE"] {
+  background: #f8ebc8;
+}
+
 /* Ultimate: antique gold in relief, an inner bevel and a shadow under the text. */
 .rarity-badge[data-rarity="ULTIMATE_RARE"] {
   color: #dcba72;
@@ -193,6 +212,17 @@
 }
 [data-mode="light"] .rarity-badge[data-rarity="STARLIGHT_RARE"] {
   border-color: rgba(120, 100, 160, 0.3);
+}
+
+/* Overframe Starlight: Starlight's pastel solid, inside the double frame (Overframe, above). */
+.rarity-badge[data-rarity="OVERFRAME_STARLIGHT_RARE"] {
+  --rarity-overframe-line: rgba(90, 70, 140, 0.55);
+  color: #2a2140;
+  border-color: rgba(255, 255, 255, 0.75);
+  background: linear-gradient(120deg, #fbd3e4, #fdf1c4, #cff3e2, #cfe2fb, #e3d7fb);
+}
+[data-mode="light"] .rarity-badge[data-rarity="OVERFRAME_STARLIGHT_RARE"] {
+  border-color: rgba(120, 100, 160, 0.45);
 }
 
 /* Grand Master: a case — very dark fill, gold text, thick gold and rainbow outline, halo.

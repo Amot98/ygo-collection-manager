@@ -23,6 +23,7 @@ fn tier(rarity: DatabaseRarity) -> Option<u8> {
         R::RARE => Some(1),
         R::SUPER_RARE
         | R::ULTRA_RARE
+        | R::OVERFRAME_ULTRA_RARE
         | R::SECRET_RARE
         | R::GOLD_RARE
         | R::ULTIMATE_RARE
@@ -34,6 +35,7 @@ fn tier(rarity: DatabaseRarity) -> Option<u8> {
         | R::GHOST_RARE
         | R::GOLD_GHOST_RARE
         | R::STARLIGHT_RARE
+        | R::OVERFRAME_STARLIGHT_RARE
         | R::GRAND_MASTER_RARE => Some(3),
         R::UNKNOWN => None,
     }

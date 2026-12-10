@@ -73,8 +73,8 @@ test.describe("La Database", () => {
     // The user tells a product's rarity, then gives it back to the import.
     await card.getByRole("button", { name: "Choisir la rareté de ce produit LOB" }).first().click();
     // Every rarity can be chosen, not only those the Database lists for the card in the set.
-    await expect(page.getByRole("menuitem", { name: /Starlight Rare/ })).toBeVisible();
-    await page.getByRole("menuitem", { name: /Ultra Rare/ }).click();
+    await expect(page.getByRole("menuitem", { name: /^Starlight Rare/ })).toBeVisible();
+    await page.getByRole("menuitem", { name: /^Ultra Rare/ }).click();
     const lob = card.getByRole("row", { name: /LOB/ }).first();
     await expect(lob).toContainText("rareté choisie par vous");
     await card.getByRole("button", { name: "Choisir la rareté de ce produit LOB" }).first().click();

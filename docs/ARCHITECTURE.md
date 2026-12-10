@@ -42,7 +42,9 @@ Choix de comportement à connaître :
 - **Codes de set** : jusqu'à 8 caractères, mis en majuscules à l'écriture.
 - **Raretés amont** : une étiquette inconnue de la table d'alias est reconnue si elle épelle une
   constante (`Gold Secret Rare` → `GOLD_SECRET_RARE`), sinon `UNKNOWN`. Les impressions Overframe
-  comptent comme Ultra Rare et Starlight Rare.
+  comptent comme Ultra Rare et Starlight Rare : ni YGOPRODeck ni Cardmarket ne les distinguent.
+  Overframe Ultra Rare et Overframe Starlight Rare (de nouveau depuis 1.5.3, retirées par la
+  migration V3) sont des raretés que l'utilisateur choisit, proposées partout comme les autres.
 - **Database** : la carte « ??? » de YGOPRODeck (cartes non révélées des decklists) n'est pas
   importée.
 - **Rapprochement des prix** : à égalité, l'ordre des candidats est alphabétique, pour un résultat

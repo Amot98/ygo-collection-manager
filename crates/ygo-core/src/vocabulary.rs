@@ -89,6 +89,7 @@ vocabulary!(
         RARE,
         SUPER_RARE,
         ULTRA_RARE,
+        OVERFRAME_ULTRA_RARE,
         SECRET_RARE,
         PRISMATIC_SECRET_RARE,
         PLATINUM_SECRET_RARE,
@@ -100,6 +101,7 @@ vocabulary!(
         GHOST_RARE,
         QUARTER_CENTURY_SECRET_RARE,
         STARLIGHT_RARE,
+        OVERFRAME_STARLIGHT_RARE,
         GRAND_MASTER_RARE,
         UNKNOWN,
     }
@@ -136,6 +138,7 @@ vocabulary!(
         RARE,
         SUPER_RARE,
         ULTRA_RARE,
+        OVERFRAME_ULTRA_RARE,
         SECRET_RARE,
         PRISMATIC_SECRET_RARE,
         PLATINUM_SECRET_RARE,
@@ -147,6 +150,7 @@ vocabulary!(
         GHOST_RARE,
         QUARTER_CENTURY_SECRET_RARE,
         STARLIGHT_RARE,
+        OVERFRAME_STARLIGHT_RARE,
         GRAND_MASTER_RARE,
         UNKNOWN,
     }
@@ -177,7 +181,8 @@ const RARITY_LABELS: &[(&str, DatabaseRarity)] = &[
     ),
     ("Ultra Rare (Pharaoh's Rare)", DatabaseRarity::ULTRA_RARE),
     ("Ultra Parallel Rare", DatabaseRarity::ULTRA_RARE),
-    // Overframe printings are not rarities of their own (owner's decision, migration V3).
+    // Overframe is the user's to choose (owner's decision): upstream does not tell it apart, and
+    // the import keeps these labels on their base rarity.
     ("Overframe Ultra Rare", DatabaseRarity::ULTRA_RARE),
     ("Overframe Starlight Rare", DatabaseRarity::STARLIGHT_RARE),
     (
