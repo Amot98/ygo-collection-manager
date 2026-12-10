@@ -318,6 +318,59 @@ fn names_read(db: &Db, lines: &[String]) -> AppResult<Vec<NameHit>> {
     })
 }
 
+/// Among these cards, the one whose text the photo shows, when its text reads clearly better than
+/// the others': the share of its text's words (four letters or more, in any of its languages)
+/// read on the photo, at least 40 % and 15 points above the next.
+fn own_text(db: &Db, passcodes: &[u32], lines: &[String]) -> AppResult<Option<u32>> {
+    if passcodes.len() < 2 {
+        return Ok(None);
+    }
+    let long = |text: &str| -> Vec<String> {
+        let mut words: Vec<String> = reading::words(text)
+            .into_iter()
+            .filter(|w| w.chars().count() >= 4)
+            .collect();
+        words.sort();
+        words.dedup();
+        words
+    };
+    let read = long(&lines.join(" "));
+    let mut shares: Vec<(u32, f64)> = db.read(|conn| {
+        let mut texts = conn.prepare_cached(
+            "select description from cards where passcode = ?1 and description is not null
+             union all select description from card_translations
+              where passcode = ?1 and description is not null",
+        )?;
+        let mut shares = Vec::new();
+        for passcode in passcodes {
+            let descriptions: Vec<String> = texts
+                .query_map([passcode], |r| r.get(0))?
+                .collect::<Result<_, _>>()?;
+            let share = descriptions
+                .iter()
+                .map(|d| long(d))
+                .filter(|words| words.len() >= 5)
+                .map(|words| {
+                    let found = words
+                        .iter()
+                        .filter(|w| read.binary_search(w).is_ok())
+                        .count();
+                    found as f64 / words.len() as f64
+                })
+                .fold(0.0, f64::max);
+            shares.push((*passcode, share));
+        }
+        Ok(shares)
+    })?;
+    shares.sort_by(|a, b| b.1.total_cmp(&a.1));
+    Ok(match shares.as_slice() {
+        [(passcode, first), (_, second), ..] if *first >= 0.4 && *first >= second + 0.15 => {
+            Some(*passcode)
+        }
+        _ => None,
+    })
+}
+
 /// The cards the photo may show, likeliest first: a confirmed code's, else the one named by
 /// both its name and its passcode, else by its name, else by its passcode; then the others the
 /// photo names, to switch to.
@@ -343,6 +396,23 @@ fn identify(
     });
     if let Some(hit) = named_and_numbered {
         push(hit.passcode, PhotoClue::NAME);
+    }
+    // Effect texts quote other cards (« "Fallen of Albaz" + 1 monster »): when the title does not
+    // read, a quoted name may be another card's. The card on the photo is the one whose own text
+    // was read.
+    let mut named: Vec<u32> = names.iter().map(|h| h.passcode).collect();
+    for passcode in &evidence.passcodes {
+        if !named.contains(passcode) {
+            named.push(*passcode);
+        }
+    }
+    if let Some(passcode) = own_text(db, &named, lines)? {
+        let clue = if names.iter().any(|h| h.passcode == passcode) {
+            PhotoClue::NAME
+        } else {
+            PhotoClue::PASSCODE
+        };
+        push(passcode, clue);
     }
     for hit in names {
         push(hit.passcode, PhotoClue::NAME);

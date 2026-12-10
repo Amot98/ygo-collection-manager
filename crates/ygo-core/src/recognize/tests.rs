@@ -18,6 +18,11 @@ const CYBERDARKNESS: u32 = 18967507;
 const ALBION: u32 = 38811586;
 const FINMEL: u32 = 34541940;
 const MEDIUS: u32 = 97556336;
+const FALLEN: u32 = 68468459;
+
+const ALBION_TEXT: &str = "\"Fallen of Albaz\" + 1 LIGHT Spellcaster monster
+Cannot be used as Fusion Material. Your opponent cannot target this card with card effects. You can only use each of the following effects of \"Albion the Sanctifire Dragon\" once per turn. During your opponent's turn (Quick Effect): You can target 2 monsters in any GY(s); Special Summon both monsters, 1 to each field. If this card is in your GY: You can Tribute 4 monsters, the 2 in the Extra Monster Zones and the 2 in the center Main Monster Zones, and if you do, Special Summon this card.";
+const FALLEN_TEXT: &str = "If this card is in your hand: You can discard 1 card; Fusion Summon 1 Fusion Monster from your Extra Deck, using monsters on either field as Fusion Material, including this card in your hand, but you cannot use other monsters you control as Fusion Material. You can only use this effect of \"Fallen of Albaz\" once per turn.";
 
 fn row(passcode: u32, name: &str) -> CardRow {
     CardRow {
@@ -48,7 +53,14 @@ fn core() -> (tempfile::TempDir, Core) {
                 tx,
                 &[
                     row(CYBERDARKNESS, "Cyberdarkness Dragon"),
-                    row(ALBION, "Albion the Sanctifire Dragon"),
+                    CardRow {
+                        description: Some(ALBION_TEXT.into()),
+                        ..row(ALBION, "Albion the Sanctifire Dragon")
+                    },
+                    CardRow {
+                        description: Some(FALLEN_TEXT.into()),
+                        ..row(FALLEN, "Fallen of Albaz")
+                    },
                     row(FINMEL, "Artmage Finmel"),
                     row(MEDIUS, "Medius the Pure"),
                 ],
@@ -281,4 +293,30 @@ fn a_photo_without_a_card_recognises_none() {
     let found = recognize(core.db(), &reader, Path::new("p.jpg"), CardLanguage::Fr).unwrap();
     assert!(found.cards.is_empty());
     assert!(!found.first_edition);
+}
+
+#[test]
+fn a_name_the_effect_quotes_does_not_win_over_the_card_whose_text_was_read() {
+    let (_dir, core) = core();
+    // A blurry frame: the title and the code do not read, the effect text does. It quotes the
+    // Fusion Material first, and its own name cut by the line end.
+    let reader = Canned::default().at(
+        0,
+        0,
+        &[
+            "[DRAGON/ FUSION/ EFFECTI",
+            "\"Fallen of Albaz\" + I LIGHT Spellcaster monster",
+            "Cannot be used as Fusion Material. Your opponent cannot target this card with",
+            "card effects, You can only use each of the following effects of \"Albion the Sanctifire",
+            "Dragon\" once per turn, During your opponent's turn (Quick Effect): You can target",
+            "2 monsters in any GY(s): Special Summon both monsters, I to each field. If this card",
+            "is in your GY: You cart Tribute 4 monsters, the 2 in the Extra Monster Zones and",
+            "the 2 in the center Main Monster Zones, and if you do, Special Summon this card.",
+        ],
+    );
+    let found = recognize(core.db(), &reader, Path::new("p.jpg"), CardLanguage::En).unwrap();
+    let card = first(&found.cards);
+    assert_eq!((card.passcode, card.found_by), (ALBION, PhotoClue::NAME));
+    // The other card is still offered.
+    assert!(found.cards.iter().any(|c| c.passcode == FALLEN));
 }
