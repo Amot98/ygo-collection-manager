@@ -318,6 +318,20 @@ test.describe("Decks", () => {
     await expect(page.getByRole("article").filter({ hasText: "Yeux Bleus classique" })).toBeVisible();
   });
 
+  test("renaming a deck from my decks keeps its cover", async ({ page }) => {
+    await openApp(page, { path: "/decks" });
+    await page.getByRole("button", { name: "Actions pour Magicien Sombre — Héritage" }).click();
+    await page.getByRole("menuitem", { name: "Renommer" }).click();
+    const dialog = page.getByRole("dialog", { name: "Renommer le deck" });
+    await dialog.getByRole("textbox").fill("Héritage");
+    await dialog.getByRole("button", { name: "Renommer" }).click();
+    await expect(dialog).toBeHidden();
+    await page.getByRole("link", { name: "Héritage", exact: true }).first().click();
+    await expect(
+      page.getByRole("region", { name: "Main deck" }).getByRole("button", { name: /illustration du deck/ }),
+    ).toHaveCount(3);
+  });
+
   test("Tokens and Skill cards are not offered", async ({ page }) => {
     await openApp(page, { path: "/decks/nouveau" });
     await page.getByRole("textbox", { name: "Nom du deck" }).press("Escape");

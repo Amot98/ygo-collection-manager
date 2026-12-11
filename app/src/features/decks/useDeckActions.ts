@@ -45,7 +45,13 @@ export function useDeckActions() {
           label: t("decks.toast.undo"),
           onClick: () =>
             void create
-              .mutateAsync({ name: deck.name, main: deck.main, extra: deck.extra, side: deck.side })
+              .mutateAsync({
+                name: deck.name,
+                cover: deck.cover,
+                main: deck.main,
+                extra: deck.extra,
+                side: deck.side,
+              })
               .then((restored) =>
                 notifySuccess(t("decks.toast.restored"), {
                   description: restored.name,
@@ -61,7 +67,10 @@ export function useDeckActions() {
     },
     rename: async (id: string, name: string) => {
       const deck = await fetchDeck(id);
-      await save.mutateAsync({ id, deck: { name, main: deck.main, extra: deck.extra, side: deck.side } });
+      await save.mutateAsync({
+        id,
+        deck: { name, cover: deck.cover, main: deck.main, extra: deck.extra, side: deck.side },
+      });
     },
   };
 }
