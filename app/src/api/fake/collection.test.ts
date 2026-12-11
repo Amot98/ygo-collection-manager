@@ -126,6 +126,20 @@ describe("simulated collection", () => {
     expect((await core.getHistory(10)).canRedo).toBe(true);
   });
 
+  it("refuses a revert onto a printing another row now holds, and writes nothing", async () => {
+    const core = empty();
+    const a = await core.addCard(card(1, "A"));
+    await core.updateCard(a.id, 1, card(1, "A", { condition: "LP" }));
+    const edit = (await core.getHistory(10)).changes[0];
+    if (!edit) throw new Error("expected the edit");
+    await core.addCard(card(1, "A"));
+
+    expect(await codeOf(core.revertChange(edit.id))).toBe("CONFLICT_PRINTING");
+    const conditions = (await core.searchCollection(query)).items.map((c) => c.condition).sort();
+    expect(conditions).toEqual(["LP", "NM"]);
+    expect((await core.getHistory(10)).changes).toHaveLength(3);
+  });
+
   it("round-trips a CSV through its simulated files", async () => {
     const files = new Map<string, string>();
     const core = createFakeCore({ scenario: "empty-collection", files });

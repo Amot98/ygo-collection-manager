@@ -328,6 +328,40 @@ fn rewind_undoes_the_target_and_everything_after_while_revert_touches_only_its_c
 }
 
 #[test]
+fn a_revert_onto_a_printing_another_row_now_holds_is_refused() {
+    let (_dir, core) = core();
+    let a = cards::add_card(core.db(), card(1, "A")).unwrap();
+    cards::update_card(
+        core.db(),
+        &a.id,
+        1,
+        UpsertCard {
+            condition: Condition::LP,
+            ..card(1, "A")
+        },
+    )
+    .unwrap();
+    let edit = history::history(core.db(), 10).unwrap().changes[0]
+        .id
+        .clone();
+    let b = cards::add_card(core.db(), card(1, "A")).unwrap();
+    assert!(!b.merged, "A is LP now: the NM copy is a row of its own");
+
+    let error = history::revert(core.db(), &edit).unwrap_err();
+    assert_eq!(error.code, ErrorCode::ConflictPrinting);
+    assert_eq!(error.fields[0].value.as_deref(), Some(b.id.as_str()));
+    let rows = search::search(core.db(), query()).unwrap().items;
+    let mut conditions: Vec<_> = rows.iter().map(|c| c.condition).collect();
+    conditions.sort_by_key(|c| format!("{c:?}"));
+    assert_eq!(
+        conditions,
+        [Condition::LP, Condition::NM],
+        "nothing written"
+    );
+    assert_eq!(history::history(core.db(), 10).unwrap().changes.len(), 3);
+}
+
+#[test]
 fn the_journal_keeps_the_last_hundred_changes() {
     let (_dir, core) = core();
     for i in 0..105 {

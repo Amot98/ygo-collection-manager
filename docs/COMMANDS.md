@@ -116,7 +116,7 @@ les lignes puis importe. Dans les deux cas, **un seul** changement annulable de 
 | `get_history` | `{ limit (1–100) }` | `{ changes: Change[], canUndo, canRedo }` | |
 | `undo` / `redo` | — | `{ affected, history }` | NOTHING_TO_UNDO / NOTHING_TO_REDO |
 | `rewind_to` | `{ changeId }` | `{ affected, history }` | NOT_FOUND |
-| `revert_change` | `{ changeId }` | `{ affected, history }` | NOT_FOUND |
+| `revert_change` | `{ changeId }` | `{ affected, history }` | NOT_FOUND, CONFLICT_PRINTING (une autre ligne a pris l'impression à remettre ; `fields[0].value` = son id) |
 
 `Change = { id, kind: ChangeKind, cardCount, names: string[] /* noms distincts des
 cartes touchées, 3 au plus */, nameCount /* noms distincts en tout */, source? /* fichier

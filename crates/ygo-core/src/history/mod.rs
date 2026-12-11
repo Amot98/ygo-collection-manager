@@ -19,7 +19,7 @@ use specta::Type;
 
 use crate::collection::model::CollectionCard;
 use crate::collection::store;
-use crate::error::{AppError, AppResult, ErrorCode};
+use crate::error::{AppError, AppResult, ErrorCode, FieldError};
 use crate::now;
 use crate::storage::Db;
 use crate::vocabulary::ChangeKind;
@@ -359,8 +359,21 @@ pub fn revert(db: &Db, change_id: &str) -> AppResult<HistoryOutcome> {
             }
         }
         for (card_id, current, before) in restores {
-            let restored =
-                store::restore(tx, &collection_id, before.as_ref().expect("restore"), &now)?;
+            let before = before.as_ref().expect("restore");
+            // A later change may have given another row the printing this one had: refuse, as
+            // an edit onto that printing is, rather than fail on the unique constraint.
+            if let Some(other) = store::find_by_printing(tx, &collection_id, &before.printing())?
+                && other.id != card_id
+            {
+                return Err(AppError::new(
+                    ErrorCode::ConflictPrinting,
+                    "Another row now holds the printing this change would put back; change its quantity instead.",
+                )
+                .with_fields(vec![
+                    FieldError::new("existingId", "conflict").with_value(other.id),
+                ]));
+            }
+            let restored = store::restore(tx, &collection_id, before, &now)?;
             entries.push(Entry {
                 card_id,
                 before: current,

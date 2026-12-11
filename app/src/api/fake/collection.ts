@@ -473,6 +473,21 @@ export class FakeCollection {
   revertChange(changeId: string): HistoryOutcome {
     const target = this.target(changeId);
     if (target.undone) return this.outcome(0);
+    for (const { cardId, before } of target.entries) {
+      const other =
+        before &&
+        [...this.rows.values()].find(
+          (r) =>
+            r.id !== cardId &&
+            printingKey(r) === printingKey(before) &&
+            !target.entries.some((e) => e.cardId === r.id && !e.before),
+        );
+      if (other) {
+        throw fail("CONFLICT_PRINTING", "Another row now holds the printing this change would put back", [
+          { path: "existingId", code: "conflict", value: other.id },
+        ]);
+      }
+    }
     const entries: Entry[] = [];
     for (const entry of target.entries) {
       const current = this.rows.get(entry.cardId) ?? null;
