@@ -110,6 +110,8 @@ const fr = {
     toast_other: "{{count}} cartes de votre collection ont bougé d'au moins {{percent}} %",
     toastBody: "{{up}} en hausse, {{down}} en baisse.",
     open: "Voir",
+    openMoves: "Variations",
+    openWants: "Souhaits",
   },
   value: {
     open: "Évolution de la valeur estimée",

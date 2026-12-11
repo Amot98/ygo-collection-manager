@@ -192,7 +192,7 @@ test.describe("Paramètres", () => {
     await expect(page.getByText(/cartes de votre collection ont bougé d'au moins 10 %/)).toBeVisible({
       timeout: 15_000,
     });
-    await page.getByRole("button", { name: "Voir", exact: true }).click();
+    await page.getByRole("button", { name: "Variations", exact: true }).click();
     await expect(dialog.getByRole("row").nth(1)).toBeVisible();
     await expect(dialog.getByRole("columnheader", { name: "Variation" })).toBeVisible();
     await expectAccessible(page, "price moves");

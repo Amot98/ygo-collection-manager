@@ -106,6 +106,8 @@ const en: Messages = {
     toast_other: "{{count}} cards of your collection moved by at least {{percent}} %",
     toastBody: "{{up}} up, {{down}} down.",
     open: "Show",
+    openMoves: "Moves",
+    openWants: "Wishlist",
   },
   value: {
     open: "Estimated value over time",

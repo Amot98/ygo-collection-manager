@@ -17,6 +17,7 @@ export function Toaster() {
           success: "[&_[data-icon]]:!text-success",
           error: "[&_[data-icon]]:!text-error",
           actionButton: "!bg-primary/15 !text-primary-text !font-semibold",
+          cancelButton: "!bg-primary/15 !text-primary-text !font-semibold",
           closeButton: "!bg-surface-elevated !border-border !text-fg-secondary",
         },
       }}

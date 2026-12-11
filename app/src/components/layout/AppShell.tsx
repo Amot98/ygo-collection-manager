@@ -19,6 +19,7 @@ import {
   isRunning,
   useDeckBanlistAlerts,
   usePriceAlerts,
+  type PriceAlert,
   useSettings,
   useWants,
   useAppInfo,
@@ -30,7 +31,7 @@ import {
   useRedo,
   useUndo,
 } from "@/api/queries";
-import type { AffectedDeck, PriceMoves_Serialize as PriceMoves } from "@/bindings";
+import type { AffectedDeck } from "@/bindings";
 import { Logo } from "@/components/layout/Logo";
 import { UiStateProvider, useUiState } from "@/components/layout/UiState";
 import { useSpace } from "@/components/layout/useSpace";
@@ -398,8 +399,9 @@ function Overlays() {
 }
 
 /**
- * When a price update completes: wants it brought under their maximum (a toast that leads to the
- * wishlist), cards of the collection that moved by at least the threshold (one that opens them).
+ * When a price update completes, one toast: the cards of the collection that moved by at least
+ * the threshold (« Voir » opens them) and the wants it brought under their maximum (« Voir la
+ * liste »), whichever it has to say, both in the same toast when it has both.
  */
 function PriceAlerts() {
   const { t } = useTranslation();
@@ -407,24 +409,30 @@ function PriceAlerts() {
   const { setPriceMovesOpen } = useUiState();
   const lang = useSettings().data?.cardLanguage ?? "fr";
   const announce = useCallback(
-    (count: number) =>
-      notifyInfo(t("wants.toast.alert", { count }), {
-        description: t("wants.toast.alertBody"),
-        action: { label: t("wants.toast.open"), onClick: () => void navigate({ to: "/wants" }) },
-      }),
-    [t, navigate],
-  );
-  const announceMoves = useCallback(
-    (moves: PriceMoves) => {
+    ({ newlyBelow, moves }: PriceAlert) => {
+      const openWants = { label: t("wants.toast.open"), onClick: () => void navigate({ to: "/wants" }) };
+      if (!moves) {
+        notifyInfo(t("wants.toast.alert", { count: newlyBelow }), {
+          description: t("wants.toast.alertBody"),
+          action: openWants,
+        });
+        return;
+      }
       const up = moves.moves.filter((m) => m.currentCents > m.previousCents).length;
+      const counts = t("priceMoves.toastBody", { up, down: moves.moves.length - up });
       notifyInfo(t("priceMoves.toast", { count: moves.moves.length, percent: moves.percent }), {
-        description: t("priceMoves.toastBody", { up, down: moves.moves.length - up }),
-        action: { label: t("priceMoves.open"), onClick: () => setPriceMovesOpen(true) },
+        description: newlyBelow > 0 ? `${counts} ${t("wants.toast.alert", { count: newlyBelow })}.` : counts,
+        // With both, the buttons name what each opens.
+        action: {
+          label: t(newlyBelow > 0 ? "priceMoves.openMoves" : "priceMoves.open"),
+          onClick: () => setPriceMovesOpen(true),
+        },
+        secondAction: newlyBelow > 0 ? { ...openWants, label: t("priceMoves.openWants") } : undefined,
       });
     },
-    [t, setPriceMovesOpen],
+    [t, navigate, setPriceMovesOpen],
   );
-  usePriceAlerts(lang, announce, announceMoves);
+  usePriceAlerts(lang, announce);
   return null;
 }
 

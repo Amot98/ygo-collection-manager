@@ -135,11 +135,11 @@ test.describe("Liste de souhaits", () => {
     ).toBeVisible({
       timeout: 15_000,
     });
-    // The same update announces the collection's price moves: its toast stacks over this one,
-    // and the stack opens under the pointer.
+    // The same update moved cards of the collection: one toast says both, one button each.
     await expect(page.getByText(/cartes de votre collection ont bougé/)).toBeVisible();
-    await page.getByText(/cartes de votre collection ont bougé/).hover();
-    await page.getByRole("button", { name: "Voir la liste" }).click();
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Variations", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Souhaits" }).click();
     const ash = page.getByRole("row").filter({ hasText: "Cendres de Fleur et Joyeux Printemps" });
     await expect(ash).toContainText("Passée sous votre seuil");
     await expect(page.getByRole("link", { name: /^Liste de souhaits/ })).toContainText("1 sous votre seuil");

@@ -987,16 +987,15 @@ export function useDeleteWants() {
   return useWantMutation((ids: string[]) => core.deleteWants(ids));
 }
 
+/** What a completed price update brought: wants newly under their maximum, the collection's moves. */
+export type PriceAlert = { newlyBelow: number; moves: PriceMoves | null };
+
 /**
  * Once in the window: when a price update completes, the wants it brought below their maximum
- * (« n cartes de votre liste sont passées sous votre seuil ») and the collection's printings that
- * moved by at least the alert threshold, for the shell to announce.
+ * and the collection's printings that moved by at least the alert threshold, together, for the
+ * shell to announce in one toast. Nothing when neither has anything to say.
  */
-export function usePriceAlerts(
-  lang: CardLanguage,
-  announce: (count: number) => void,
-  announceMoves: (moves: PriceMoves) => void,
-) {
+export function usePriceAlerts(lang: CardLanguage, announce: (alert: PriceAlert) => void) {
   const core = useCore();
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -1007,19 +1006,23 @@ export function usePriceAlerts(
       .onImportJobUpdated((job) => {
         if (job.kind !== "PRICES" || job.status !== "COMPLETED" || settled.has(job.id)) return;
         settled.add(job.id);
-        void queryClient
-          .fetchQuery({ queryKey: queryKeys.wants(lang), queryFn: () => core.listWants(lang), staleTime: 0 })
-          .then((wants) => {
-            const count = wants.filter((w) => w.newlyBelow).length;
-            if (active && count > 0) announce(count);
-          })
-          .catch(() => undefined);
-        void queryClient
-          .fetchQuery({ queryKey: queryKeys.priceMoves(lang), queryFn: () => core.getPriceMoves(lang), staleTime: 0 })
-          .then((moves) => {
-            if (active && moves.moves.length > 0) announceMoves(moves);
-          })
-          .catch(() => undefined);
+        // Either read may fail on its own: the other is still announced.
+        void Promise.allSettled([
+          queryClient.fetchQuery({
+            queryKey: queryKeys.wants(lang),
+            queryFn: () => core.listWants(lang),
+            staleTime: 0,
+          }),
+          queryClient.fetchQuery({
+            queryKey: queryKeys.priceMoves(lang),
+            queryFn: () => core.getPriceMoves(lang),
+            staleTime: 0,
+          }),
+        ]).then(([wants, moves]) => {
+          const newlyBelow = wants.status === "fulfilled" ? wants.value.filter((w) => w.newlyBelow).length : 0;
+          const moved = moves.status === "fulfilled" && moves.value.moves.length > 0 ? moves.value : null;
+          if (active && (newlyBelow > 0 || moved)) announce({ newlyBelow, moves: moved });
+        });
       })
       .then((stop) => {
         if (active) unlisten = stop;
@@ -1029,7 +1032,7 @@ export function usePriceAlerts(
       active = false;
       unlisten?.();
     };
-  }, [core, queryClient, lang, announce, announceMoves]);
+  }, [core, queryClient, lang, announce]);
 }
 
 /**
