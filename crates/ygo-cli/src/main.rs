@@ -19,7 +19,7 @@ use ygo_core::collection::{breakdown, cards, completion, csv, saved_filters, sea
 use ygo_core::database::{import as database_import, search as database};
 use ygo_core::prices::{download as price_download, import as price_import, query as prices};
 use ygo_core::vocabulary::ImportStatus;
-use ygo_core::{AppError, Core, Home, history};
+use ygo_core::{AppError, Core, Home, decks, history, wants};
 
 const USAGE: &str = "usage: ygo-cli <command> [args]
   summary
@@ -41,7 +41,8 @@ const USAGE: &str = "usage: ygo-cli <command> [args]
   price-download                                   (downloads Cardmarket's three files, imports them; waits)
   card-prices <passcode>   best-prices <number[] json> [setCode]   prices-dump   (latest snapshot)
   recognize <image|folder>...                      (reads card photos with Windows' OCR; writes nothing)
-  scan-dir <folder|off>    scan-check   (one look at the scan folder, then its inbox)   scan-inbox";
+  scan-dir <folder|off>    scan-check   (one look at the scan folder, then its inbox)   scan-inbox
+  decks | deck <id>        wants <en|fr|de|it|es|pt>   add-wants <WantInput[] json>";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -189,6 +190,10 @@ fn run(core: &Core, command: &str, args: &[String]) -> Outcome {
             }
         }
         "scan-inbox" => out(ygo_core::scan::inbox(db)),
+        "decks" => out(decks::list(db)),
+        "deck" => out(decks::get(db, &arg(0)?)),
+        "wants" => out(wants::list(db, json(&format!("\"{}\"", arg(0)?))?)),
+        "add-wants" => out(wants::add(db, json(&arg(0)?)?)),
         other => Err(format!("unknown command '{other}'")),
     }
 }
