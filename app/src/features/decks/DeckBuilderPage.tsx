@@ -39,6 +39,7 @@ import { DeleteDeckDialog, LeaveDeckDialog } from "@/features/decks/DeckDialogs"
 import { DeckHeader } from "@/features/decks/DeckHeader";
 import { DeckPanel } from "@/features/decks/DeckPanel";
 import { DeckStats } from "@/features/decks/DeckStats";
+import { OpeningHand } from "@/features/decks/OpeningHand";
 import { ZoneSection, type ZoneActions } from "@/features/decks/DeckZones";
 import { previewDrop, type DragSource, type DropPreview, type DropTarget } from "@/features/decks/dnd";
 import { clearDraft, readDraft, writeDraft } from "@/features/decks/drafts";
@@ -512,6 +513,7 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
               actions={zoneActions}
             />
           ))}
+          <OpeningHand deckId={id} main={lists.main} nameOf={nameOf} />
         </div>
         <DeckPanel
           q={search.q ?? ""}

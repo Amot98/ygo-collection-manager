@@ -87,6 +87,41 @@ test.describe("Decks", () => {
     await expect(page.getByRole("heading", { name: "Possession" }).locator("..")).toContainText("14/23");
   });
 
+  test("the opening hand gives the odds of each group, kept for the deck", async ({ page }) => {
+    await openApp(page, { path: `/decks/${DARK_MAGICIAN}` });
+    const hand = page.getByRole("region", { name: "Main de départ" });
+    await expect(hand.getByText(/Regroupez des cartes du Main deck/)).toBeVisible();
+    await hand.getByRole("button", { name: "Nouveau groupe" }).click();
+    await hand.getByRole("textbox", { name: "Nom du groupe 1" }).fill("Starters");
+    await hand.getByRole("button", { name: /^Cartes du groupe Starters/ }).click();
+    await page.getByRole("option", { name: /^Magicien Sombre\s*×3$/ }).click();
+    await page.keyboard.press("Escape");
+    // 1 − C(37,5)/C(40,5), going first.
+    await expect(hand.getByText("Chances pour Starters :").locator("..")).toContainText(/33,8\s%/);
+    await expect(hand.getByText("3 ex. sur 40")).toBeVisible();
+    await hand.getByRole("radio", { name: "En second · 6" }).click();
+    await expect(hand.getByText("Chances pour Starters :").locator("..")).toContainText(/39,4\s%/);
+
+    // A second group: the first one's cards are not offered, and both together get their odds.
+    await hand.getByRole("button", { name: "Nouveau groupe" }).click();
+    await hand.getByRole("button", { name: /^Cartes du groupe Groupe 2/ }).click();
+    await expect(page.getByRole("option", { name: /^Magicien Sombre\s*×3$/ })).toHaveCount(0);
+    await page.getByRole("option", { name: /^Kuriboh/ }).click();
+    await page.keyboard.press("Escape");
+    await expect(hand.getByText("Tous les groupes à la fois")).toBeVisible();
+    await expectAccessible(page, "opening hand");
+    await hand.screenshot({ path: "test-results/deck-opening-hand.png" });
+
+    // Kept for this deck in the window.
+    await page.reload();
+    await expect(
+      page.getByRole("region", { name: "Main de départ" }).getByRole("textbox", { name: "Nom du groupe 1" }),
+    ).toHaveValue("Starters");
+    await expect(page.getByRole("radio", { name: "En second · 6" })).toBeChecked();
+    await page.getByRole("button", { name: "Supprimer le groupe Groupe 2" }).click();
+    await expect(page.getByText("Tous les groupes à la fois")).toBeHidden();
+  });
+
   test("Genesys points never imported", async ({ page }) => {
     await openApp(page, { path: `/decks/${DARK_MAGICIAN}?check=genesys`, scenario: "genesys-missing" });
     await expect(page.getByText("Points Genesys non importés")).toBeVisible();

@@ -12,6 +12,7 @@ export function useFormat() {
   return useMemo(() => {
     const money = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" });
     const number = new Intl.NumberFormat(locale);
+    const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 });
     const date = new Intl.DateTimeFormat(locale, { dateStyle: "short" });
     const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" });
     const time = new Intl.DateTimeFormat(locale, { timeStyle: "short" });
@@ -23,6 +24,8 @@ export function useFormat() {
       locale,
       money: (cents: number | null | undefined) => (cents == null ? "—" : money.format(cents / 100)),
       number: (value: number) => number.format(value),
+      /** A ratio from 0 to 1, « 33,8 % »: one decimal at most. */
+      percent: (ratio: number) => percent.format(ratio),
       /** « 1re », « 2e » / « 1st », « 2nd »: written as the language abbreviates ordinals. */
       ordinal: (value: number) =>
         `${value}${ordinalSuffix[ordinalRules.select(value)] ?? ordinalSuffix.other}`,
