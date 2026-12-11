@@ -16,7 +16,8 @@
     "format": "prettier --write .",
     "test": "npm run tokens && vitest run",
     "test:watch": "vitest",
-    "test:e2e": "npm run build:web && playwright test",
+    "test:e2e": "npm run build:web && playwright test --project=chromium",
+    "test:e2e:webkit": "npm run build:web && playwright test --project=webkit",
     "test:app": "wdio run e2e-app/wdio.conf.ts",
     "check": "node ../scripts/check-version.mjs && npm run lint && npm run typecheck && npm run test && npm run test:e2e"
   },

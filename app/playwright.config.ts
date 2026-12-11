@@ -3,6 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 /**
  * Screens on the simulated core, in the web build (`npm run build:web`).
  * Chromium stands in for WebView2 (Windows), WebKit for the macOS and Linux WebViews.
+ * `npm run check` runs Chromium only: Windows is the one platform shipped, and WebKit took two
+ * thirds of the run. `npm run test:e2e:webkit` runs WebKit; `--update-snapshots` updates both.
  */
 export default defineConfig({
   testDir: "./e2e",

@@ -9,7 +9,8 @@ components kept as our own code), TanStack Query and Router, i18next. The design
 ```bash
 npm run dev:web        # in a browser, on the simulated core: the fast loop for screens
 npm run check          # version, lint (0 warnings), style rule, typecheck, Vitest, Playwright
-npm test               # Vitest only;  npm run test:e2e  Playwright only (builds dist-web first)
+npm test               # Vitest only;  npm run test:e2e  Playwright only, Chromium (builds dist-web first)
+npm run test:e2e:webkit   # the same screens on WebKit: not in `check`; run it before work on macOS or Linux
 npm run test:app       # WebdriverIO on target/release/ygo.exe (npx tauri build --no-bundle first)
 npx playwright test --update-snapshots   # a deliberate act: say so in the commit message
 ```
@@ -70,7 +71,7 @@ Window-only features go through small helpers with a web-build stand-in, so scre
 | Layer | Where | What |
 |---|---|---|
 | Logic and components | `src/**/*.test.ts(x)`, Vitest + Testing Library | search params ↔ filters, formatting, progress, domain components' accessible names, forms sending only what was filled, i18n key parity, error-code coverage, token contrast |
-| Screens | `e2e/*.spec.ts`, Playwright on `dist-web` (Chromium + WebKit) | every screen and state (docs/DESIGN.md) through its scenario, keyboard paths, axe, screenshots in the 4 theme × mode combinations and at 1280 px (`e2e/__screenshots__`, committed; the clock is frozen) |
+| Screens | `e2e/*.spec.ts`, Playwright on `dist-web`: Chromium in `check` (WebView2, the engine shipped), WebKit with `test:e2e:webkit` | every screen and state (docs/DESIGN.md) through its scenario, keyboard paths, axe, screenshots in the 4 theme × mode combinations and at 1280 px (`e2e/__screenshots__`, committed; the clock is frozen) |
 | Real application | `e2e-app/specs/*.ts`, WebdriverIO + tauri-driver on the release binary | IPC, database, artwork protocol, migration, close guard, one path through the UI from first launch to a card in the collection; each spec gets a fresh temporary `YGO_HOME` and a local upstream stand-in (`e2e-app/upstream.ts`) |
 
 Vitest's on-disk module cache is off (`fsModuleCache: false`): it once served a stale setup file.

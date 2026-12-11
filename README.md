@@ -39,7 +39,7 @@ another folder.
 ```bash
 cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace              # the core's rules
-cd app && npm run check             # lint, typecheck, unit tests, screens on Chromium and WebKit
+cd app && npm run check             # lint, typecheck, unit tests, screens on Chromium (WebKit: npm run test:e2e:webkit)
 cd app && npm run test:app          # the built application (after npx tauri build --no-bundle)
 ```
 

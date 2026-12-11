@@ -9,7 +9,7 @@ description: Choose and run the checks a ygo change needs before it is committed
 |---|---|
 | `crates/ygo-core/**` | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test -p ygo-core` |
 | `src-tauri/**` (commands, events) | the above + `cargo test -p ygo` (regenerates `app/src/bindings.ts`: commit it) |
-| `app/**` | `cd app && npm run check` (version, lint 0 warning, style rule, typecheck, Vitest, Playwright Chromium + WebKit) |
+| `app/**` | `cd app && npm run check` (version, lint 0 warning, style rule, typecheck, Vitest, Playwright Chromium; `npm run test:e2e:webkit` too when a change is about WebKit or macOS/Linux) |
 | migrations, IPC, artwork protocol, files, close guard, updater | + `npx tauri build --no-bundle` then `cd app && npm run test:app` |
 | version | `node scripts/check-version.mjs` (part of `npm run check`) |
 
