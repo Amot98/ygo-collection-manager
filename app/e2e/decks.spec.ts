@@ -87,12 +87,15 @@ test.describe("Decks", () => {
     await expect(page.getByRole("heading", { name: "Possession" }).locator("..")).toContainText("14/23");
   });
 
-  test("the opening hand gives the odds of each group, kept for the deck", async ({ page }) => {
+  test("the opening hand gives the odds of each group, saved with the deck", async ({ page }) => {
     await openApp(page, { path: `/decks/${DARK_MAGICIAN}` });
     const hand = page.getByRole("region", { name: "Main de départ" });
     await expect(hand.getByText(/Regroupez des cartes du Main deck/)).toBeVisible();
     await hand.getByRole("button", { name: "Nouveau groupe" }).click();
+    // The groups are part of the deck: a change is a change of the deck, undone like the others.
+    await expect(page.getByText("Modifications non enregistrées")).toBeVisible();
     await hand.getByRole("textbox", { name: "Nom du groupe 1" }).fill("Starters");
+    await hand.getByRole("textbox", { name: "Nom du groupe 1" }).press("Enter");
     await hand.getByRole("button", { name: /^Cartes du groupe Starters/ }).click();
     await page.getByRole("option", { name: /^Magicien Sombre\s*×3$/ }).click();
     await page.keyboard.press("Escape");
@@ -112,14 +115,28 @@ test.describe("Decks", () => {
     await expectAccessible(page, "opening hand");
     await hand.screenshot({ path: "test-results/deck-opening-hand.png" });
 
-    // Kept for this deck in the window.
-    await page.reload();
-    await expect(
-      page.getByRole("region", { name: "Main de départ" }).getByRole("textbox", { name: "Nom du groupe 1" }),
-    ).toHaveValue("Starters");
-    await expect(page.getByRole("radio", { name: "En second · 6" })).toBeChecked();
-    await page.getByRole("button", { name: "Supprimer le groupe Groupe 2" }).click();
-    await expect(page.getByText("Tous les groupes à la fois")).toBeHidden();
+    // A card whose last copy leaves the Main Deck leaves its group; undo brings both back.
+    await page
+      .getByRole("region", { name: "Main deck" })
+      .getByRole("button", { name: /^Kuriboh, Main deck, exemplaire 1 sur 3/ })
+      .click();
+    await page.getByRole("button", { name: "Retirer les 3 exemplaires" }).click();
+    await expect(hand.getByText("0 ex. sur 37")).toBeVisible();
+    await page.keyboard.press("Control+z");
+    await expect(hand.getByText("3 ex. sur 40")).toHaveCount(2);
+
+    // Saved with the deck, found again when it is opened again.
+    await page.keyboard.press("Control+s");
+    await expect(page.getByText("Deck enregistré")).toBeVisible();
+    await page.getByRole("link", { name: "Retour à mes decks" }).click();
+    await page.getByRole("link", { name: "Magicien Sombre — Héritage", exact: true }).first().click();
+    const reopened = page.getByRole("region", { name: "Main de départ" });
+    await expect(reopened.getByRole("textbox", { name: "Nom du groupe 1" })).toHaveValue("Starters");
+    await expect(reopened.getByText("Tous les groupes à la fois")).toBeVisible();
+    // Going second is a way of reading, kept for every deck.
+    await expect(reopened.getByRole("radio", { name: "En second · 6" })).toBeChecked();
+    await reopened.getByRole("button", { name: "Supprimer le groupe Groupe 2" }).click();
+    await expect(reopened.getByText("Tous les groupes à la fois")).toBeHidden();
   });
 
   test("Genesys points never imported", async ({ page }) => {

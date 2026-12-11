@@ -3,19 +3,17 @@
  * cards of each group the player names — starters, hand traps. Exact hypergeometric odds over the
  * Main Deck as it is in the editor; a card belongs to one group at most, so groups are disjoint.
  *
- * The groups are a reading aid, not part of the deck: they live in this window's storage, by deck,
- * like the panel's width, and never reach the core.
+ * The groups are saved with the deck (`handGroups`); going first or second is a way of reading
+ * them, kept in this window's storage for every deck, like the panel's width.
  */
+import type { HandGroup } from "@/bindings";
 
 export const HAND_SIZES = [5, 6] as const;
 export type HandSize = (typeof HAND_SIZES)[number];
+/** As the core refuses beyond them (`crates/ygo-core/src/decks`). */
 export const MAX_GROUPS = 4;
 export const MAX_MIN = 3;
-
-export type HandGroup = { id: string; name: string; cards: number[]; min: number };
-export type HandSetup = { size: HandSize; groups: HandGroup[] };
-
-export const emptySetup = (): HandSetup => ({ size: 5, groups: [] });
+export const GROUP_NAME_MAX = 40;
 
 /** n choose k, exact as long as it stays under 2^53 (C(60, 6) is about 5·10^7). */
 export function choose(n: number, k: number): number {
@@ -63,69 +61,44 @@ export function copiesIn(zone: readonly number[]): Map<number, number> {
   return counts;
 }
 
-/** A group's copies in the Main Deck: its cards that left the deck count for nothing. */
+/** A group's copies in the Main Deck. */
 export const groupCopies = (group: HandGroup, main: ReadonlyMap<number, number>) =>
   group.cards.reduce((sum, passcode) => sum + (main.get(passcode) ?? 0), 0);
 
 /** Each group's odds alone, and all of them together (`null` below two groups). */
-export function handReport(setup: HandSetup, mainZone: readonly number[]) {
+export function handReport(size: HandSize, handGroups: readonly HandGroup[], mainZone: readonly number[]) {
   const main = copiesIn(mainZone);
-  const groups = setup.groups.map((group) => {
+  const groups = handGroups.map((group) => {
     const copies = groupCopies(group, main);
-    return { group, copies, odds: handOdds(mainZone.length, setup.size, [{ copies, min: group.min }]) };
+    return { group, copies, odds: handOdds(mainZone.length, size, [{ copies, min: group.min }]) };
   });
   const together =
     groups.length >= 2
       ? handOdds(
           mainZone.length,
-          setup.size,
+          size,
           groups.map(({ copies, group }) => ({ copies, min: group.min })),
         )
       : null;
   return { deckSize: mainZone.length, groups, together };
 }
 
-// ── storage ──────────────────────────────────────────────────────────────────────────────────
+// ── going first or second ────────────────────────────────────────────────────────────────────
 
-const key = (deckId: string) => `ygo.deckHand.${deckId}`;
+const SIZE_KEY = "ygo.deckHand.size";
 
-/** What the window kept for this deck; anything unreadable gives the empty setup. */
-export function readSetup(deckId: string | null): HandSetup {
-  if (!deckId) return emptySetup();
+export function readHandSize(): HandSize {
   try {
-    const raw = JSON.parse(localStorage.getItem(key(deckId)) ?? "null") as unknown;
-    return parseSetup(raw);
+    return localStorage.getItem(SIZE_KEY) === "6" ? 6 : 5;
   } catch {
-    return emptySetup();
+    return 5;
   }
 }
 
-export function writeSetup(deckId: string | null, setup: HandSetup) {
-  if (!deckId) return;
+export function writeHandSize(size: HandSize) {
   try {
-    if (setup.groups.length === 0 && setup.size === 5) localStorage.removeItem(key(deckId));
-    else localStorage.setItem(key(deckId), JSON.stringify(setup));
+    localStorage.setItem(SIZE_KEY, String(size));
   } catch {
-    // Storage refused: the groups still apply until the window closes.
+    // Storage refused: the choice still applies until the window closes.
   }
-}
-
-export function parseSetup(raw: unknown): HandSetup {
-  if (!raw || typeof raw !== "object") return emptySetup();
-  const value = raw as { size?: unknown; groups?: unknown };
-  const size: HandSize = value.size === 6 ? 6 : 5;
-  const groups: HandGroup[] = [];
-  const seen = new Set<number>();
-  for (const item of Array.isArray(value.groups) ? value.groups : []) {
-    if (groups.length >= MAX_GROUPS || !item || typeof item !== "object") continue;
-    const g = item as Partial<Record<keyof HandGroup, unknown>>;
-    if (typeof g.id !== "string" || typeof g.name !== "string") continue;
-    const cards = (Array.isArray(g.cards) ? g.cards : []).filter(
-      (p): p is number => Number.isInteger(p) && (p as number) > 0 && !seen.has(p as number),
-    );
-    cards.forEach((p) => seen.add(p));
-    const min = Number.isInteger(g.min) ? Math.min(MAX_MIN, Math.max(1, g.min as number)) : 1;
-    groups.push({ id: g.id, name: g.name.slice(0, 40), cards, min });
-  }
-  return { size, groups };
 }

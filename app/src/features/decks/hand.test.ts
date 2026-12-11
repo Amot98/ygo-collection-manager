@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { choose, handOdds, handReport, parseSetup } from "@/features/decks/hand";
+import { choose, handOdds, handReport } from "@/features/decks/hand";
 
 describe("choose", () => {
   it("counts combinations", () => {
@@ -50,13 +50,11 @@ describe("handReport", () => {
   it("counts the copies the Main Deck holds, ignoring cards that left it", () => {
     const main = [...Array(37).fill(1), 7, 7, 7];
     const report = handReport(
-      {
-        size: 5,
-        groups: [
-          { id: "a", name: "Starters", cards: [7, 99], min: 1 },
-          { id: "b", name: "Rest", cards: [1], min: 1 },
-        ],
-      },
+      5,
+      [
+        { name: "Starters", cards: [7, 99], min: 1 },
+        { name: "Rest", cards: [1], min: 1 },
+      ],
       main,
     );
     const [starters, rest] = report.groups;
@@ -67,29 +65,7 @@ describe("handReport", () => {
   });
 
   it("has no combined odds for one group", () => {
-    const report = handReport({ size: 6, groups: [{ id: "a", name: "A", cards: [1], min: 1 }] }, [1, 2]);
+    const report = handReport(6, [{ name: "A", cards: [1], min: 1 }], [1, 2]);
     expect(report.together).toBeNull();
-  });
-});
-
-describe("parseSetup", () => {
-  it("keeps what is valid and drops the rest", () => {
-    expect(parseSetup(null)).toEqual({ size: 5, groups: [] });
-    expect(
-      parseSetup({
-        size: 6,
-        groups: [
-          { id: "a", name: "A", cards: [1, 2, -3, "x"], min: 9 },
-          { id: "b", name: "B", cards: [2, 4], min: 0 },
-          { name: "no id" },
-        ],
-      }),
-    ).toEqual({
-      size: 6,
-      groups: [
-        { id: "a", name: "A", cards: [1, 2], min: 3 },
-        { id: "b", name: "B", cards: [4], min: 1 },
-      ],
-    });
   });
 });

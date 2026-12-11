@@ -1,12 +1,16 @@
 /**
- * The deck being edited: a name and three lists, with its own undo stack (adding, removing,
- * moving, reordering, sorting, renaming). It starts empty at every opening of a deck and never
+ * The deck being edited: a name, three lists and the opening hand's groups, with its own undo
+ * stack (adding, removing, moving, reordering, sorting, renaming, grouping). It starts empty at every opening of a deck and never
  * reaches the collection's history.
  */
+import type { HandGroup } from "@/bindings";
 import type { DeckLists, Zone } from "@/features/decks/rules";
 
-/** `cover`: the card illustrating the deck in the lists, one of its own; `null`: its first card. */
-export type Snapshot = { name: string; cover: number | null; lists: DeckLists };
+/**
+ * `cover`: the card illustrating the deck in the lists, one of its own; `null`: its first card.
+ * `handGroups`: the opening hand's groups, of Main Deck cards only.
+ */
+export type Snapshot = { name: string; cover: number | null; lists: DeckLists; handGroups: HandGroup[] };
 export type EditorState = { present: Snapshot; past: Snapshot[]; future: Snapshot[]; base: Snapshot };
 
 /** How many steps Ctrl+Z can go back. */
@@ -32,7 +36,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case "reset":
       return initialEditor(action.snapshot);
     case "apply": {
-      const next = action.change(state.present);
+      const next = keepHandGroups(action.change(state.present));
       if (sameSnapshot(next, state.present)) return state;
       return { ...state, present: next, past: [...state.past, state.present].slice(-UNDO_DEPTH), future: [] };
     }
@@ -52,11 +56,13 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return { ...state, present: next, past: [...state.past, state.present], future: rest };
     }
     case "saved": {
-      // What was sent may differ from the screen by the name's surrounding spaces only.
+      // What was sent may differ from the screen by the names' surrounding spaces only.
+      const trimmed = (groups: HandGroup[]) => groups.map((g) => ({ ...g, name: g.name.trim() }));
       const same =
         sameLists(state.present.lists, action.snapshot.lists) &&
         state.present.name.trim() === action.snapshot.name &&
-        state.present.cover === action.snapshot.cover;
+        state.present.cover === action.snapshot.cover &&
+        sameHandGroups(trimmed(state.present.handGroups), action.snapshot.handGroups);
       return { ...state, base: action.snapshot, present: same ? action.snapshot : state.present };
     }
     case "restore":
@@ -72,14 +78,34 @@ export const sameLists = (a: DeckLists, b: DeckLists) =>
   a.extra.every((p, i) => p === b.extra[i]) &&
   a.side.every((p, i) => p === b.side[i]);
 
+const sameNumbers = (a: readonly number[], b: readonly number[]) =>
+  a.length === b.length && a.every((p, i) => p === b[i]);
+
+export const sameHandGroups = (a: readonly HandGroup[], b: readonly HandGroup[]) =>
+  a.length === b.length &&
+  a.every((g, i) => {
+    const other = b[i];
+    return !!other && g.name === other.name && g.min === other.min && sameNumbers(g.cards, other.cards);
+  });
+
 export const sameSnapshot = (a: Snapshot, b: Snapshot) =>
-  a.name === b.name && a.cover === b.cover && sameLists(a.lists, b.lists);
+  a.name === b.name &&
+  a.cover === b.cover &&
+  sameLists(a.lists, b.lists) &&
+  sameHandGroups(a.handGroups, b.handGroups);
 
 /** A cover whose last copy left the deck is forgotten: the deck's first card stands in again. */
 const keepCover = (s: Snapshot): Snapshot =>
   s.cover !== null && ![...s.lists.main, ...s.lists.extra, ...s.lists.side].includes(s.cover)
     ? { ...s, cover: null }
     : s;
+
+/** A card whose last copy left the Main Deck leaves its group of the opening hand. */
+const keepHandGroups = (s: Snapshot): Snapshot => {
+  const main = new Set(s.lists.main);
+  if (s.handGroups.every((g) => g.cards.every((p) => main.has(p)))) return s;
+  return { ...s, handGroups: s.handGroups.map((g) => ({ ...g, cards: g.cards.filter((p) => main.has(p)) })) };
+};
 
 // ── changes ─────────────────────────────────────────────────────────────────────────────────
 
@@ -149,3 +175,8 @@ export const replaceZone =
   (zone: Zone, list: number[]) =>
   (s: Snapshot): Snapshot =>
     keepCover({ ...s, lists: withZone(s.lists, zone, list) });
+
+/** The opening hand's groups, replaced whole. */
+export const setHandGroups =
+  (handGroups: HandGroup[]) =>
+  (s: Snapshot): Snapshot => ({ ...s, handGroups });

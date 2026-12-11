@@ -30,6 +30,11 @@ use crate::vocabulary::Frame;
 use rules::{DeckIssue, Lists, RuleCard};
 
 pub const NAME_MAX: usize = 64;
+/// Groups of the opening hand a deck may keep, and the length of a group's name.
+pub const HAND_GROUPS_MAX: usize = 4;
+pub const HAND_GROUP_NAME_MAX: usize = 40;
+/// The minimum to draw of a group: at least 1, 2 or 3 of its cards.
+pub const HAND_MIN_MAX: u8 = 3;
 /// Passcodes one [`deck_cards`] call may ask for.
 pub const CARDS_MAX: usize = 500;
 
@@ -61,6 +66,19 @@ impl DeckZone {
     }
 }
 
+/// A group of the opening hand: Main Deck cards the player names (starters, hand traps…) and how
+/// many of them to draw at least. The window works out the odds; the core keeps the groups.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct HandGroup {
+    /// 0–40 characters once trimmed; empty: the window names it « Groupe n ».
+    pub name: String,
+    /// 1–3.
+    pub min: u8,
+    /// Passcodes of the Main Deck, each once, in no group but this one.
+    pub cards: Vec<u32>,
+}
+
 /// A deck as saved.
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -73,6 +91,8 @@ pub struct Deck {
     pub main: Vec<u32>,
     pub extra: Vec<u32>,
     pub side: Vec<u32>,
+    /// The opening hand's groups, in order.
+    pub hand_groups: Vec<HandGroup>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -90,6 +110,10 @@ pub struct DeckInput {
     pub main: Vec<u32>,
     pub extra: Vec<u32>,
     pub side: Vec<u32>,
+    /// The opening hand's groups (at most 4); absent: none. A save replaces them whole.
+    #[serde(default)]
+    #[specta(optional)]
+    pub hand_groups: Vec<HandGroup>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
@@ -246,6 +270,7 @@ pub fn create(db: &Db, input: DeckInput) -> AppResult<Deck> {
             params![id, input.name, input.cover, now],
         )?;
         write_lists(tx, &id, &input)?;
+        write_hand(tx, &id, &input.hand_groups)?;
         find(tx, &id)?.ok_or_else(|| missing(&id))
     })
 }
@@ -261,7 +286,9 @@ pub fn update(db: &Db, id: &str, input: DeckInput) -> AppResult<Deck> {
             return Err(missing(id));
         }
         tx.execute("delete from deck_cards where deck_id = ?1", [id])?;
+        tx.execute("delete from deck_hand_groups where deck_id = ?1", [id])?;
         write_lists(tx, id, &input)?;
+        write_hand(tx, id, &input.hand_groups)?;
         find(tx, id)?.ok_or_else(|| missing(id))
     })
 }
@@ -278,6 +305,7 @@ pub fn duplicate(db: &Db, id: &str, name: &str) -> AppResult<Deck> {
             main: original.main,
             extra: original.extra,
             side: original.side,
+            hand_groups: original.hand_groups,
         },
     )
 }
@@ -364,6 +392,7 @@ fn find(conn: &Connection, id: &str) -> AppResult<Option<Deck>> {
         return Ok(None);
     };
     let Lists { main, extra, side } = lists(conn, &id)?;
+    let hand_groups = hand_groups(conn, &id)?;
     Ok(Some(Deck {
         id,
         name,
@@ -371,6 +400,7 @@ fn find(conn: &Connection, id: &str) -> AppResult<Option<Deck>> {
         main,
         extra,
         side,
+        hand_groups,
         created_at,
         updated_at,
     }))
@@ -402,6 +432,52 @@ fn write_lists(tx: &Transaction<'_>, id: &str, input: &DeckInput) -> AppResult<(
     for zone in DeckZone::ALL {
         for (position, passcode) in zone_of(input, zone).iter().enumerate() {
             insert.execute(params![id, zone.stored(), position as u32, passcode])?;
+        }
+    }
+    Ok(())
+}
+
+fn hand_groups(conn: &Connection, id: &str) -> AppResult<Vec<HandGroup>> {
+    let mut groups = conn
+        .prepare_cached(
+            "select name, min_count from deck_hand_groups where deck_id = ?1 order by position",
+        )?
+        .query_map([id], |row| {
+            Ok(HandGroup {
+                name: row.get(0)?,
+                min: row.get(1)?,
+                cards: Vec::new(),
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut statement = conn.prepare_cached(
+        "select group_position, passcode from deck_hand_cards where deck_id = ?1
+         order by group_position, position",
+    )?;
+    let rows = statement.query_map([id], |row| {
+        Ok((row.get::<_, u32>(0)? as usize, row.get::<_, u32>(1)?))
+    })?;
+    for row in rows {
+        let (group, passcode) = row?;
+        if let Some(group) = groups.get_mut(group) {
+            group.cards.push(passcode);
+        }
+    }
+    Ok(groups)
+}
+
+fn write_hand(tx: &Transaction<'_>, id: &str, groups: &[HandGroup]) -> AppResult<()> {
+    let mut group_insert = tx.prepare_cached(
+        "insert into deck_hand_groups (deck_id, position, name, min_count) values (?1, ?2, ?3, ?4)",
+    )?;
+    let mut card_insert = tx.prepare_cached(
+        "insert into deck_hand_cards (deck_id, group_position, position, passcode)
+         values (?1, ?2, ?3, ?4)",
+    )?;
+    for (g, group) in groups.iter().enumerate() {
+        group_insert.execute(params![id, g as u32, group.name, group.min])?;
+        for (position, passcode) in group.cards.iter().enumerate() {
+            card_insert.execute(params![id, g as u32, position as u32, passcode])?;
         }
     }
     Ok(())
@@ -459,10 +535,50 @@ fn validated(conn: &Connection, mut input: DeckInput) -> AppResult<DeckInput> {
     {
         errors.push(FieldError::new("cover", "not_in_deck").with_value(cover.to_string()));
     }
+    validate_hand(&mut input, &mut errors);
     if errors.is_empty() {
         Ok(input)
     } else {
         Err(crate::collection::cards::validation(errors))
+    }
+}
+
+/// The opening hand's groups: at most four, a name of 40 characters at most, a minimum of 1 to 3,
+/// cards of the Main Deck each in one group only.
+fn validate_hand(input: &mut DeckInput, errors: &mut Vec<FieldError>) {
+    if input.hand_groups.len() > HAND_GROUPS_MAX {
+        errors.push(
+            FieldError::new("handGroups", "too_many").with_value(HAND_GROUPS_MAX.to_string()),
+        );
+    }
+    let mut seen = std::collections::HashSet::new();
+    for (g, group) in input.hand_groups.iter_mut().enumerate() {
+        group.name = group.name.trim().to_owned();
+        if group.name.chars().count() > HAND_GROUP_NAME_MAX {
+            errors.push(
+                FieldError::new(format!("handGroups[{g}].name"), "too_long")
+                    .with_value(HAND_GROUP_NAME_MAX.to_string()),
+            );
+        }
+        if !(1..=HAND_MIN_MAX).contains(&group.min) {
+            errors.push(
+                FieldError::new(format!("handGroups[{g}].min"), "invalid")
+                    .with_value(group.min.to_string()),
+            );
+        }
+        for (i, &passcode) in group.cards.iter().enumerate() {
+            let code = if !input.main.contains(&passcode) {
+                "not_in_main"
+            } else if !seen.insert(passcode) {
+                "duplicate"
+            } else {
+                continue;
+            };
+            errors.push(
+                FieldError::new(format!("handGroups[{g}].cards[{i}]"), code)
+                    .with_value(passcode.to_string()),
+            );
+        }
     }
 }
 

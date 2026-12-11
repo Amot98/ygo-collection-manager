@@ -319,8 +319,11 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   quatre groupes nommés (« Groupe n » par défaut) de cartes du Main deck — une carte n'est que dans
   un groupe —, chacun avec « au moins 1 / 2 / 3 » et ses chances exactes (hypergéométrique) de les
   piocher, « n ex. sur 40 » ; à partir de deux groupes, « Tous les groupes à la fois » (en or). Les
-  groupes sont gardés par deck dans le stockage de la fenêtre, comme la largeur du panneau : une
-  aide de lecture, pas une donnée du deck (`features/decks/hand.ts`).
+  groupes font partie du deck : chaque changement passe par l'éditeur (Annuler, « Modifications non
+  enregistrées », Enregistrer, brouillon) ; le nom d'un groupe est pris à Entrée ou en quittant le
+  champ (Échap le rend). Une carte dont le dernier exemplaire quitte le Main quitte son groupe. En
+  premier / en second est une façon de lire, gardée pour tous les decks dans le stockage de la
+  fenêtre (`features/decks/hand.ts`).
 - **Decks — Importer / Exporter** : import d'un `.ydk` (choisi ou déposé), d'un lien `ydke://` ou
   d'une liste texte (« 3 Nom », « Nom x3 », sections) ; aperçu `Main n · Extra n · Side n`, cartes
   introuvables listées (un passcode mène à l'import de cette carte), « Importer sans les n

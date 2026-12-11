@@ -54,6 +54,7 @@ import {
   replaceZone,
   sameSnapshot,
   setCover,
+  setHandGroups,
   type Snapshot,
 } from "@/features/decks/editor";
 import { refusalText } from "@/features/decks/messages";
@@ -165,8 +166,9 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
             name: saved.name,
             cover: saved.cover ?? null,
             lists: { main: saved.main, extra: saved.extra, side: saved.side },
+            handGroups: saved.handGroups,
           }
-        : { name: t("decks.defaultName"), cover: null, lists: emptyLists() },
+        : { name: t("decks.defaultName"), cover: null, lists: emptyLists(), handGroups: [] },
     // Only at opening: the editor owns the working copy from then on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
@@ -281,6 +283,7 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
       name: present.name.trim() || t("decks.defaultName"),
       cover: present.cover,
       ...present.lists,
+      handGroups: present.handGroups,
     };
     try {
       if (id) {
@@ -291,6 +294,7 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
             name: deck.name,
             cover: deck.cover ?? null,
             lists: { main: deck.main, extra: deck.extra, side: deck.side },
+            handGroups: deck.handGroups,
           },
         });
         clearDraft(id);
@@ -513,7 +517,12 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
               actions={zoneActions}
             />
           ))}
-          <OpeningHand deckId={id} main={lists.main} nameOf={nameOf} />
+          <OpeningHand
+            groups={present.handGroups}
+            onChange={(groups) => apply(setHandGroups(groups))}
+            main={lists.main}
+            nameOf={nameOf}
+          />
         </div>
         <DeckPanel
           q={search.q ?? ""}

@@ -156,9 +156,9 @@ qu'ignoré. `ownership` compte les exemplaires du set avec `set`, de toutes les 
 | Commande | Entrée | Sortie | Erreurs |
 |---|---|---|---|
 | `list_decks` | — | `DeckSummary[]`, modifiés le plus récemment d'abord | |
-| `get_deck` | `id` | `Deck { id, name, cover?, main, extra, side, createdAt, updatedAt }` (passcodes, un par exemplaire, dans l'ordre d'affichage ; `cover` : la carte qui illustre le deck) | NOT_FOUND |
+| `get_deck` | `id` | `Deck { id, name, cover?, main, extra, side, handGroups, createdAt, updatedAt }` (passcodes, un par exemplaire, dans l'ordre d'affichage ; `cover` : la carte qui illustre le deck ; `handGroups` : les groupes de la main de départ, dans l'ordre) | NOT_FOUND |
 | `create_deck` | `{ deck: DeckInput }` | `Deck` | VALIDATION |
-| `update_deck` | `{ id, deck: DeckInput }` | `Deck` (remplace nom et listes) | VALIDATION, NOT_FOUND |
+| `update_deck` | `{ id, deck: DeckInput }` | `Deck` (remplace nom, listes et groupes de la main de départ) | VALIDATION, NOT_FOUND |
 | `duplicate_deck` | `{ id, name }` | `Deck`, nouvel id, nommé par le front (« Copie de … ») | NOT_FOUND |
 | `delete_deck` | `{ id }` | — ; « Annuler » recrée le deck par `create_deck` (nouvel id) | NOT_FOUND |
 | `read_deck_file` | `path` | le texte du fichier (`.ydk`, liste) ; 1 Mo au plus, sinon VALIDATION (`path`, `too_large`) ; FILE_IO (absent, pas en UTF-8) | VALIDATION, FILE_IO |
@@ -167,7 +167,10 @@ qu'ignoré. `ownership` compte les exemplaires du set avec `set`, de toutes les 
 
 ```ts
 type DeckInput = { name /* 1–64 après trim, doublons permis */; cover?: number /* une carte du deck */;
-  main: number[]; extra: number[]; side: number[] }
+  main: number[]; extra: number[]; side: number[];
+  handGroups?: HandGroup[] /* 4 au plus ; absent : aucun ; VALIDATION handGroups too_many */ }
+type HandGroup = { name /* 0–40 après trim ; vide : « Groupe n » */; min /* 1–3, sinon invalid */;
+  cards: number[] /* cartes du Main deck (not_in_main), chacune dans un seul groupe (duplicate) */ }
 type DeckSummary = { id; name; createdAt; updatedAt; counts: { main, extra, side };
   issues: DeckIssue[] /* vide : deck valide (format Avancé) */;
   coverPasscode? /* la couverture choisie, sinon la 1re carte */; secondPasscode? /* 1re autre carte, Extra d'abord */;

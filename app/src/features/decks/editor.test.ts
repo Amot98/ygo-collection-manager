@@ -8,10 +8,16 @@ import {
   removeAt,
   rename,
   setCover,
+  setHandGroups,
   type Snapshot,
 } from "@/features/decks/editor";
 
-const deck: Snapshot = { name: "Héritage", cover: null, lists: { main: [1, 2, 3], extra: [9], side: [] } };
+const deck: Snapshot = {
+  name: "Héritage",
+  cover: null,
+  lists: { main: [1, 2, 3], extra: [9], side: [] },
+  handGroups: [],
+};
 
 describe("deck editor", () => {
   it("adds, removes, moves and reorders copies", () => {
@@ -41,5 +47,31 @@ describe("deck editor", () => {
     expect(state.present.lists.main).toEqual([1, 2, 3, 4]);
     const same = editorReducer(state, { type: "apply", change: (s) => ({ ...s }) });
     expect(same).toBe(state);
+  });
+
+  it("takes a card out of its opening hand group when its last copy leaves the Main Deck", () => {
+    let state = initialEditor({ ...deck, lists: { ...deck.lists, main: [1, 1, 2, 3] } });
+    state = editorReducer(state, {
+      type: "apply",
+      change: setHandGroups([{ name: "Starters", min: 1, cards: [1, 2] }]),
+    });
+    state = editorReducer(state, { type: "apply", change: removeAt("main", 0) });
+    expect(state.present.handGroups[0]?.cards).toEqual([1, 2]);
+    state = editorReducer(state, { type: "apply", change: moveCopy("main", 0, "side") });
+    expect(state.present.handGroups[0]?.cards).toEqual([2]);
+    // Undo brings the card and its group back together.
+    state = editorReducer(state, { type: "undo" });
+    expect(state.present.handGroups[0]?.cards).toEqual([1, 2]);
+  });
+
+  it("is not dirty after a save that only trimmed the groups' names", () => {
+    let state = initialEditor(deck);
+    state = editorReducer(state, {
+      type: "apply",
+      change: setHandGroups([{ name: " Starters ", min: 2, cards: [1] }]),
+    });
+    const saved = { ...state.present, handGroups: [{ name: "Starters", min: 2, cards: [1] }] };
+    state = editorReducer(state, { type: "saved", snapshot: saved });
+    expect(state.present).toBe(saved);
   });
 });

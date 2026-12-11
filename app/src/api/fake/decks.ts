@@ -7,6 +7,7 @@ import type {
   Deck_Serialize as Deck,
   DeckInput_Deserialize as DeckInput,
   DeckSummary_Serialize as DeckSummary,
+  HandGroup,
 } from "@/bindings";
 import { CoreError } from "@/api/core";
 import type { FakeDatabase } from "@/api/fake/database";
@@ -22,6 +23,9 @@ import {
 } from "@/features/decks/rules";
 
 const NAME_MAX = 64;
+const HAND_GROUPS_MAX = 4;
+const HAND_GROUP_NAME_MAX = 40;
+const HAND_MIN_MAX = 3;
 
 /** A Dark Magician deck that is legal, a Blue-Eyes one that is too, and a draft short of 40. */
 function sampleDecks(): Deck[] {
@@ -51,6 +55,7 @@ function sampleDecks(): Deck[] {
       main: legalMain,
       extra: [...copies(6983839, 2), 44508094, 23995346, 86066372, 63288573],
       side: [...copies(16178681, 2), 27204311],
+      handGroups: [],
       createdAt: "2026-11-20T18:00:00.000000Z",
       updatedAt: "2026-11-29T21:12:00.000000Z",
     },
@@ -61,6 +66,7 @@ function sampleDecks(): Deck[] {
       main: [...copies(89631139, 3), ...legalMain.slice(3, 40)],
       extra: copies(23995346, 2),
       side: [],
+      handGroups: [],
       createdAt: "2026-11-10T18:00:00.000000Z",
       updatedAt: "2026-11-25T10:30:00.000000Z",
     },
@@ -71,6 +77,7 @@ function sampleDecks(): Deck[] {
       main: legalMain.slice(0, 23),
       extra: [],
       side: [],
+      handGroups: [],
       createdAt: "2026-11-30T09:00:00.000000Z",
       updatedAt: "2026-11-30T09:40:00.000000Z",
     },
@@ -153,8 +160,8 @@ export class FakeDecks {
   }
 
   duplicate(id: string, name: string, now: string): Deck {
-    const { main, extra, side, cover } = this.get(id);
-    return this.create({ name: name.trim().slice(0, NAME_MAX), cover, main, extra, side }, now);
+    const { main, extra, side, cover, handGroups } = this.get(id);
+    return this.create({ name: name.trim().slice(0, NAME_MAX), cover, main, extra, side, handGroups }, now);
   }
 
   delete(id: string): null {
@@ -194,12 +201,38 @@ export class FakeDecks {
     const cover = input.cover ?? null;
     if (cover !== null && ![...input.main, ...input.extra, ...input.side].includes(cover))
       fields.push({ path: "cover", code: "not_in_deck", value: String(cover) });
+    const handGroups: HandGroup[] = (input.handGroups ?? []).map((g) => ({
+      name: g.name.trim(),
+      min: g.min,
+      cards: [...g.cards],
+    }));
+    if (handGroups.length > HAND_GROUPS_MAX)
+      fields.push({ path: "handGroups", code: "too_many", value: String(HAND_GROUPS_MAX) });
+    const seen = new Set<number>();
+    handGroups.forEach((group, g) => {
+      if ([...group.name].length > HAND_GROUP_NAME_MAX)
+        fields.push({ path: `handGroups[${g}].name`, code: "too_long", value: String(HAND_GROUP_NAME_MAX) });
+      if (!Number.isInteger(group.min) || group.min < 1 || group.min > HAND_MIN_MAX)
+        fields.push({ path: `handGroups[${g}].min`, code: "invalid", value: String(group.min) });
+      group.cards.forEach((passcode, i) => {
+        const code = !input.main.includes(passcode) ? "not_in_main" : seen.has(passcode) ? "duplicate" : null;
+        if (input.main.includes(passcode)) seen.add(passcode);
+        if (code) fields.push({ path: `handGroups[${g}].cards[${i}]`, code, value: String(passcode) });
+      });
+    });
     if (fields.length)
       throw new CoreError({
         code: "VALIDATION",
         message: fields.map((f) => `${f.path}: ${f.code}`).join("; "),
         fields,
       });
-    return { name, cover, main: [...input.main], extra: [...input.extra], side: [...input.side] };
+    return {
+      name,
+      cover,
+      main: [...input.main],
+      extra: [...input.extra],
+      side: [...input.side],
+      handGroups,
+    };
   }
 }

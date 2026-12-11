@@ -13,12 +13,16 @@ export function readDraft(id: string | null): Snapshot | null {
     const value = JSON.parse(raw) as Snapshot;
     const list = (v: unknown) => Array.isArray(v) && v.every((p) => Number.isInteger(p) && p > 0);
     if (value && value.cover === undefined) value.cover = null;
+    // A draft from before the opening hand's groups has none.
+    if (value && value.handGroups === undefined) value.handGroups = [];
     if (
       typeof value?.name !== "string" ||
       (value.cover !== null && !Number.isInteger(value.cover)) ||
       !list(value.lists?.main) ||
       !list(value.lists?.extra) ||
-      !list(value.lists?.side)
+      !list(value.lists?.side) ||
+      !Array.isArray(value.handGroups) ||
+      !value.handGroups.every((g) => typeof g?.name === "string" && Number.isInteger(g.min) && list(g.cards))
     )
       return null;
     return value;

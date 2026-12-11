@@ -5,7 +5,7 @@ use crate::collection::model::UpsertCard;
 use crate::database::model::CardRow;
 use crate::database::store;
 use crate::decks::rules::DeckIssue;
-use crate::decks::{self, DeckInput, DeckOwned};
+use crate::decks::{self, DeckInput, DeckOwned, HandGroup};
 use crate::error::ErrorCode;
 use crate::settings::CardLanguage;
 use crate::vocabulary::{CollectionRarity, Condition, Frame, Language};
@@ -67,6 +67,15 @@ fn input(name: &str, main: Vec<u32>, extra: Vec<u32>, side: Vec<u32>) -> DeckInp
         main,
         extra,
         side,
+        hand_groups: vec![],
+    }
+}
+
+fn group(name: &str, min: u8, cards: Vec<u32>) -> HandGroup {
+    HandGroup {
+        name: name.into(),
+        min,
+        cards,
     }
 }
 
@@ -312,5 +321,108 @@ fn the_cover_is_one_of_the_deck_s_cards_and_illustrates_it() {
     assert_eq!(
         (error.fields[0].path.as_str(), error.fields[0].code.as_str()),
         ("cover", "not_in_deck")
+    );
+}
+
+#[test]
+fn the_opening_hand_groups_are_saved_with_the_deck_replaced_and_copied() {
+    let (_dir, core) = core();
+    let main = vec![MONSTER, MONSTER, SPELL];
+    let deck = decks::create(
+        core.db(),
+        DeckInput {
+            hand_groups: vec![
+                group("  Starters ", 2, vec![MONSTER]),
+                group("", 1, vec![SPELL]),
+            ],
+            ..input("Mains", main.clone(), vec![XYZ], vec![])
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        deck.hand_groups,
+        vec![
+            group("Starters", 2, vec![MONSTER]),
+            group("", 1, vec![SPELL])
+        ]
+    );
+    assert_eq!(
+        decks::get(core.db(), &deck.id).unwrap().hand_groups,
+        deck.hand_groups
+    );
+    assert_eq!(
+        decks::duplicate(core.db(), &deck.id, "Copie")
+            .unwrap()
+            .hand_groups,
+        deck.hand_groups
+    );
+
+    // A save replaces them whole; one without them leaves none.
+    let saved = decks::update(
+        core.db(),
+        &deck.id,
+        DeckInput {
+            hand_groups: vec![group("Tout", 3, vec![SPELL, MONSTER])],
+            ..input("Mains", main.clone(), vec![XYZ], vec![])
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        saved.hand_groups,
+        vec![group("Tout", 3, vec![SPELL, MONSTER])]
+    );
+    let cleared =
+        decks::update(core.db(), &deck.id, input("Mains", main, vec![XYZ], vec![])).unwrap();
+    assert!(cleared.hand_groups.is_empty());
+
+    // Gone with the deck.
+    decks::delete(core.db(), &deck.id).unwrap();
+    let left: i64 = core
+        .db()
+        .read(|c| {
+            Ok(c.query_row(
+                "select (select count(*) from deck_hand_groups where deck_id = ?1)
+                      + (select count(*) from deck_hand_cards where deck_id = ?1)",
+                [&deck.id],
+                |r| r.get(0),
+            )?)
+        })
+        .unwrap();
+    assert_eq!(left, 0);
+}
+
+#[test]
+fn opening_hand_groups_hold_main_deck_cards_once() {
+    let (_dir, core) = core();
+    let error = decks::create(
+        core.db(),
+        DeckInput {
+            hand_groups: vec![
+                group(&"x".repeat(41), 0, vec![MONSTER, XYZ]),
+                group("B", 4, vec![MONSTER]),
+                group("C", 1, vec![]),
+                group("D", 1, vec![]),
+                group("E", 1, vec![]),
+            ],
+            ..input("Refusé", vec![MONSTER], vec![XYZ], vec![])
+        },
+    )
+    .unwrap_err();
+    assert_eq!(error.code, ErrorCode::Validation);
+    let fields: Vec<(&str, &str)> = error
+        .fields
+        .iter()
+        .map(|f| (f.path.as_str(), f.code.as_str()))
+        .collect();
+    assert_eq!(
+        fields,
+        vec![
+            ("handGroups", "too_many"),
+            ("handGroups[0].name", "too_long"),
+            ("handGroups[0].min", "invalid"),
+            ("handGroups[0].cards[1]", "not_in_main"),
+            ("handGroups[1].min", "invalid"),
+            ("handGroups[1].cards[0]", "duplicate"),
+        ]
     );
 }

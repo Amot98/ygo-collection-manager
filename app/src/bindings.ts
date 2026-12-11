@@ -992,6 +992,8 @@ export type DeckInput_Deserialize = {
 	main: number[],
 	extra: number[],
 	side: number[],
+	/**  The opening hand's groups (at most 4); absent: none. A save replaces them whole. */
+	handGroups?: HandGroup[],
 };
 
 /**  What the window sends to create or save a deck. */
@@ -1003,6 +1005,8 @@ export type DeckInput_Serialize = {
 	main: number[],
 	extra: number[],
 	side: number[],
+	/**  The opening hand's groups (at most 4); absent: none. A save replaces them whole. */
+	handGroups?: HandGroup[],
 };
 
 /**  One reason a deck is not legal in the Advanced format. The window words it from its fields. */
@@ -1071,6 +1075,8 @@ export type Deck_Deserialize = {
 	main: number[],
 	extra: number[],
 	side: number[],
+	/**  The opening hand's groups, in order. */
+	handGroups: HandGroup[],
 	createdAt: string,
 	updatedAt: string,
 };
@@ -1085,6 +1091,8 @@ export type Deck_Serialize = {
 	main: number[],
 	extra: number[],
 	side: number[],
+	/**  The opening hand's groups, in order. */
+	handGroups: HandGroup[],
 	createdAt: string,
 	updatedAt: string,
 };
@@ -1181,6 +1189,19 @@ export type FormPreset_Serialize = {
 
 /**  The card frame, as filtered and coloured in the UI. */
 export type Frame = "NORMAL" | "EFFECT" | "RITUAL" | "FUSION" | "SYNCHRO" | "XYZ" | "LINK" | "PENDULUM" | "SPELL" | "TRAP" | "TOKEN" | "SKILL";
+
+/**
+ *  A group of the opening hand: Main Deck cards the player names (starters, hand traps…) and how
+ *  many of them to draw at least. The window works out the odds; the core keeps the groups.
+ */
+export type HandGroup = {
+	/**  0–40 characters once trimmed; empty: the window names it « Groupe n ». */
+	name: string,
+	/**  1–3. */
+	min: number,
+	/**  Passcodes of the Main Deck, each once, in no group but this one. */
+	cards: number[],
+};
 
 export type History = History_Serialize | History_Deserialize;
 
