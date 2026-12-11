@@ -33,7 +33,7 @@ type SettingsFile = {
   preferences?: Pick<
     Settings,
     "uiLanguage" | "cardLanguage" | "mode" | "theme" | "checkUpdates" | "backupDir"
-  > & { statsCharts?: Partial<Settings["statsCharts"]>; genesysCap?: number };
+  > & { statsCharts?: Partial<Settings["statsCharts"]>; genesysCap?: number; priceAlertPercent?: number };
   themes?: ThemeLibrary;
   savedFilters?: { scope: FilterScope; name: string; state: unknown; createdAt?: string }[];
 };
@@ -104,6 +104,7 @@ export const DEFAULT_SETTINGS: Settings = {
   scanDir: null,
   statsCharts: DEFAULT_STATS_CHARTS,
   genesysCap: 100,
+  priceAlertPercent: 10,
 };
 
 export type FakeCore = CoreApi & {
@@ -238,6 +239,7 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
         backupDir: settings.backupDir,
         statsCharts: settings.statsCharts,
         genesysCap: settings.genesysCap,
+        priceAlertPercent: settings.priceAlertPercent,
       },
       themes: library,
       savedFilters,
@@ -336,6 +338,7 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
       backupDir: missing ? null : p.backupDir,
       statsCharts: { ...DEFAULT_STATS_CHARTS, ...p.statsCharts },
       genesysCap: p.genesysCap ?? 100,
+      priceAlertPercent: Math.min(1000, Math.max(1, p.priceAlertPercent ?? 10)),
     };
     return {
       settings,
@@ -360,6 +363,14 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
             code: "VALIDATION",
             message: "Genesys cap out of range",
             fields: [{ path: "genesysCap", code: "max", value: "10000" }],
+          });
+        }
+        if (patch.priceAlertPercent != null && (patch.priceAlertPercent < 1 || patch.priceAlertPercent > 1000)) {
+          const low = patch.priceAlertPercent < 1;
+          throw new CoreError({
+            code: "VALIDATION",
+            message: "Price alert threshold out of range",
+            fields: [{ path: "priceAlertPercent", code: low ? "min" : "max", value: low ? "1" : "1000" }],
           });
         }
         if (patch.theme != null && !themes.exists(patch.theme)) {
@@ -482,6 +493,7 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     choosePriceRarity: (idProduct, rarity) => call(() => database.prices.choose(idProduct, rarity), write),
     removePriceProduct: (idProduct) => call(() => database.prices.remove(idProduct), write),
     restorePriceProduct: (idProduct) => call(() => database.prices.restore(idProduct), write),
+    getPriceMoves: (lang) => call(() => collection.priceMoves(lang, settings.priceAlertPercent)),
 
     // `update-available` offers 1.1.0; installing downloads in four steps, then « restarts »
     // (sets `window.__ygoUpdated`, which the browser tests read).

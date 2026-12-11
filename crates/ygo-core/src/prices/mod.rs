@@ -5,6 +5,7 @@ pub mod choices;
 pub mod download;
 pub mod files;
 pub mod import;
+pub mod moves;
 pub mod names;
 pub mod query;
 pub mod rarity;

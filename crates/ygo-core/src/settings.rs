@@ -103,6 +103,10 @@ pub struct Settings {
     /// otherwise; 0 is a format too).
     #[serde(default = "genesys_cap")]
     pub genesys_cap: u32,
+    /// How far, in percent either way, a card of the collection must move between two price
+    /// updates to be announced ([`crate::prices::moves`]). 10 unless chosen otherwise.
+    #[serde(default = "price_alert_percent")]
+    pub price_alert_percent: u32,
 }
 
 fn enabled() -> bool {
@@ -116,6 +120,15 @@ pub const GENESYS_CAP_MAX: u32 = 10_000;
 
 fn genesys_cap() -> u32 {
     GENESYS_CAP
+}
+
+/// The price alert threshold unless chosen otherwise, and the range accepted.
+pub const PRICE_ALERT_PERCENT: u32 = 10;
+pub const PRICE_ALERT_PERCENT_MIN: u32 = 1;
+pub const PRICE_ALERT_PERCENT_MAX: u32 = 1_000;
+
+fn price_alert_percent() -> u32 {
+    PRICE_ALERT_PERCENT
 }
 
 impl Default for Settings {
@@ -133,6 +146,7 @@ impl Default for Settings {
             scan_dir: None,
             stats_charts: StatsCharts::default(),
             genesys_cap: GENESYS_CAP,
+            price_alert_percent: PRICE_ALERT_PERCENT,
         }
     }
 }
@@ -181,6 +195,8 @@ pub struct SettingsPatch {
     pub stats_charts: Option<StatsCharts>,
     /// 0–10 000.
     pub genesys_cap: Option<u32>,
+    /// 1–1 000.
+    pub price_alert_percent: Option<u32>,
 }
 
 const KEY: &str = "preferences";
@@ -211,6 +227,20 @@ pub fn update(db: &Db, patch: SettingsPatch) -> AppResult<Settings> {
             return Err(
                 AppError::validation("Genesys cap out of range").with_fields(vec![
                     FieldError::new("genesysCap", "max").with_value(GENESYS_CAP_MAX.to_string()),
+                ]),
+            );
+        }
+        if let Some(percent) = patch.price_alert_percent
+            && !(PRICE_ALERT_PERCENT_MIN..=PRICE_ALERT_PERCENT_MAX).contains(&percent)
+        {
+            let (code, bound) = if percent < PRICE_ALERT_PERCENT_MIN {
+                ("min", PRICE_ALERT_PERCENT_MIN)
+            } else {
+                ("max", PRICE_ALERT_PERCENT_MAX)
+            };
+            return Err(
+                AppError::validation("Price alert threshold out of range").with_fields(vec![
+                    FieldError::new("priceAlertPercent", code).with_value(bound.to_string()),
                 ]),
             );
         }
@@ -249,6 +279,9 @@ pub fn update(db: &Db, patch: SettingsPatch) -> AppResult<Settings> {
         }
         if let Some(value) = patch.genesys_cap {
             settings.genesys_cap = value;
+        }
+        if let Some(value) = patch.price_alert_percent {
+            settings.price_alert_percent = value;
         }
         write(tx, &settings)?;
         Ok(settings)

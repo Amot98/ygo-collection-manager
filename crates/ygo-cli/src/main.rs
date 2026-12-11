@@ -40,6 +40,7 @@ const USAGE: &str = "usage: ygo-cli <command> [args]
   price-import <PriceImportRequest json>           (waits for the end)
   price-download                                   (downloads Cardmarket's three files, imports them; waits)
   card-prices <passcode>   best-prices <number[] json> [setCode]   prices-dump   (latest snapshot)
+  price-moves <en|fr|de|it|es|pt>                  (the collection's moves between the two latest snapshots)
   recognize <image|folder>...                      (reads card photos with Windows' OCR; writes nothing)
   scan-dir <folder|off>    scan-check   (one look at the scan folder, then its inbox)   scan-inbox
   decks | deck <id>        wants <en|fr|de|it|es|pt>   add-wants <WantInput[] json>";
@@ -145,6 +146,7 @@ fn run(core: &Core, command: &str, args: &[String]) -> Outcome {
             wait(core, &started.id)
         }
         "card-prices" => out(prices::card_prices(db, arg(0)?.parse().map_err(|_| "card-prices: passcode".to_owned())?)),
+        "price-moves" => out(ygo_core::prices::moves::moves(db, json(&format!("\"{}\"", arg(0)?))?)),
         "best-prices" => out(prices::best_prices(db, &json::<Vec<u32>>(&arg(0)?)?, args.get(1).map(String::as_str))),
         "prices-dump" => out(db.read(|conn| {
             let mut statement = conn.prepare(

@@ -98,6 +98,7 @@ export class FakeDatabase {
     };
     collection.snapshotDates = () => this.prices.dates;
     collection.trendsOf = (set, passcode) => this.prices.trends(set, passcode);
+    collection.nameOf = (passcode, lang) => this.names(passcode, lang)?.name ?? null;
     // The sample Database prints only a few cards per set: the rest of each set is made up, so
     // completion looks like a real collection's — priced from 0,10 € up, one in nine unpriced.
     collection.setCatalog = () =>

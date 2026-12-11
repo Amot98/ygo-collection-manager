@@ -43,11 +43,13 @@ type UiState = {
   setWelcomeOpen: (open: boolean) => void;
   helpOpen: boolean;
   setHelpOpen: (open: boolean) => void;
+  priceMovesOpen: boolean;
+  setPriceMovesOpen: (open: boolean) => void;
 };
 
 const Context = createContext<UiState | null>(null);
 
-/** The overlays any screen can open: card form, wishlist form, history, welcome, help. */
+/** The overlays any screen can open: card form, wishlist form, history, welcome, help, price moves. */
 export function UiStateProvider({ children }: { children: ReactNode }) {
   const [cardForm, setCardForm] = useState<CardFormTarget | null>(null);
   const [wantForm, setWantForm] = useState<WantFormTarget | null>(null);
@@ -56,6 +58,7 @@ export function UiStateProvider({ children }: { children: ReactNode }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [priceMovesOpen, setPriceMovesOpen] = useState(false);
   const openCardForm = useCallback((target?: CardFormTarget) => setCardForm(target ?? { mode: "add" }), []);
   const closeCardForm = useCallback(() => setCardForm(null), []);
   const value = useMemo(
@@ -72,8 +75,21 @@ export function UiStateProvider({ children }: { children: ReactNode }) {
       setWelcomeOpen,
       helpOpen,
       setHelpOpen,
+      priceMovesOpen,
+      setPriceMovesOpen,
     }),
-    [wantForm, openWantForm, closeWantForm, cardForm, openCardForm, closeCardForm, historyOpen, welcomeOpen, helpOpen],
+    [
+      wantForm,
+      openWantForm,
+      closeWantForm,
+      cardForm,
+      openCardForm,
+      closeCardForm,
+      historyOpen,
+      welcomeOpen,
+      helpOpen,
+      priceMovesOpen,
+    ],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

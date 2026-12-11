@@ -257,7 +257,9 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   portée — toute la Database, un set avec ses suggestions, une carte par passcode à 8 chiffres
   reconnue ou non, banlist seule avec ses comptes —, « Forcer la mise à jour », ce qui va se
   passer, un bouton qui nomme ce qu'il lance et dit pourquoi il est désactivé ; import des prix Cardmarket — date des prix courants, « Télécharger et importer les prix » en un
-  clic (D17 ; désactivé sans Database, qui dit pourquoi), puis, repliée sous « Depuis des fichiers
+  clic (D17 ; désactivé sans Database, qui dit pourquoi), le seuil des variations signalées (« Signaler
+  les cartes de ma collection dont le prix bouge d'au moins n % », enregistré dès qu'il est entre 1 et
+  1 000, D24) avec « Voir les variations », puis, repliée sous « Depuis des fichiers
   déjà téléchargés » (dépliée d'elle-même quand on dépose des fichiers), l'import de fichiers :
   trois cases avec liens de téléchargement — les trois choisis
   ensemble (« Choisir les fichiers… ») ou déposés sur la fenêtre sont rangés chacun dans sa case
@@ -346,6 +348,13 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   Un import de prix qui fait passer des souhaits sous leur seuil le dit par un toast « Voir la
   liste ». La copie suit le format « Wants » de Cardmarket ; le toast rappelle que la rareté et le
   prix s'y règlent carte par carte.
+- **Alertes après une mise à jour** (D24) : un import de prix réussi qui fait bouger des cartes de la
+  collection d'au moins le seuil le dit par un toast (« n cartes de votre collection ont bougé d'au
+  moins 10 % », « x en hausse, y en baisse ») dont « Voir » ouvre **Variations de prix** : un dialogue
+  qui compare les deux derniers instantanés — carte (lien vers ses exemplaires dans Ma collection),
+  set et rareté, exemplaires, avant, maintenant, variation (flèche et signe, pas la couleur seule) —,
+  la plus forte d'abord ; vide, il dit qu'aucune carte n'a bougé du seuil ou qu'il faut deux mises à
+  jour.
 - **Accueil** : au premier lancement et depuis l'Aide — ce qu'est ygo, où sont les données, et
   « Importer la Database ».
 

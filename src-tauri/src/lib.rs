@@ -98,6 +98,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             prices::choose_price_rarity,
             prices::remove_price_product,
             prices::restore_price_product,
+            prices::get_price_moves,
             update::check_update,
             update::install_update,
             wants::list_wants,

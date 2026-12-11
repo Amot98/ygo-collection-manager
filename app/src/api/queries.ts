@@ -28,6 +28,7 @@ import type {
   ImportJob_Serialize as ImportJob,
   ImportMode,
   PriceImportRequest,
+  PriceMoves_Serialize as PriceMoves,
   PrintingInput,
   SaveFilter,
   SettingsPatch_Deserialize as SettingsPatch,
@@ -70,6 +71,7 @@ export const queryKeys = {
   sets: ["database", "sets"] as const,
   databaseArchetypes: ["database", "archetypes"] as const,
   cardPrices: (passcode: number) => ["prices", "card", passcode] as const,
+  priceMoves: (lang: CardLanguage) => ["prices", "moves", lang] as const,
   importJobs: ["imports"] as const,
   decks: ["decks", "list"] as const,
   deck: (id: string) => ["decks", "deck", id] as const,
@@ -112,7 +114,11 @@ export function useUpdateSettings() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (patch: SettingsPatch) => core.updateSettings(patch),
-    onSuccess: (settings) => queryClient.setQueryData(queryKeys.settings, settings),
+    onSuccess: (settings, patch) => {
+      queryClient.setQueryData(queryKeys.settings, settings);
+      // The price alert threshold decides which moves the core lists.
+      if (patch.priceAlertPercent != null) void queryClient.invalidateQueries({ queryKey: ["prices", "moves"] });
+    },
     onError: notifyError,
   });
 }
@@ -664,6 +670,12 @@ export function useCardPrices(passcode: number | null) {
   });
 }
 
+/** The collection's printings that moved by at least the alert threshold at the last price update. */
+export function usePriceMoves(lang: CardLanguage, enabled = true) {
+  const core = useCore();
+  return useQuery({ queryKey: queryKeys.priceMoves(lang), queryFn: () => core.getPriceMoves(lang), enabled });
+}
+
 /**
  * The user's rarity for a Cardmarket product: its prices, the collection's values and the card's
  * printings (which follow the rarity) change.
@@ -975,10 +987,15 @@ export function useDeleteWants() {
 }
 
 /**
- * Once in the window: when a price update completes, the wants it brought below their maximum,
- * for the shell to announce (« n cartes de votre liste sont passées sous votre seuil »).
+ * Once in the window: when a price update completes, the wants it brought below their maximum
+ * (« n cartes de votre liste sont passées sous votre seuil ») and the collection's printings that
+ * moved by at least the alert threshold, for the shell to announce.
  */
-export function usePriceAlerts(lang: CardLanguage, announce: (count: number) => void) {
+export function usePriceAlerts(
+  lang: CardLanguage,
+  announce: (count: number) => void,
+  announceMoves: (moves: PriceMoves) => void,
+) {
   const core = useCore();
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -996,6 +1013,12 @@ export function usePriceAlerts(lang: CardLanguage, announce: (count: number) => 
             if (active && count > 0) announce(count);
           })
           .catch(() => undefined);
+        void queryClient
+          .fetchQuery({ queryKey: queryKeys.priceMoves(lang), queryFn: () => core.getPriceMoves(lang), staleTime: 0 })
+          .then((moves) => {
+            if (active && moves.moves.length > 0) announceMoves(moves);
+          })
+          .catch(() => undefined);
       })
       .then((stop) => {
         if (active) unlisten = stop;
@@ -1005,5 +1028,6 @@ export function usePriceAlerts(lang: CardLanguage, announce: (count: number) => 
       active = false;
       unlisten?.();
     };
-  }, [core, queryClient, lang, announce]);
+  }, [core, queryClient, lang, announce, announceMoves]);
 }
+

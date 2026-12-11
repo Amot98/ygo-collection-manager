@@ -29,6 +29,7 @@ import {
   useRedo,
   useUndo,
 } from "@/api/queries";
+import type { PriceMoves_Serialize as PriceMoves } from "@/bindings";
 import { Logo } from "@/components/layout/Logo";
 import { UiStateProvider, useUiState } from "@/components/layout/UiState";
 import { useSpace } from "@/components/layout/useSpace";
@@ -50,6 +51,7 @@ import { HistoryDialog } from "@/features/history/HistoryDialog";
 import { ScanInboxButton } from "@/features/scan/ScanInbox";
 import { CloseGuard } from "@/features/shell/CloseGuard";
 import { notifyInfo } from "@/api/notify";
+import { PriceMovesDialog } from "@/features/value/PriceMovesDialog";
 import { WantDialog } from "@/features/wants/WantDialog";
 import { UpdateBanner } from "@/features/shell/UpdateBanner";
 import { useUndoShortcuts } from "@/features/history/useUndoShortcuts";
@@ -382,6 +384,7 @@ function Overlays() {
       <CardFormSheet />
       <WantDialog />
       <PriceAlerts />
+      <PriceMovesDialog />
       <HistoryDialog />
       <WelcomeDialog />
       <HelpDialog />
@@ -392,10 +395,14 @@ function Overlays() {
   );
 }
 
-/** When a price update brings wants under their maximum: a toast that leads to the wishlist. */
+/**
+ * When a price update completes: wants it brought under their maximum (a toast that leads to the
+ * wishlist), cards of the collection that moved by at least the threshold (one that opens them).
+ */
 function PriceAlerts() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { setPriceMovesOpen } = useUiState();
   const lang = useSettings().data?.cardLanguage ?? "fr";
   const announce = useCallback(
     (count: number) =>
@@ -405,6 +412,17 @@ function PriceAlerts() {
       }),
     [t, navigate],
   );
-  usePriceAlerts(lang, announce);
+  const announceMoves = useCallback(
+    (moves: PriceMoves) => {
+      const up = moves.moves.filter((m) => m.currentCents > m.previousCents).length;
+      notifyInfo(t("priceMoves.toast", { count: moves.moves.length, percent: moves.percent }), {
+        description: t("priceMoves.toastBody", { up, down: moves.moves.length - up }),
+        action: { label: t("priceMoves.open"), onClick: () => setPriceMovesOpen(true) },
+      });
+    },
+    [t, setPriceMovesOpen],
+  );
+  usePriceAlerts(lang, announce, announceMoves);
   return null;
 }
+

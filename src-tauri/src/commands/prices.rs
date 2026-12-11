@@ -7,8 +7,10 @@ use ygo_core::Core;
 use ygo_core::imports::job::ImportJob;
 use ygo_core::prices::files::{self, PriceFileInfo};
 use ygo_core::prices::import::{self, PriceImportRequest};
+use ygo_core::prices::moves::{self, PriceMoves};
 use ygo_core::prices::query::{self, PrintingPrice};
 use ygo_core::prices::{choices, download};
+use ygo_core::settings::CardLanguage;
 use ygo_core::vocabulary::DatabaseRarity;
 
 use super::CommandResult;
@@ -85,4 +87,15 @@ pub async fn remove_price_product(core: State<'_, Core>, id_product: u32) -> Com
 #[specta::specta]
 pub async fn restore_price_product(core: State<'_, Core>, id_product: u32) -> CommandResult<()> {
     choices::restore_product(core.db(), id_product)
+}
+
+/// The collection's printings whose trend moved by at least the alert threshold (a preference)
+/// between the two latest price updates, largest move first; names in `lang`.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_price_moves(
+    core: State<'_, Core>,
+    lang: CardLanguage,
+) -> CommandResult<PriceMoves> {
+    moves::moves(core.db(), lang)
 }

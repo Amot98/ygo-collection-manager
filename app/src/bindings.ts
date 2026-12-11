@@ -154,6 +154,11 @@ export const commands = {
 	removePriceProduct: (idProduct: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_price_product", { idProduct }, options),
 	/**  Gives a removed Cardmarket product back to the card's prices. */
 	restorePriceProduct: (idProduct: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("restore_price_product", { idProduct }, options),
+	/**
+	 *  The collection's printings whose trend moved by at least the alert threshold (a preference)
+	 *  between the two latest price updates, largest move first; names in `lang`.
+	 */
+	getPriceMoves: (lang: CardLanguage, options?: InvokeOptions) => __TAURI_INVOKE<PriceMoves_Serialize>("get_price_moves", { lang }, options),
 	/**  Asks the release manifest whether a newer version exists. `None`: up to date. */
 	checkUpdate: (options?: InvokeOptions) => __TAURI_INVOKE<AvailableUpdate_Serialize | null>("check_update", undefined, options),
 	/**
@@ -1453,6 +1458,44 @@ export type PriceImportRequest = {
 	nonSinglesPath: string,
 };
 
+/**  One printing of the collection whose trend moved. */
+export type PriceMove = {
+	passcode: number,
+	/**  In the requested language, English failing a translation, the row's own name failing both. */
+	name: string,
+	setCode: string,
+	rarity: CollectionRarity,
+	/**  Copies the collection holds of this printing, every language, condition and edition. */
+	quantity: number,
+	previousCents: number,
+	currentCents: number,
+};
+
+/**  The moves between the two latest snapshots. */
+export type PriceMoves = PriceMoves_Serialize | PriceMoves_Deserialize;
+
+/**  The moves between the two latest snapshots. */
+export type PriceMoves_Deserialize = {
+	/**  The threshold applied, in percent. */
+	percent: number,
+	/**  When the snapshot before and the latest were produced; `None` until two exist. */
+	previousAt?: string | null,
+	latestAt?: string | null,
+	/**  Largest move first (in percent, either way), then by name. */
+	moves: PriceMove[],
+};
+
+/**  The moves between the two latest snapshots. */
+export type PriceMoves_Serialize = {
+	/**  The threshold applied, in percent. */
+	percent: number,
+	/**  When the snapshot before and the latest were produced; `None` until two exist. */
+	previousAt: string | null,
+	latestAt: string | null,
+	/**  Largest move first (in percent, either way), then by name. */
+	moves: PriceMove[],
+};
+
 export type PricePoint = PricePoint_Serialize | PricePoint_Deserialize;
 
 export type PricePoint_Deserialize = {
@@ -1779,6 +1822,8 @@ export type SettingsPatch_Deserialize = {
 	statsCharts?: StatsCharts_Deserialize | null,
 	/**  0–10 000. */
 	genesysCap?: number | null,
+	/**  1–1 000. */
+	priceAlertPercent?: number | null,
 };
 
 /**  A partial update: absent fields are left alone. `formPreset: null` clears the preset. */
@@ -1802,6 +1847,8 @@ export type SettingsPatch_Serialize = {
 	statsCharts: StatsCharts_Serialize | null,
 	/**  0–10 000. */
 	genesysCap: number | null,
+	/**  1–1 000. */
+	priceAlertPercent: number | null,
 };
 
 export type Settings_Deserialize = {
@@ -1832,6 +1879,11 @@ export type Settings_Deserialize = {
 	 *  otherwise; 0 is a format too).
 	 */
 	genesysCap?: number,
+	/**
+	 *  How far, in percent either way, a card of the collection must move between two price
+	 *  updates to be announced ([`crate::prices::moves`]). 10 unless chosen otherwise.
+	 */
+	priceAlertPercent?: number,
 };
 
 export type Settings_Serialize = {
@@ -1862,6 +1914,11 @@ export type Settings_Serialize = {
 	 *  otherwise; 0 is a format too).
 	 */
 	genesysCap: number,
+	/**
+	 *  How far, in percent either way, a card of the collection must move between two price
+	 *  updates to be announced ([`crate::prices::moves`]). 10 unless chosen otherwise.
+	 */
+	priceAlertPercent: number,
 };
 
 export type Sort<F> = {

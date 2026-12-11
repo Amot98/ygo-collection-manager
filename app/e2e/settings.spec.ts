@@ -179,6 +179,33 @@ test.describe("Paramètres", () => {
     await expectAccessible(page, "database import, banlist");
   });
 
+  test("a price update points out the collection's cards that moved, past the chosen threshold", async ({ page }) => {
+    await openApp(page, { path: "/settings/data" });
+    const threshold = page.getByLabel("Signaler les cartes de ma collection dont le prix bouge d'au moins");
+    await expect(threshold).toHaveValue("10");
+    await page.getByRole("button", { name: "Voir les variations" }).click();
+    const dialog = page.getByRole("dialog", { name: "Variations de prix" });
+    await expect(dialog).toContainText("Aucune carte de votre collection n'a bougé d'au moins 10 %");
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: "Télécharger et importer les prix" }).click();
+    await expect(page.getByText(/cartes de votre collection ont bougé d'au moins 10 %/)).toBeVisible({
+      timeout: 15_000,
+    });
+    await page.getByRole("button", { name: "Voir", exact: true }).click();
+    await expect(dialog.getByRole("row").nth(1)).toBeVisible();
+    await expect(dialog.getByRole("columnheader", { name: "Variation" })).toBeVisible();
+    await expectAccessible(page, "price moves");
+    await page.keyboard.press("Escape");
+
+    await threshold.fill("90");
+    await page.getByRole("button", { name: "Voir les variations" }).click();
+    await expect(dialog).toContainText("Aucune carte de votre collection n'a bougé d'au moins 90 %");
+    await page.keyboard.press("Escape");
+    await threshold.fill("0");
+    await expect(threshold).toHaveAttribute("aria-invalid", "true");
+  });
+
   test("a Database import shows its stages and can be stopped", async ({ page }) => {
     await openApp(page, { path: "/settings/data", scenario: "slow" });
     await page.getByRole("button", { name: "Importer toute la Database" }).click();

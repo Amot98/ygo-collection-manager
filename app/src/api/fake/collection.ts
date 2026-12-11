@@ -12,6 +12,7 @@ import type {
   BulkOutcome,
   BulkUpdate,
   CardKind_Serialize as CardKind,
+  CardLanguage,
   CardOwnership_Serialize as CardOwnership,
   Change_Serialize as Change,
   ChangeKind,
@@ -20,6 +21,8 @@ import type {
   CollectionFilters_Deserialize as CollectionFilters,
   CollectionPage_Serialize as CollectionPage,
   MarketPrice_Serialize as MarketPrice,
+  PriceMove,
+  PriceMoves_Serialize as PriceMoves,
   CollectionQuery_Deserialize as CollectionQuery,
   CollectionSummary_Serialize as CollectionSummary,
   ExportOutcome,
@@ -80,6 +83,8 @@ export class FakeCollection {
   /** Set by the simulated core once prices exist: the market price of a row's printing. */
   priceOf: (setCode: string, passcode: number) => MarketPrice | null = () => null;
   pricesUpdatedAt: () => string | null = () => null;
+  /** Set by the simulated Database: a card's name in a language, `null` when unknown. */
+  nameOf: (passcode: number, lang: CardLanguage) => string | null = () => null;
   /** Set by the simulated Database: a card's frame, type and abilities, `null` when unknown. */
   kindOf: (passcode: number) => CardKind | null = () => null;
   /** The kept snapshots' dates, oldest first, and a row's trend in each (`null` when unpriced). */
@@ -323,6 +328,49 @@ export class FakeCollection {
       }
       return { at, estimatedValueCents, pricedRows };
     });
+  }
+
+  /**
+   * The printings (card, set, rarity) whose trend moved by at least `percent` between the two
+   * latest snapshots, largest move first (`crates/ygo-core/src/prices/moves.rs`).
+   */
+  priceMoves(lang: CardLanguage, percent: number): PriceMoves {
+    const dates = this.snapshotDates();
+    if (dates.length < 2) return { percent, previousAt: null, latestAt: null, moves: [] };
+    const printings = new Map<string, PriceMove>();
+    for (const row of this.rows.values()) {
+      const key = `${row.passcode}|${row.set}|${row.rarity}`;
+      const known = printings.get(key);
+      if (known) {
+        known.quantity += row.quantity;
+        continue;
+      }
+      const trends = this.trendsOf(row.set, row.passcode);
+      printings.set(key, {
+        passcode: row.passcode,
+        name: this.nameOf(row.passcode, lang) ?? row.name,
+        setCode: row.set,
+        rarity: row.rarity,
+        quantity: row.quantity,
+        previousCents: trends.at(-2) ?? 0,
+        currentCents: trends.at(-1) ?? 0,
+      });
+    }
+    const change = (m: PriceMove) => Math.abs(m.currentCents - m.previousCents) / m.previousCents;
+    const moves = [...printings.values()]
+      .filter(
+        (m) =>
+          m.previousCents > 0 &&
+          m.currentCents !== m.previousCents &&
+          Math.abs(m.currentCents - m.previousCents) * 100 >= m.previousCents * percent,
+      )
+      .sort(
+        (a, b) =>
+          change(b) - change(a) ||
+          a.name.localeCompare(b.name, "fr", { sensitivity: "base" }) ||
+          a.setCode.localeCompare(b.setCode),
+      );
+    return { percent, previousAt: dates.at(-2) ?? null, latestAt: dates.at(-1) ?? null, moves };
   }
 
   /** Each set the matching copies hold a card of: owned out of its cards, the rest's cost (D16). */

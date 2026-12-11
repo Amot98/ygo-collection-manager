@@ -135,6 +135,10 @@ test.describe("Liste de souhaits", () => {
     ).toBeVisible({
       timeout: 15_000,
     });
+    // The same update announces the collection's price moves: its toast stacks over this one,
+    // and the stack opens under the pointer.
+    await expect(page.getByText(/cartes de votre collection ont bougé/)).toBeVisible();
+    await page.getByText(/cartes de votre collection ont bougé/).hover();
     await page.getByRole("button", { name: "Voir la liste" }).click();
     const ash = page.getByRole("row").filter({ hasText: "Cendres de Fleur et Joyeux Printemps" });
     await expect(ash).toContainText("Passée sous votre seuil");

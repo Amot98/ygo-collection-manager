@@ -63,10 +63,17 @@ struct Preferences {
     /// Absent from files written before the deck builder: the standard cap.
     #[serde(default = "genesys_cap")]
     genesys_cap: u32,
+    /// Absent from files written before price alerts: the standard threshold.
+    #[serde(default = "price_alert_percent")]
+    price_alert_percent: u32,
 }
 
 fn genesys_cap() -> u32 {
     settings::GENESYS_CAP
+}
+
+fn price_alert_percent() -> u32 {
+    settings::PRICE_ALERT_PERCENT
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -132,6 +139,7 @@ pub fn export(db: &Db, path: &Path) -> AppResult<SettingsExport> {
                 backup_dir: preferences.backup_dir,
                 stats_charts: preferences.stats_charts,
                 genesys_cap: preferences.genesys_cap,
+                price_alert_percent: preferences.price_alert_percent,
             },
             themes: library,
             saved_filters,
@@ -196,6 +204,10 @@ pub fn import(db: &Db, path: &Path) -> AppResult<SettingsImport> {
         current.backup_dir = backup_dir;
         current.stats_charts = preferences.stats_charts;
         current.genesys_cap = preferences.genesys_cap.min(settings::GENESYS_CAP_MAX);
+        current.price_alert_percent = preferences.price_alert_percent.clamp(
+            settings::PRICE_ALERT_PERCENT_MIN,
+            settings::PRICE_ALERT_PERCENT_MAX,
+        );
         themes::write(tx, &library)?;
         settings::write(tx, &current)?;
 
@@ -346,6 +358,7 @@ mod tests {
                     ..Default::default()
                 }),
                 genesys_cap: Some(80),
+                price_alert_percent: Some(25),
                 ..Default::default()
             },
         )

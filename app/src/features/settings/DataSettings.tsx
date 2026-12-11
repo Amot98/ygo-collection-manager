@@ -1,6 +1,7 @@
 import * as Collapsible from "@radix-ui/react-collapsible";
 import { useSearch } from "@tanstack/react-router";
 import {
+  BellRing,
   ChevronRight,
   CircleCheck,
   CloudDownload,
@@ -34,9 +35,13 @@ import {
   useImportJobs,
   useImportPrices,
   useInspectPriceFile,
+  useSettings,
   useStartDatabaseImport,
+  useUpdateSettings,
 } from "@/api/queries";
+import { useUiState } from "@/components/layout/UiState";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/field";
 import { Alert, Progress } from "@/components/ui/misc";
 import { cn } from "@/lib/cn";
 import { openExternal } from "@/lib/external";
@@ -223,6 +228,7 @@ function PriceImport() {
             {running ? t("data.running") : t("data.downloadPrices")}
           </Button>
         </div>
+        <PriceAlertThreshold />
         <Collapsible.Root open={manual} onOpenChange={setManual} className="flex flex-col gap-4">
           <Collapsible.Trigger className="flex items-center gap-2 self-start text-body-strong text-primary-text hover:underline">
             <ChevronRight aria-hidden className={cn("size-4 transition-transform", manual && "rotate-90")} />
@@ -286,6 +292,62 @@ function PriceImport() {
         </footer>
       )}
     </section>
+  );
+}
+
+const PERCENT_MIN = 1;
+const PERCENT_MAX = 1000;
+
+/**
+ * How far a card of the collection must move at a price update to be announced, and the moves of
+ * the last update. The threshold is saved as it is typed, once it is in range.
+ */
+function PriceAlertThreshold() {
+  const { t } = useTranslation();
+  const { setPriceMovesOpen } = useUiState();
+  const saved = useSettings().data?.priceAlertPercent ?? 10;
+  const update = useUpdateSettings();
+  const [draft, setDraft] = useState<string | null>(null);
+  const value = draft ?? String(saved);
+  const invalid = value === "" || Number(value) < PERCENT_MIN || Number(value) > PERCENT_MAX;
+  return (
+    <div className="flex flex-wrap items-center gap-4 rounded-md border border-border bg-surface px-5 py-4">
+      <BellRing aria-hidden className="size-6 shrink-0 text-primary-text" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex flex-wrap items-center gap-2">
+          <label htmlFor="price-alert-percent" className="text-body">
+            {t("data.alertThreshold")}
+          </label>
+          <span className="inline-flex items-center gap-1.5">
+            <Input
+              id="price-alert-percent"
+              inputMode="numeric"
+              aria-invalid={invalid}
+              aria-describedby="price-alert-hint"
+              value={value}
+              className="h-control-sm w-16 font-mono tabular-nums"
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
+                setDraft(digits);
+                const next = Number(digits);
+                if (digits && next >= PERCENT_MIN && next <= PERCENT_MAX && next !== saved)
+                  update.mutate({ priceAlertPercent: next });
+              }}
+              onBlur={() => setDraft(null)}
+            />
+            <span aria-hidden className="text-body">
+              %
+            </span>
+          </span>
+        </span>
+        <span id="price-alert-hint" className={cn("text-caption", invalid ? "text-error" : "text-fg-secondary")}>
+          {t("data.alertThresholdHint", { min: PERCENT_MIN, max: PERCENT_MAX })}
+        </span>
+      </div>
+      <Button variant="outlined" onClick={() => setPriceMovesOpen(true)}>
+        {t("data.showMoves")}
+      </Button>
+    </div>
   );
 }
 
