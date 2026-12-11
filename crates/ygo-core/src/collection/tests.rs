@@ -328,6 +328,40 @@ fn rewind_undoes_the_target_and_everything_after_while_revert_touches_only_its_c
 }
 
 #[test]
+fn a_revert_that_would_change_nothing_journals_nothing() {
+    let (_dir, core) = core();
+    cards::add_card(core.db(), card(1, "A")).unwrap();
+    cards::add_card(core.db(), card(2, "B")).unwrap();
+    let b = history::history(core.db(), 10).unwrap().changes[0]
+        .id
+        .clone();
+
+    assert_eq!(
+        history::revert(core.db(), "no-such-change")
+            .unwrap_err()
+            .code,
+        ErrorCode::NotFound
+    );
+
+    history::revert(core.db(), &b).unwrap();
+    let again = history::revert(core.db(), &b).unwrap();
+    assert_eq!(again.affected, 0, "B is already gone");
+    assert_eq!(names(&core, query()), ["A"]);
+    assert_eq!(
+        again.history.changes.len(),
+        3,
+        "two adds and one revert: the second revert is not journalled"
+    );
+
+    history::undo(core.db()).unwrap();
+    history::undo(core.db()).unwrap();
+    let undone = history::revert(core.db(), &b).unwrap();
+    assert_eq!(undone.affected, 0, "an undone change has nothing to revert");
+    assert_eq!(names(&core, query()), ["A"]);
+    assert!(undone.history.can_redo, "and the redo branch is kept");
+}
+
+#[test]
 fn a_revert_onto_a_printing_another_row_now_holds_is_refused() {
     let (_dir, core) = core();
     let a = cards::add_card(core.db(), card(1, "A")).unwrap();

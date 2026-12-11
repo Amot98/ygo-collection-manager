@@ -12,7 +12,9 @@ import {
   type DeckLists,
 } from "@/features/decks/rules";
 import {
+  fileNameOf,
   missingCsv,
+  missingList,
   parseTextList,
   parseYdk,
   parseYdke,
@@ -178,6 +180,39 @@ describe("formats", () => {
     expect(parseYdke(toYdke(deck))).toEqual(deck);
     expect(parseYdke(toYdke(deck, false))).toEqual({ ...deck, side: [] });
     expect(() => parseYdke("https://example.com")).toThrow("invalidYdke");
+  });
+
+  it("reads a .ydk written elsewhere: CRLF, comments and stray lines ignored", () => {
+    expect(
+      parseYdk(
+        "#created by EDOPro\r\n#main\r\n46986414\r\n46986414\r\n  55144522  \r\nnot a card\r\n#extra\r\n84013237\r\n!side\r\n1861629\r\n",
+      ),
+    ).toEqual(deck);
+    expect(parseYdk("")).toEqual({ main: [], extra: [], side: [] });
+  });
+
+  it("refuses a ydke:// link whose lists are not base64", () => {
+    expect(() => parseYdke("ydke://%%%!!!")).toThrow("invalidYdke");
+    expect(parseYdke("  ydke://!!!  ")).toEqual({ main: [], extra: [], side: [] });
+  });
+
+  it("lists missing cards with quotes escaped and no price when none is known", () => {
+    const cards = map(
+      info(card(7, { name: 'The "Big" One' }), 1, null),
+      info(card(8, { name: "Raigeki" }), 0, 125),
+    );
+    const deck = { main: [7, 7, 7, 8], extra: [], side: [] };
+    expect(missingCsv(deck, cards, ["n", "p", "q", "u", "t"])).toBe(
+      'n;p;q;u;t\n"The ""Big"" One";7;2;;\n"Raigeki";8;1;1.25;1.25\n',
+    );
+    expect(missingList(deck, cards)).toBe('2 The "Big" One\n1 Raigeki\n');
+    expect(missingList(deck, map(info(card(7), 3), info(card(8), 1)))).toBe("\n");
+  });
+
+  it("names the exported file without accents, symbols or spaces", () => {
+    expect(fileNameOf("Héritage du Dragon !", "ydk")).toBe("heritage-du-dragon.ydk");
+    expect(fileNameOf("Blue-Eyes  Chaos", "txt")).toBe("blue-eyes-chaos.txt");
+    expect(fileNameOf("青眼の白龍", "ydk")).toBe("deck.ydk");
   });
 
   it("reads « 3 Nom », « Nom x3 » and sections", () => {
