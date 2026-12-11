@@ -198,8 +198,14 @@ test.describe("Decks", () => {
       .getByRole("button", { name: "Glisser Dragon Blanc aux Yeux Bleus" });
     const a = await handle.boundingBox();
     const first = await tiles.first().boundingBox();
-    const last = await tiles.nth(9).boundingBox();
-    if (!a || !first || !last) throw new Error("not visible");
+    if (!a || !first) throw new Error("not visible");
+    // The first row's ten tiles, left to right, as [left, right] edges.
+    const row = await tiles.evaluateAll((els) =>
+      els.slice(0, 10).map((el) => {
+        const r = el.getBoundingClientRect();
+        return [r.left, r.right] as const;
+      }),
+    );
     await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
     await page.mouse.down();
     await page.mouse.move(a.x + a.width / 2 + 10, a.y + a.height / 2, { steps: 3 });
@@ -207,7 +213,13 @@ test.describe("Decks", () => {
     const y = first.y + first.height / 2;
     await page.mouse.move(first.x + 4, y, { steps: 12 });
     await expect(main.getByText("+ 1 Dragon Blanc aux Yeux Bleus")).toBeVisible();
-    for (let x = first.x; x <= last.x + last.width; x += 4) {
+    // Each tile's edges and middle, then the middle of the gap after it: every gap is crossed,
+    // however narrow.
+    const stops = row.flatMap(([left, right], i) => {
+      const next = row[i + 1];
+      return [left + 1, (left + right) / 2, right - 1, ...(next ? [(right + next[0]) / 2] : [])];
+    });
+    for (const x of stops) {
       await page.mouse.move(x, y);
       expect(await layout()).toBe(before);
     }
