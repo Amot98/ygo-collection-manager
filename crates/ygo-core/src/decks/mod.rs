@@ -256,6 +256,73 @@ fn summary(
     }
 }
 
+/// A deck an import of the Database made illegal: the banlist problems it did not have before.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AffectedDeck {
+    pub id: String,
+    pub name: String,
+    /// `banned` and `tooManyCopies` only, in the order [`rules::validate`] gives them.
+    pub issues: Vec<DeckIssue>,
+}
+
+/// Every deck's banlist problems — forbidden cards, copies above their limit — by deck id, with
+/// its name. Read before and after an import of the Database, to tell which decks it touched.
+pub fn banlist_issues(conn: &Connection) -> AppResult<HashMap<String, (String, Vec<DeckIssue>)>> {
+    let decks = conn
+        .prepare("select id, name from decks")?
+        .query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut all = Vec::with_capacity(decks.len());
+    for (id, name) in decks {
+        let lists = lists(conn, &id)?;
+        all.push((id, name, lists));
+    }
+    let mut passcodes: Vec<u32> = all.iter().flat_map(|d| d.2.all()).collect();
+    passcodes.sort_unstable();
+    passcodes.dedup();
+    let cards = rule_cards(conn, &passcodes)?;
+    Ok(all
+        .into_iter()
+        .map(|(id, name, lists)| {
+            let issues = rules::validate(&lists, &cards)
+                .into_iter()
+                .filter(|i| {
+                    matches!(
+                        i,
+                        DeckIssue::Banned { .. } | DeckIssue::TooManyCopies { .. }
+                    )
+                })
+                .collect();
+            (id, (name, issues))
+        })
+        .collect())
+}
+
+/// The decks with a banlist problem in `after` they did not have in `before`, by name. A deck
+/// created in between (absent from `before`) is not counted: the import did not touch it.
+pub fn newly_illegal(
+    before: &HashMap<String, (String, Vec<DeckIssue>)>,
+    after: HashMap<String, (String, Vec<DeckIssue>)>,
+) -> Vec<AffectedDeck> {
+    let mut affected: Vec<AffectedDeck> = after
+        .into_iter()
+        .filter_map(|(id, (name, issues))| {
+            let (_, old) = before.get(&id)?;
+            let issues: Vec<DeckIssue> = issues.into_iter().filter(|i| !old.contains(i)).collect();
+            (!issues.is_empty()).then_some(AffectedDeck { id, name, issues })
+        })
+        .collect();
+    affected.sort_by(|a, b| {
+        crate::text::fold(&a.name)
+            .cmp(&crate::text::fold(&b.name))
+            .then_with(|| a.id.cmp(&b.id))
+    });
+    affected
+}
+
 pub fn get(db: &Db, id: &str) -> AppResult<Deck> {
     db.read(|conn| find(conn, id)?.ok_or_else(|| missing(id)))
 }

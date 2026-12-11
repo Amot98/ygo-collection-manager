@@ -354,7 +354,9 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   qui compare les deux derniers instantanés — carte (lien vers ses exemplaires dans Ma collection),
   set et rareté, exemplaires, avant, maintenant, variation (flèche et signe, pas la couleur seule) —,
   la plus forte d'abord ; vide, il dit qu'aucune carte n'a bougé du seuil ou qu'il faut deux mises à
-  jour.
+  jour. Un import de la Database qui rend des decks illégaux (carte interdite, ou limitée sous le
+  nombre d'exemplaires joués) le dit par un toast « n decks ne sont plus légaux » qui mène au deck (à
+  Mes decks s'il y en a plusieurs), et sa tâche dans Paramètres › Données les liste en alerte.
 - **Accueil** : au premier lancement et depuis l'Aide — ce qu'est ygo, où sont les données, et
   « Importer la Database ».
 

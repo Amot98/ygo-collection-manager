@@ -3,6 +3,7 @@
  * applies the same ones in Rust), refused on structure only — as `crates/ygo-core/src/decks`.
  */
 import type {
+  AffectedDeck,
   CardLanguage,
   Deck_Serialize as Deck,
   DeckInput_Deserialize as DeckInput,
@@ -96,6 +97,25 @@ export class FakeDecks {
     private readonly files: Map<string, string> = new Map(),
   ) {
     this.decks = empty ? [] : sampleDecks();
+    database.deckBanlistIssues = () => this.banlistIssues();
+  }
+
+  /** Every deck's banlist problems (forbidden cards, copies above their limit), by deck id. */
+  banlistIssues(): Map<string, AffectedDeck> {
+    const passcodes = [...new Set(this.decks.flatMap(allCopies))];
+    const cards: CardMap = new Map(
+      this.database.deckCards(passcodes.slice(0, 500), this.lang()).map((c) => [c.card.passcode, c]),
+    );
+    return new Map(
+      this.decks.map((deck) => [
+        deck.id,
+        {
+          id: deck.id,
+          name: deck.name,
+          issues: validateDeck(deck, cards).filter((i) => i.kind === "banned" || i.kind === "tooManyCopies"),
+        },
+      ]),
+    );
   }
 
   get count(): number {

@@ -14,6 +14,7 @@ import {
 } from "@tanstack/react-query";
 import { useEffect } from "react";
 import type {
+  AffectedDeck,
   BulkUpdate,
   CardLanguage,
   DatabaseImportRequest,
@@ -1031,3 +1032,29 @@ export function usePriceAlerts(
   }, [core, queryClient, lang, announce, announceMoves]);
 }
 
+/**
+ * Once in the window: when an import of the Database ends having made decks illegal (a card
+ * forbidden or limited below the copies a deck plays), the decks, for the shell to announce.
+ */
+export function useDeckBanlistAlerts(announce: (decks: AffectedDeck[]) => void) {
+  const core = useCore();
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let active = true;
+    const settled = new Set<string>();
+    void core
+      .onImportJobUpdated((job) => {
+        if (job.kind !== "DATABASE" || isRunning(job) || settled.has(job.id)) return;
+        settled.add(job.id);
+        if (job.affectedDecks.length > 0) announce(job.affectedDecks);
+      })
+      .then((stop) => {
+        if (active) unlisten = stop;
+        else stop();
+      });
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, [core, announce]);
+}

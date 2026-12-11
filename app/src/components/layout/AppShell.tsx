@@ -17,6 +17,7 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import {
   isRunning,
+  useDeckBanlistAlerts,
   usePriceAlerts,
   useSettings,
   useWants,
@@ -29,7 +30,7 @@ import {
   useRedo,
   useUndo,
 } from "@/api/queries";
-import type { PriceMoves_Serialize as PriceMoves } from "@/bindings";
+import type { AffectedDeck, PriceMoves_Serialize as PriceMoves } from "@/bindings";
 import { Logo } from "@/components/layout/Logo";
 import { UiStateProvider, useUiState } from "@/components/layout/UiState";
 import { useSpace } from "@/components/layout/useSpace";
@@ -385,6 +386,7 @@ function Overlays() {
       <WantDialog />
       <PriceAlerts />
       <PriceMovesDialog />
+      <DeckBanlistAlerts />
       <HistoryDialog />
       <WelcomeDialog />
       <HelpDialog />
@@ -426,3 +428,29 @@ function PriceAlerts() {
   return null;
 }
 
+/** When an import of the Database makes decks illegal: a toast that leads to them. */
+function DeckBanlistAlerts() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const announce = useCallback(
+    (decks: AffectedDeck[]) => {
+      const [only] = decks;
+      notifyInfo(t("decks.banlistAlert.toast", { count: decks.length }), {
+        description:
+          decks.length === 1 && only
+            ? t("decks.banlistAlert.toastOne", { name: only.name })
+            : t("decks.banlistAlert.toastMany", { names: decks.map((d) => d.name).join(", ") }),
+        action: {
+          label: t("decks.banlistAlert.open"),
+          onClick: () =>
+            decks.length === 1 && only
+              ? void navigate({ to: "/decks/$deckId", params: { deckId: only.id } })
+              : void navigate({ to: "/decks" }),
+        },
+      });
+    },
+    [t, navigate],
+  );
+  useDeckBanlistAlerts(announce);
+  return null;
+}

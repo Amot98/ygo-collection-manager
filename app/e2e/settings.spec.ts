@@ -206,6 +206,17 @@ test.describe("Paramètres", () => {
     await expect(threshold).toHaveAttribute("aria-invalid", "true");
   });
 
+  test("a banlist update names the decks it made illegal", async ({ page }) => {
+    await openApp(page, { path: "/settings/data?scope=BANLIST" });
+    await page.getByRole("button", { name: "Mettre à jour la banlist" }).click();
+    await expect(page.getByText("3 decks ne sont plus légaux", { exact: true })).toBeVisible({ timeout: 15_000 });
+    const task = page.getByRole("article", { name: "Database" });
+    await expect(task).toContainText("3 decks ne sont plus légaux avec cette banlist");
+    await expectAccessible(page, "banlist update, decks made illegal");
+    await task.getByRole("link", { name: "Yeux Bleus classique" }).click();
+    await expect(page.getByRole("heading", { name: "Yeux Bleus classique", level: 1 })).toBeVisible();
+  });
+
   test("a Database import shows its stages and can be stopped", async ({ page }) => {
     await openApp(page, { path: "/settings/data", scenario: "slow" });
     await page.getByRole("button", { name: "Importer toute la Database" }).click();

@@ -16,6 +16,7 @@ import type {
   DatabaseStatus_Serialize as DatabaseStatus,
   DatabaseRarity,
   DeckCard_Serialize as DeckCard,
+  AffectedDeck,
   ImportJob_Serialize as ImportJob,
   ImportKind,
   ImportStage,
@@ -71,6 +72,10 @@ export class FakeDatabase {
   /** The Genesys point list (cards that cost points) and its date; `null`: never imported. */
   private genesys: Map<number, number>;
   private genesysImportedAt: string | null;
+  /** Set by the simulated decks: every deck's banlist problems, by id. */
+  deckBanlistIssues: () => Map<string, AffectedDeck> = () => new Map();
+  /** The decks' banlist problems when each running Database import began, by job id. */
+  private decksBefore = new Map<string, Map<string, AffectedDeck>>();
 
   constructor(
     private readonly collection: FakeCollection,
@@ -565,10 +570,12 @@ export class FakeDatabase {
         done: 0,
         counts: {},
       })),
+      affectedDecks: [],
     };
     this.jobs.unshift(job);
     this.jobs = this.jobs.slice(0, 20);
     this.running.DATABASE = job;
+    if (request.scope !== "GENESYS") this.decksBefore.set(job.id, this.deckBanlistIssues());
     this.advance(job, 0, 0, failing);
     return structuredClone(job);
   }
@@ -628,6 +635,7 @@ export class FakeDatabase {
         done: 0,
         counts: {},
       })),
+      affectedDecks: [],
     };
     this.jobs.unshift(job);
     this.jobs = this.jobs.slice(0, 20);
@@ -724,6 +732,15 @@ export class FakeDatabase {
       this.sets = SAMPLE_SETS;
       this.lastFullImport = now.replace("Z", "000Z");
     }
+    // The simulated banlist update limits Ash Blossom, which the sample decks play three of.
+    if (status === "COMPLETED" && job.scope === "BANLIST") {
+      this.cards = this.cards.map((c) => (c.passcode === ASH_BLOSSOM ? { ...c, limit: 1 } : c));
+    }
+    const before = this.decksBefore.get(job.id);
+    if (before) {
+      this.decksBefore.delete(job.id);
+      job.affectedDecks = newlyIllegal(before, this.deckBanlistIssues());
+    }
     this.running = { ...this.running, [job.kind]: undefined };
     this.publish(job);
   }
@@ -731,6 +748,21 @@ export class FakeDatabase {
   private publish(job: ImportJob) {
     for (const listener of this.listeners) listener(structuredClone(job));
   }
+}
+
+const ASH_BLOSSOM = 14558127;
+
+/** The decks with a banlist problem they did not have before, by name (`decks::newly_illegal`). */
+function newlyIllegal(before: Map<string, AffectedDeck>, after: Map<string, AffectedDeck>): AffectedDeck[] {
+  return [...after.values()]
+    .flatMap((deck) => {
+      const old = before.get(deck.id);
+      if (!old) return [];
+      const known = new Set(old.issues.map((i) => JSON.stringify(i)));
+      const issues = deck.issues.filter((i) => !known.has(JSON.stringify(i)));
+      return issues.length ? [{ ...deck, issues }] : [];
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base" }) || a.id.localeCompare(b.id));
 }
 
 /** The user adds a printing at a rarity: `UNKNOWN` is not one. */

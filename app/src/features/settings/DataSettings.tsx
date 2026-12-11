@@ -1,5 +1,5 @@
 import * as Collapsible from "@radix-ui/react-collapsible";
-import { useSearch } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import {
   BellRing,
   ChevronRight,
@@ -570,6 +570,31 @@ export function ImportTaskCard({ job }: { job: ImportJob }) {
       {job.status === "FAILED" && job.error && (
         <Alert tone="error" icon={<TriangleAlert aria-hidden className="size-4 text-error" />}>
           {job.error}
+        </Alert>
+      )}
+      {job.affectedDecks.length > 0 && (
+        <Alert
+          tone="warning"
+          icon={<TriangleAlert aria-hidden className="size-4 text-warning" />}
+          title={t("decks.banlistAlert.title", { count: job.affectedDecks.length })}
+        >
+          <ul className="flex flex-col gap-1">
+            {job.affectedDecks.map((deck) => (
+              <li key={deck.id}>
+                <Link
+                  to="/decks/$deckId"
+                  params={{ deckId: deck.id }}
+                  className="text-body-strong text-primary-text hover:underline"
+                >
+                  {deck.name}
+                </Link>
+                <span className="text-caption text-fg-secondary">
+                  {" "}
+                  · {t("decks.banlistAlert.issues", { count: deck.issues.length })}
+                </span>
+              </li>
+            ))}
+          </ul>
         </Alert>
       )}
       {job.status === "CANCELLED" && (

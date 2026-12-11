@@ -689,9 +689,43 @@ fn the_banlist_refresh_updates_listed_cards_and_releases_the_others() {
     let server = upstream_server();
     let (_dir, core) = core(&server);
     run(&core, request(ImportScope::DATABASE));
+    let deck = |name: &str, main: Vec<u32>| {
+        crate::decks::create(
+            core.db(),
+            crate::decks::DeckInput {
+                name: name.into(),
+                cover: None,
+                main,
+                extra: vec![],
+                side: vec![],
+                hand_groups: vec![],
+            },
+        )
+        .unwrap()
+    };
+    let two = deck("Two Magicians", vec![46986414, 46986414]);
+    deck("One Magician", vec![46986414]);
     let job = run(&core, request(ImportScope::BANLIST));
     assert_eq!(job.status, ImportStatus::COMPLETED, "{:?}", job.error);
     assert_eq!(job.stages.len(), 1);
+    assert_eq!(
+        job.affected_decks,
+        [crate::decks::AffectedDeck {
+            id: two.id,
+            name: "Two Magicians".into(),
+            issues: vec![crate::decks::rules::DeckIssue::TooManyCopies {
+                passcode: 46986414,
+                count: 2,
+                max: 1
+            }],
+        }],
+        "only the deck the new limit makes illegal; its size was already wrong"
+    );
+    let again = run(&core, request(ImportScope::BANLIST));
+    assert!(
+        again.affected_decks.is_empty(),
+        "nothing new the second time"
+    );
     assert_eq!(
         counts(&job, ImportStage::BANLIST),
         [("changed".into(), 2), ("unknown".into(), 1)]

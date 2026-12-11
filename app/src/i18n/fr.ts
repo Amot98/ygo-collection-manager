@@ -934,6 +934,17 @@ const fr = {
   },
   decks: {
     title: "Mes decks",
+    banlistAlert: {
+      title_one: "{{count}} deck n'est plus légal avec cette banlist",
+      title_other: "{{count}} decks ne sont plus légaux avec cette banlist",
+      toast_one: "{{count}} deck n'est plus légal",
+      toast_other: "{{count}} decks ne sont plus légaux",
+      toastOne: "La nouvelle banlist interdit ou limite une carte de « {{name}} ».",
+      toastMany: "La nouvelle banlist interdit ou limite des cartes de : {{names}}.",
+      issues_one: "{{count}} carte au-delà de sa limite",
+      issues_other: "{{count}} cartes au-delà de leur limite",
+      open: "Voir",
+    },
     import: "Importer",
     importDeck: "Importer un deck",
     new: "Nouveau",

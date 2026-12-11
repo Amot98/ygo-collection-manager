@@ -19,6 +19,7 @@ use specta::Type;
 use crate::database::model::{CardRow, PrintingKey, limit, printings_by_set, translations};
 use crate::database::store::{self, SET_CODE_MAX};
 use crate::database::upstream::{Http, Upstream, UpstreamCard, UpstreamSet};
+use crate::decks;
 use crate::error::{AppError, AppResult, ErrorCode, FieldError};
 use crate::images;
 use crate::imports::job::{self, ImportJob, Job, Stop};
@@ -90,7 +91,18 @@ pub fn start(core: &Core, request: DatabaseImportRequest) -> AppResult<ImportJob
     job::spawn(
         Arc::clone(&job),
         Arc::clone(&core.imports.database),
-        move |job| run.pipeline(job),
+        move |job| {
+            // The Genesys point list has no bearing on the Advanced format's banlist.
+            if run.request.scope == ImportScope::GENESYS {
+                return run.pipeline(job);
+            }
+            let before = run.db.read(decks::banlist_issues)?;
+            let outcome = run.pipeline(job);
+            if let Ok(after) = run.db.read(decks::banlist_issues) {
+                job.affected_decks(decks::newly_illegal(&before, after));
+            }
+            outcome
+        },
         || {},
     )?;
     core.imports.jobs.add(Arc::clone(&job));

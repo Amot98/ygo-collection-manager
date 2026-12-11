@@ -929,6 +929,17 @@ const en: Messages = {
   },
   decks: {
     title: "My decks",
+    banlistAlert: {
+      title_one: "{{count}} deck is no longer legal under this banlist",
+      title_other: "{{count}} decks are no longer legal under this banlist",
+      toast_one: "{{count}} deck is no longer legal",
+      toast_other: "{{count}} decks are no longer legal",
+      toastOne: "The new banlist forbids or limits a card of “{{name}}”.",
+      toastMany: "The new banlist forbids or limits cards of: {{names}}.",
+      issues_one: "{{count}} card over its limit",
+      issues_other: "{{count}} cards over their limit",
+      open: "Show",
+    },
     import: "Import",
     importDeck: "Import a deck",
     new: "New",

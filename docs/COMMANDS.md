@@ -241,7 +241,8 @@ produits scellés, absent quand elle n'en a pas.
 | `import_prices` | `{ priceGuidePath, singlesPath, nonSinglesPath }` | `ImportJob` (`PRICES`, interruptible jusqu'à l'écriture) | PRICE_FILE_WRONG_KIND (`fields[0].path` = emplacement, `value` = type détecté), PRICE_FILE_UNREADABLE, IMPORT_RUNNING |
 
 `ImportJob = { id, kind, status, scope?, setCode?, passcode?, force, startedAt, finishedAt?,
-durationMs?, error?, cancelRequested, stages: StageProgress[] }` ;
+durationMs?, error?, cancelRequested, stages: StageProgress[], affectedDecks: AffectedDeck[] }` ;
+`AffectedDeck = { id, name, issues: DeckIssue[] }` : pour un import de la Database (sauf `GENESYS`), les decks qui ont, à sa fin (terminé, interrompu ou en échec), un problème de banlist (`banned`, `tooManyCopies`) qu'ils n'avaient pas à son début — seulement ces nouveaux problèmes ; par nom ; vide pour un import de prix ;
 `StageProgress = { stage, status, startedAt?, finishedAt?, total, done, counts: Record<string, number> }`. Chaque clé de
 `counts` a un libellé `data.counts.*` dans les deux langues (un test le vérifie).
 

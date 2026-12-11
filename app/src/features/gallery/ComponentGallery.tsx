@@ -71,6 +71,7 @@ const JOB: ImportJob = {
     },
     { stage: "IMAGES", status: "SKIPPED", startedAt: null, finishedAt: null, total: 0, done: 0, counts: {} },
   ],
+  affectedDecks: [],
 };
 
 function Section({ title, children }: { title: string; children: ReactNode }) {

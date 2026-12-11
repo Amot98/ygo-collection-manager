@@ -6,7 +6,7 @@
 
 use std::collections::HashMap;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use crate::database::model::UNLIMITED;
@@ -77,7 +77,7 @@ impl RuleCard {
 }
 
 /// One reason a deck is not legal in the Advanced format. The window words it from its fields.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum DeckIssue {
     MainTooSmall { count: u32, min: u32 },

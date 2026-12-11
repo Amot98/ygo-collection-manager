@@ -209,6 +209,14 @@ export type AddedWants = {
 	merged: number,
 };
 
+/**  A deck an import of the Database made illegal: the banlist problems it did not have before. */
+export type AffectedDeck = {
+	id: string,
+	name: string,
+	/**  `banned` and `tooManyCopies` only, in the order [`rules::validate`] gives them. */
+	issues: DeckIssue[],
+};
+
 export type AppError = AppError_Serialize | AppError_Deserialize;
 
 export type AppError_Deserialize = {
@@ -1292,6 +1300,11 @@ export type ImportJob_Deserialize = {
 	cancelRequested: boolean,
 	/**  Every stage of the kind, from the first snapshot on, in order. */
 	stages: StageProgress_Deserialize[],
+	/**
+	 *  A Database import's: the decks it made illegal (new banlist problems), by name. Set when
+	 *  the import ends, whatever its outcome — a stopped import keeps what it wrote.
+	 */
+	affectedDecks: AffectedDeck[],
 };
 
 export type ImportJob_Serialize = {
@@ -1311,6 +1324,11 @@ export type ImportJob_Serialize = {
 	cancelRequested: boolean,
 	/**  Every stage of the kind, from the first snapshot on, in order. */
 	stages: StageProgress_Serialize[],
+	/**
+	 *  A Database import's: the decks it made illegal (new banlist problems), by name. Set when
+	 *  the import ends, whatever its outcome — a stopped import keeps what it wrote.
+	 */
+	affectedDecks: AffectedDeck[],
 };
 
 export type ImportKind = "DATABASE" | "PRICES";

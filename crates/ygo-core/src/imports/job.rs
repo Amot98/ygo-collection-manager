@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+use crate::decks::AffectedDeck;
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::now;
 use crate::vocabulary::{ImportKind, ImportScope, ImportStage, ImportStatus};
@@ -54,6 +55,9 @@ pub struct ImportJob {
     pub cancel_requested: bool,
     /// Every stage of the kind, from the first snapshot on, in order.
     pub stages: Vec<StageProgress>,
+    /// A Database import's: the decks it made illegal (new banlist problems), by name. Set when
+    /// the import ends, whatever its outcome — a stopped import keeps what it wrote.
+    pub affected_decks: Vec<AffectedDeck>,
 }
 
 /// Receives a job's snapshot whenever it changes (the desktop shell turns it into an event).
@@ -105,6 +109,7 @@ impl Job {
                         counts: BTreeMap::new(),
                     })
                     .collect(),
+                affected_decks: Vec::new(),
             }),
             cancel: AtomicBool::new(false),
             started,
@@ -170,6 +175,11 @@ impl Job {
             *p.counts.entry(outcome.to_owned()).or_default() += amount;
             p.done += amount;
         });
+    }
+
+    /// Records the decks the import made illegal; published with the job's final state.
+    pub fn affected_decks(&self, decks: Vec<AffectedDeck>) {
+        self.lock().affected_decks = decks;
     }
 
     pub fn request_cancel(&self) {
