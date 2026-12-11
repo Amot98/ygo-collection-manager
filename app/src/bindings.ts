@@ -162,6 +162,13 @@ export const commands = {
 	 *  administrator) and starts it again; the data folder is not touched.
 	 */
 	installUpdate: (options?: InvokeOptions) => __TAURI_INVOKE<null>("install_update", undefined, options),
+	/**  Every want, by name, with its price in the latest snapshot and whether it is under its maximum. */
+	listWants: (lang: CardLanguage, options?: InvokeOptions) => __TAURI_INVOKE<Want_Serialize[]>("list_wants", { lang }, options),
+	/**  Adds 1–500 wants; a target already wanted takes the larger quantity and the new maximum. */
+	addWants: (wants: WantInput_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<AddedWants>("add_wants", { wants }, options),
+	updateWant: (id: string, want: WantInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_want", { id, want }, options),
+	/**  Deletes 1–500 wants; returns them, for « Annuler » to add again. */
+	deleteWants: (ids: string[], options?: InvokeOptions) => __TAURI_INVOKE<WantInput_Serialize[]>("delete_wants", { ids }, options),
 };
 
 /** Events */
@@ -184,6 +191,16 @@ export type AddedCards = {
 	/**  One id per requested card, in request order (a merged one is the existing row's). */
 	ids: string[],
 	/**  How many requested cards merged into a row that already existed. */
+	merged: number,
+};
+
+export type AddedWants = {
+	/**  The want each input went to, in order. */
+	ids: string[],
+	/**
+	 *  Inputs whose target was already wanted: its quantity rose to theirs if lower, and their
+	 *  maximum, when they gave one, replaced its own.
+	 */
 	merged: number,
 };
 
@@ -2048,6 +2065,129 @@ export type ValuePoint = {
 	estimatedValueCents: number,
 	/**  Rows this snapshot priced. */
 	pricedRows: number,
+};
+
+/**  A want as the wishlist shows it. */
+export type Want = Want_Serialize | Want_Deserialize;
+
+/**  What the window sends to add or change a want. */
+export type WantInput = WantInput_Serialize | WantInput_Deserialize;
+
+/**  What the window sends to add or change a want. */
+export type WantInput_Deserialize = {
+	passcode: number,
+	/**  The set wanted (`LOB`), 1–8 characters once trimmed; absent: any set. */
+	setCode?: string | null,
+	/**  The rarity wanted; absent: any rarity. */
+	rarity?: CollectionRarity | null,
+	/**  1–99. */
+	quantity: number,
+	/**  The most the user would pay for one copy; absent: no maximum, no alert. */
+	maxPriceCents?: number | null,
+};
+
+/**  What the window sends to add or change a want. */
+export type WantInput_Serialize = {
+	passcode: number,
+	/**  The set wanted (`LOB`), 1–8 characters once trimmed; absent: any set. */
+	setCode?: string | null,
+	/**  The rarity wanted; absent: any rarity. */
+	rarity?: CollectionRarity | null,
+	/**  1–99. */
+	quantity: number,
+	/**  The most the user would pay for one copy; absent: no maximum, no alert. */
+	maxPriceCents?: number | null,
+};
+
+/**  The cheapest product of the latest snapshot that matches a want's target. */
+export type WantPrice = WantPrice_Serialize | WantPrice_Deserialize;
+
+/**  The cheapest product of the latest snapshot that matches a want's target. */
+export type WantPrice_Deserialize = {
+	/**  The Cardmarket product: its page is where the card is sold. */
+	idProduct: number,
+	setCode: string,
+	trendCents: number,
+	/**  The cheapest matching trend in the snapshot before; `None` without one. */
+	previousTrendCents?: number | null,
+	updatedAt: string,
+};
+
+/**  The cheapest product of the latest snapshot that matches a want's target. */
+export type WantPrice_Serialize = {
+	/**  The Cardmarket product: its page is where the card is sold. */
+	idProduct: number,
+	setCode: string,
+	trendCents: number,
+	/**  The cheapest matching trend in the snapshot before; `None` without one. */
+	previousTrendCents: number | null,
+	updatedAt: string,
+};
+
+/**  A want as the wishlist shows it. */
+export type Want_Deserialize = {
+	id: string,
+	passcode: number,
+	/**
+	 *  In the requested language, English failing a translation; the passcode when the Database
+	 *  no longer has the card.
+	 */
+	name: string,
+	/**  The English name, as Cardmarket's Wants import reads it. */
+	englishName: string,
+	/**  `None` when the Database no longer has the card. */
+	frame?: Frame | null,
+	setCode?: string | null,
+	/**  The set's name in the Database. */
+	setName?: string | null,
+	/**  Cardmarket's name for the set: that of the priced product's expansion, when known. */
+	expansionName?: string | null,
+	rarity?: CollectionRarity | null,
+	quantity: number,
+	maxPriceCents?: number | null,
+	/**  `None` without prices, or without a product matching the target. */
+	price?: WantPrice_Deserialize | null,
+	/**  The price is at most the maximum. */
+	below: boolean,
+	/**  Below now, above in the snapshot before: the latest price update brought it down. */
+	newlyBelow: boolean,
+	/**  Copies the collection holds that match the target. */
+	owned: number,
+	createdAt: string,
+	updatedAt: string,
+};
+
+/**  A want as the wishlist shows it. */
+export type Want_Serialize = {
+	id: string,
+	passcode: number,
+	/**
+	 *  In the requested language, English failing a translation; the passcode when the Database
+	 *  no longer has the card.
+	 */
+	name: string,
+	/**  The English name, as Cardmarket's Wants import reads it. */
+	englishName: string,
+	/**  `None` when the Database no longer has the card. */
+	frame: Frame | null,
+	setCode: string | null,
+	/**  The set's name in the Database. */
+	setName: string | null,
+	/**  Cardmarket's name for the set: that of the priced product's expansion, when known. */
+	expansionName: string | null,
+	rarity: CollectionRarity | null,
+	quantity: number,
+	maxPriceCents: number | null,
+	/**  `None` without prices, or without a product matching the target. */
+	price: WantPrice_Serialize | null,
+	/**  The price is at most the maximum. */
+	below: boolean,
+	/**  Below now, above in the snapshot before: the latest price update brought it down. */
+	newlyBelow: boolean,
+	/**  Copies the collection holds that match the target. */
+	owned: number,
+	createdAt: string,
+	updatedAt: string,
 };
 
 /* Tauri Specta runtime */

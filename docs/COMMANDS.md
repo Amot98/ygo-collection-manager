@@ -188,6 +188,27 @@ une carte du deck. Les règles du jeu (40 cartes, 3
 exemplaires, banlist, Extra) ne bloquent jamais l'enregistrement : elles remplissent `issues`.
 Les decks ne passent pas par le journal (`get_history`).
 
+### Liste de souhaits
+
+| Commande | Entrée | Sortie | Erreurs |
+|---|---|---|---|
+| `list_wants` | `lang` | `Want[]`, par nom (`fold`) puis set et rareté | |
+| `add_wants` | `wants: WantInput[]` (1–500) | `AddedWants { ids, merged }` : l'id de chaque entrée, dans l'ordre ; `merged` compte les cibles déjà voulues (quantité portée à la plus grande, maximum remplacé s'il est donné) | VALIDATION (`wants[i].…`, `wants` `size`) ; rien n'est ajouté si une entrée est refusée |
+| `update_want` | `{ id, want: WantInput }` | — | VALIDATION, dont `setCode` `taken` (`value` = l'id du souhait qui a déjà cette cible), NOT_FOUND |
+| `delete_wants` | `ids` (1–500) | `WantInput[]` supprimés, dans l'ordre (ids inconnus ignorés) : « Annuler » les rajoute par `add_wants` | VALIDATION |
+
+```ts
+type WantInput = { passcode /* une carte de la Database : unknown_card */; setCode?: string /* 1–8 après trim, en majuscules */;
+  rarity?: CollectionRarity; quantity /* 1–99 : min / max */; maxPriceCents?: number /* ≤ 100 000 000 */ }
+type Want = { id; passcode; name /* dans lang */; englishName /* pour Cardmarket */; frame?; setCode?; setName?;
+  expansionName? /* nom Cardmarket de l'extension du produit coté, si un set est visé */; rarity?; quantity; maxPriceCents?;
+  price?: { idProduct; setCode; trendCents; previousTrendCents?; updatedAt } /* produit le moins cher qui correspond à la cible */;
+  below /* price ≤ max */; newlyBelow /* et au-dessus dans l'instantané précédent */; owned /* exemplaires de la cible possédés */;
+  createdAt; updatedAt }
+```
+
+La liste de souhaits ne passe pas par le journal.
+
 ### Prix
 
 | Commande | Entrée | Sortie |

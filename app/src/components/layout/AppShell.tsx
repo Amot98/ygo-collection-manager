@@ -2,6 +2,7 @@ import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-route
 import {
   Database,
   HardDrive,
+  Heart,
   HelpCircle,
   History,
   LayoutGrid,
@@ -12,9 +13,13 @@ import {
   TriangleAlert,
   Undo2,
 } from "lucide-react";
+import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import {
   isRunning,
+  usePriceAlerts,
+  useSettings,
+  useWants,
   useAppInfo,
   useDatabaseStatus,
   useDecks,
@@ -44,6 +49,8 @@ import { HelpDialog } from "@/features/help/HelpDialog";
 import { HistoryDialog } from "@/features/history/HistoryDialog";
 import { ScanInboxButton } from "@/features/scan/ScanInbox";
 import { CloseGuard } from "@/features/shell/CloseGuard";
+import { notifyInfo } from "@/api/notify";
+import { WantDialog } from "@/features/wants/WantDialog";
 import { UpdateBanner } from "@/features/shell/UpdateBanner";
 import { useUndoShortcuts } from "@/features/history/useUndoShortcuts";
 import { jobPercent } from "@/features/settings/progress";
@@ -107,7 +114,7 @@ function Shell() {
           {space === "collection" && <CollectionSidebar />}
           {space === "database" && <DatabaseSidebar />}
           {space === "decks" && <DecksSidebar />}
-          {space === null && <div className="flex-1" />}
+          {(space === null || space === "wants") && <div className="flex-1" />}
         </div>
         <SidebarFooter />
       </aside>
@@ -242,9 +249,20 @@ function SidebarFooter() {
   const { t } = useTranslation();
   const info = useAppInfo();
   const { setHelpOpen } = useUiState();
+  const lang = useSettings().data?.cardLanguage ?? "fr";
+  const below = useWants(lang).data?.filter((w) => w.below).length ?? 0;
   return (
     <div className="flex flex-col gap-1 border-t border-border p-3">
       <ImportPill />
+      <Link to="/wants" className={footerLink} activeProps={{ className: "bg-primary/15 text-primary-text" }}>
+        <Heart aria-hidden className="size-5" />
+        <span className="flex-1 truncate">{t("nav.wants")}</span>
+        {below > 0 && (
+          <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-accent/15 px-2 text-caption font-semibold text-accent-text tabular-nums">
+            {t("nav.wantsBelow", { count: below })}
+          </span>
+        )}
+      </Link>
       <Link
         to="/settings/$tab"
         params={{ tab: "preferences" }}
@@ -294,7 +312,7 @@ function TopBar() {
   const { t } = useTranslation();
   const space = useSpace();
   const navigate = useNavigate();
-  const { openCardForm, setHistoryOpen } = useUiState();
+  const { openCardForm, openWantForm, setHistoryOpen } = useUiState();
   const { openDeck } = useDeckSession();
   const history = useHistory();
   const undo = useUndo();
@@ -343,6 +361,11 @@ function TopBar() {
           <Plus aria-hidden className="size-5" />
           {t("topbar.newDeck")}
         </Button>
+      ) : space === "wants" ? (
+        <Button size="lg" onClick={() => openWantForm()} disabled={databaseEmpty}>
+          <Plus aria-hidden className="size-5" />
+          {t("topbar.addWant")}
+        </Button>
       ) : (
         <Button size="lg" onClick={() => openCardForm()} disabled={databaseEmpty}>
           <Plus aria-hidden className="size-5" />
@@ -357,6 +380,8 @@ function Overlays() {
   return (
     <>
       <CardFormSheet />
+      <WantDialog />
+      <PriceAlerts />
       <HistoryDialog />
       <WelcomeDialog />
       <HelpDialog />
@@ -365,4 +390,21 @@ function Overlays() {
       <CloseGuard />
     </>
   );
+}
+
+/** When a price update brings wants under their maximum: a toast that leads to the wishlist. */
+function PriceAlerts() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const lang = useSettings().data?.cardLanguage ?? "fr";
+  const announce = useCallback(
+    (count: number) =>
+      notifyInfo(t("wants.toast.alert", { count }), {
+        description: t("wants.toast.alertBody"),
+        action: { label: t("wants.toast.open"), onClick: () => void navigate({ to: "/wants" }) },
+      }),
+    [t, navigate],
+  );
+  usePriceAlerts(lang, announce);
+  return null;
 }

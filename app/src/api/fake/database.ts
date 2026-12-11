@@ -484,6 +484,18 @@ export class FakeDatabase {
     });
   }
 
+  /** A card's names (in `lang`, and English) and frame; `null`: the Database does not hold it. */
+  names(passcode: number, lang: CardLanguage): { name: string; englishName: string; frame: Card["frame"] } | null {
+    const card = this.cards.find((c) => c.passcode === passcode);
+    if (!card) return null;
+    return { name: this.toCard(card, lang).name, englishName: card.name, frame: card.frame };
+  }
+
+  /** A set's name in the Database; `null`: unknown set. */
+  setName(code: string): string | null {
+    return this.sets.find((s) => s.code === code)?.name ?? null;
+  }
+
   /** The card's frame; `null`: the Database does not hold it. */
   frameOf(passcode: number): Card["frame"] | null {
     return this.cards.find((c) => c.passcode === passcode)?.frame ?? null;

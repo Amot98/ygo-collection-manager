@@ -29,6 +29,7 @@ Ce document décrit comment l'application est construite et pourquoi. Il complè
 | D20 | Points Genesys | **La liste de YGOPRODeck** (`cardinfo.php?format=genesys&misc=yes`, ≈ 25 Mo), portée `GENESYS` de l'import de la Database : Konami ne publie sa liste que dans son deck builder web, sans format exploitable, et YGOPRODeck la donne par passcode, sans rapprochement par nom. Remplacée en entier à chaque import (`genesys_points`, seulement les cartes à points), datée par l'import (`database_imports`, source `GENESYS`). Le même import note les monstres Pendule (`cards.pendulum`, aussi écrit par l'import des cartes) : Genesys interdit Pendule et Lien. Genesys n'est qu'une vérification, jamais un refus ; le plafond (100 par défaut) est une préférence |
 | D21 | Ajouter depuis une photo | **L'OCR intégré à Windows (`Windows.Media.Ocr`), lu en passes, sans réseau** (`recognize/`) : rien à embarquer, l'installeur garde sa taille. La photo est lue telle quelle, puis contraste local relevé (pleine et demi-taille) jusqu'à ce qu'un code soit confirmé ; une photo de côté ou à l'envers est tournée jusqu'à ce que son texte se lise (mots courants). Indices, du plus fort au plus faible : le **code imprimé** (`LOB-FR001`, confusions O/0, I/1, S/5… corrigées, tiret perdu toléré), confirmé par le nom ou le passcode lus aussi ; le **nom** dans une des six langues, lu dans le titre ou cité entre guillemets dans l'effet (le titre en relief brillant ne se lit souvent pas), à 25 % d'erreurs près ; le **passcode** (ses 7 derniers chiffres suffisent). Un texte d'effet cite d'autres cartes (matériels, cartes associées) : quand plusieurs cartes sont nommées, celle dont le texte se lit sur la photo (au moins 40 % de ses mots de 4 lettres ou plus, 15 points devant la suivante) passe avant les noms cités. L'impression est celle du code lu, sinon celle dont le code de set se voit (une erreur près), sinon l'unique impression de la carte, sinon à choisir. La langue est celle du code, sinon celle du texte. Rien n'est écrit : le résultat remplit le formulaire, que l'utilisateur valide. Hors Windows : `OCR_UNAVAILABLE`. Mesuré sur 10 photos de téléphone (cartes brillantes sous sleeve comprises) : la bonne carte 9 fois sur 9, l'impression 6 fois, à choisir les 3 autres, 0,5 à 4 s |
 | D22 | Dossier de numérisation | **Un dossier de photos lu par le cœur, jamais écrit** (`scan.rs`, réglage `scanDir`, propre à l'ordinateur : hors du fichier de préférences exporté). Proposé : le dossier Caméra qu'« Lien avec Windows » reflète du téléphone relié (`~\CrossDevice\<téléphone>\storage\DCIM\Camera`, des fichiers à la demande : la liste est instantanée et ne télécharge rien, lire une photo la télécharge, ≈ 1,5 s en Wi-Fi). Windows ne signale pas leur arrivée : un fil du cœur **liste le dossier toutes les 5 s** (noms seulement : demander plus à un fichier à la demande peut le télécharger) ; les photos arrivent environ 3 min après la prise de vue. **Seules les photos prises après le choix du dossier** sont lues (les autres sont notées `BEFORE`) ; choisir de nouveau un dossier repart de ses photos suivantes. Chaque nouvelle photo est lue une fois (D21) et son résultat gardé (`scan_photos`, hors journal) ; elle attend dans « Photos à valider » jusqu'à être ajoutée (le formulaire, rempli d'après elle, la retire) ou ignorée. Rien n'entre dans la collection sans l'utilisateur : la rareté (souvent), l'état et le prix ne se lisent pas sur une photo. Les photos sans carte reconnue ne réclament pas l'attention (le bouton ne compte que les cartes et les lectures en cours) |
+| D23 | Liste de souhaits | **Une table `wants`, une ligne par cible** (carte, set ou non, rareté ou non : index unique sur `coalesce`), hors journal comme les decks ; ajouter une cible déjà voulue garde la plus grande quantité et le nouveau maximum, ce qui rend « Ajouter les manquantes » d'un deck sans effet au second clic. Prix d'un souhait : la tendance la plus basse, dans le dernier instantané, des produits Cardmarket qui correspondent à la cible (rareté choisie par l'utilisateur d'abord, produits retirés exclus), sans repli sur l'impression de base. **« Sous votre seuil »** : ce prix ≤ le maximum ; **« passée sous votre seuil »** : en plus, la tendance la plus basse de la cible dans l'instantané précédent dépassait le maximum — calculé à la lecture, aucun état à tenir. La fenêtre l'annonce par un toast à la fin d'un import de prix réussi. Export : le format « Wants » de Cardmarket (`3x Nom anglais (Extension)`), qui ne porte ni rareté ni prix |
 
 Choix de comportement à connaître :
 
@@ -110,6 +111,7 @@ crates/ygo-core/src/
   history/                    journal par états : record, undo, redo, rewind, revert, prune
   database/                   import (sets, cartes, traductions, illustrations, banlist, points Genesys), recherche
   decks/                      decks : enregistrement, résumés, règles du jeu (rules.rs)
+  wants/                      liste de souhaits (D23) : cibles, fusion, prix et seuil
   prices/                     fichiers Cardmarket, rapprochement, instantanés, requêtes
   imports/                    registre des tâches, étapes, verrou, annulation
   images.rs                   cache, téléchargement à la demande
@@ -139,7 +141,8 @@ Database : table `database_imports`, portées des filtres enregistrés `COLLECTI
 (impressions ajoutées ou retirées par l'utilisateur), `V10__scan_folder.sql` (dossier de
 numérisation), `V11__price_products_removed.sql` (produits Cardmarket retirés des prix par
 l'utilisateur), `V12__unknown_printings_beside_a_rarity.sql` (impressions `UNKNOWN` à côté d'une
-rareté connue, supprimées), `V13__deck_hand_groups.sql` (groupes de la main de départ des decks).
+rareté connue, supprimées), `V13__deck_hand_groups.sql` (groupes de la main de départ des decks), `V14__wants.sql` (liste de
+souhaits).
 
 Connexion : `journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`, `synchronous=NORMAL`.
 Fonction SQL `fold(text)` enregistrée sur chaque connexion (minuscules + suppression des
@@ -286,6 +289,13 @@ create table printing_corrections (                          -- V9 : les impress
   action text not null check (action in ('ADD', 'REMOVE')), corrected_at text not null,
   primary key (set_code, passcode, number, rarity)
 );
+
+create table wants (                                          -- V14 : la liste de souhaits (D23)
+  id text primary key, passcode integer not null, set_code text, rarity text,
+  quantity integer not null check (quantity between 1 and 99), max_price_cents integer,
+  created_at text not null, updated_at text not null
+);
+create unique index uk_wants_target on wants (passcode, coalesce(set_code, ''), coalesce(rarity, ''));
 
 create table settings (key text primary key, value_json text not null);
 ```

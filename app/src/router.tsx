@@ -19,6 +19,7 @@ import { parseDatabaseSearch } from "@/features/database/search";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { SETTINGS_TABS, type SettingsTab } from "@/features/settings/tabs";
 import { ThemeEditorPage } from "@/features/settings/themes/ThemeEditorPage";
+import { WantsPage } from "@/features/wants/WantsPage";
 
 /**
  * Routes. The window has no address bar, so history lives in memory; filters,
@@ -67,6 +68,12 @@ export const deckRoute = createRoute({
   path: "/decks/$deckId",
   validateSearch: (search: Record<string, unknown>) => parseDeckSearch(search),
   component: DeckBuilderPage,
+});
+
+export const wantsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/wants",
+  component: WantsPage,
 });
 
 const IMPORT_SCOPES: readonly ImportScope[] = ["DATABASE", "SET", "CARD", "BANLIST", "GENESYS"];
@@ -122,6 +129,7 @@ const routeTree = rootRoute.addChildren([
   decksRoute,
   newDeckRoute,
   deckRoute,
+  wantsRoute,
   settingsRoute,
   newThemeRoute,
   editThemeRoute,

@@ -10,5 +10,6 @@ pub mod history;
 pub mod prices;
 pub mod scan;
 pub mod update;
+pub mod wants;
 
 pub type CommandResult<T> = Result<T, ygo_core::AppError>;

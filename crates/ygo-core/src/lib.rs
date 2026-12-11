@@ -26,6 +26,7 @@ mod test_server;
 pub mod text;
 pub mod themes;
 pub mod vocabulary;
+pub mod wants;
 
 use std::sync::{Arc, OnceLock, RwLock};
 

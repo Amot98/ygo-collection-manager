@@ -214,6 +214,12 @@ test.describe("screens look like they did", () => {
     await expect(page).toHaveScreenshot("deck-import.png");
   });
 
+  test("wishlist", async ({ page }) => {
+    await openApp(page, { path: "/wants" });
+    await expect(page.getByRole("row").filter({ hasText: "Magicien Sombre" })).toBeVisible();
+    await expect(page).toHaveScreenshot("wants.png");
+  });
+
   test("decks, a narrower window", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openApp(page, { path: DECK });

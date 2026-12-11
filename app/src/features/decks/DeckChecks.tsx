@@ -1,5 +1,5 @@
-import { Link } from "@tanstack/react-router";
-import { ClipboardCopy, FileSpreadsheet, Gem, Info } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { ClipboardCopy, FileSpreadsheet, Gem, Heart, Info } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/field";
 import { Alert } from "@/components/ui/misc";
 import { SegmentedGroup } from "@/components/ui/toggle-group";
 import { notifyFailure, notifySuccess } from "@/api/notify";
+import { useAddWants } from "@/api/queries";
 import { missingList } from "@/features/decks/formats";
 import type { allocateOwnership, CardMap, DeckLists, genesysReport } from "@/features/decks/rules";
 import type { DeckCheck } from "@/features/decks/search";
@@ -19,11 +20,15 @@ export function OwnershipBand({
   missingValueCents,
   onCopy,
   onCsv,
+  onToWants,
+  addingToWants = false,
 }: {
   missingCount: number;
   missingValueCents: number;
   onCopy: () => void;
   onCsv: () => void;
+  onToWants: () => void;
+  addingToWants?: boolean;
 }) {
   const { t } = useTranslation();
   const format = useFormat();
@@ -36,22 +41,24 @@ export function OwnershipBand({
           ? t("decks.ownershipCheck.title", { count: missingCount, value: format.money(missingValueCents) })
           : t("decks.ownershipCheck.complete")
       }
-      action={
-        missingCount > 0 && (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="text" size="sm" onClick={onCopy}>
-              <ClipboardCopy aria-hidden className="size-4" />
-              {t("decks.ownershipCheck.copy")}
-            </Button>
-            <Button variant="outlined" size="sm" onClick={onCsv}>
-              <FileSpreadsheet aria-hidden className="size-4" />
-              {t("decks.ownershipCheck.csv")}
-            </Button>
-          </div>
-        )
-      }
     >
-      {t("decks.ownershipCheck.body")}
+      <p>{t("decks.ownershipCheck.body")}</p>
+      {missingCount > 0 && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button variant="tonal" size="sm" onClick={onToWants} loading={addingToWants}>
+            <Heart aria-hidden className="size-4" />
+            {t("decks.ownershipCheck.toWants")}
+          </Button>
+          <Button variant="outlined" size="sm" onClick={onCsv}>
+            <FileSpreadsheet aria-hidden className="size-4" />
+            {t("decks.ownershipCheck.csv")}
+          </Button>
+          <Button variant="text" size="sm" onClick={onCopy}>
+            <ClipboardCopy aria-hidden className="size-4" />
+            {t("decks.ownershipCheck.copy")}
+          </Button>
+        </div>
+      )}
     </Alert>
   );
 }
@@ -235,9 +242,31 @@ export function DeckChecksBands({
   onCsv: () => void;
 }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const addWants = useAddWants();
+  // The missing copies of each card, as wants for any printing: a card already wanted keeps the
+  // larger quantity, so a second click changes nothing.
+  const toWants = () => {
+    const wants = [...ownership.missing].map(([passcode, quantity]) => ({
+      passcode,
+      quantity: Math.min(quantity, 99),
+    }));
+    if (wants.length === 0) return;
+    void addWants
+      .mutateAsync(wants)
+      .then((result) =>
+        notifySuccess(t("wants.toast.deckAdded", { count: wants.length }), {
+          description: result.merged > 0 ? t("wants.toast.deckMerged", { count: result.merged }) : undefined,
+          action: { label: t("wants.toast.open"), onClick: () => void navigate({ to: "/wants" }) },
+        }),
+      )
+      .catch(() => undefined);
+  };
   if (check === "ownership")
     return (
       <OwnershipBand
+        onToWants={toWants}
+        addingToWants={addWants.isPending}
         missingCount={ownership.missingCount}
         missingValueCents={ownership.missingValueCents}
         onCopy={() =>

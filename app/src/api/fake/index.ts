@@ -24,6 +24,7 @@ import { FakeDecks } from "@/api/fake/decks";
 import { SAMPLE_COLLECTION } from "@/api/fake/fixtures";
 import { FakeScan, PHONE_CAMERA, SAMPLE_SCAN_PHOTOS } from "@/api/fake/scan";
 import { FakeThemes, SAMPLE_THEMES } from "@/api/fake/themes";
+import { FakeWants } from "@/api/fake/wants";
 
 /** The settings file as `exportSettings` writes it. */
 type SettingsFile = {
@@ -109,6 +110,7 @@ export type FakeCore = CoreApi & {
   readonly collection: FakeCollection;
   readonly database: FakeDatabase;
   readonly decks: FakeDecks;
+  readonly wants: FakeWants;
 };
 
 export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
@@ -138,6 +140,7 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     () => settings.cardLanguage,
     collection.files,
   );
+  const wants = new FakeWants(database, collection, fresh || scenario === "empty-collection");
   const themes = new FakeThemes(options.themes ?? (fresh ? [] : SAMPLE_THEMES), () =>
     new Date().toISOString().replace("Z", "000Z"),
   );
@@ -347,6 +350,7 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     collection,
     database,
     decks,
+    wants,
     getAppInfo: () => call(() => appInfo),
     getSettings: () => call(() => settings),
     updateSettings: (patch: SettingsPatch) =>
@@ -464,6 +468,11 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     getDeckCards: (passcodes, lang) => call(() => database.deckCards(passcodes, lang)),
     readDeckFile: (path) => call(() => decks.readFile(path)),
     writeDeckFile: (path, text) => call(() => decks.writeFile(path, text)),
+
+    listWants: (lang) => call(() => wants.list(lang)),
+    addWants: (input) => call(() => wants.add(input, now()), write),
+    updateWant: (id, want) => call(() => wants.update(id, want, now()), write),
+    deleteWants: (ids) => call(() => wants.delete(ids), write),
 
     inspectPriceFile: (path) => call(() => database.prices.inspect(path)),
     importPrices: (request) => call(() => database.importPrices(request), write),

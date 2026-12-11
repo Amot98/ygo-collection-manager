@@ -5,6 +5,7 @@ import {
   ExternalLink,
   Eye,
   LayoutGrid,
+  Heart,
   ListPlus,
   PencilLine,
   Plus,
@@ -327,6 +328,7 @@ export function DatabaseCard({
   const { t } = useTranslation();
   const add = useAddFromDatabase();
   const showCopies = useShowCopies();
+  const { openWantForm } = useUiState();
   const [printingsOpen, setPrintingsOpen] = useState(false);
   const { card, printing, price, owned, printingsCount } = item;
   const subtitle = [
@@ -407,6 +409,20 @@ export function DatabaseCard({
                 onClick={() => setPrintingsOpen(true)}
               >
                 <ListPlus aria-hidden className="size-4" />
+              </IconButton>
+              <IconButton
+                size="sm"
+                label={t("database.toWants", { name: card.name })}
+                onClick={() =>
+                  openWantForm({
+                    mode: "add",
+                    passcode: card.passcode,
+                    name: card.name,
+                    setCode: item.printing?.set,
+                  })
+                }
+              >
+                <Heart aria-hidden className="size-4" />
               </IconButton>
               <PrintingsDialog
                 passcode={card.passcode}

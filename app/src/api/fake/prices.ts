@@ -170,7 +170,13 @@ export class FakePrices {
 
   private price(card: FakeDatabaseCard, setCode: string, rarity: string, index: number): PrintingPrice {
     const base = ((card.passcode % 997) + 25) * (RARITY_FACTOR[rarity] ?? 4);
-    const trend = (snapshot: number) => Math.round(base * (1 + 0.08 * snapshot - 0.03 * index));
+    // Up 8 % per fixture snapshot; a simulated update after them brings every price down 15 %,
+    // so that a wishlist maximum between the two shows « passée sous votre seuil ».
+    const growth = (snapshot: number) =>
+      snapshot < SNAPSHOTS.length
+        ? 1 + 0.08 * snapshot
+        : Math.max(0.3, 1 + 0.08 * (SNAPSHOTS.length - 1) - 0.15 * (snapshot - SNAPSHOTS.length + 1));
+    const trend = (snapshot: number) => Math.round(base * (growth(snapshot) - 0.03 * index));
     const latest = this.snapshots.length - 1;
     const idProduct = (card.passcode % 1_000_000) + index;
     const chosen = this.chosen.get(idProduct);

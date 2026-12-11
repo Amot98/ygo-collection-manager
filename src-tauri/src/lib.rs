@@ -19,7 +19,7 @@ pub const BINDINGS_PATH: &str = "../app/src/bindings.ts";
 /// Every command and event the front can use. The TypeScript contract is generated from this
 /// list, so a command missing here is a command the front cannot call.
 pub fn specta_builder() -> Builder<tauri::Wry> {
-    use commands::{app, collection, database, decks, history, prices, scan, update};
+    use commands::{app, collection, database, decks, history, prices, scan, update, wants};
     Builder::<tauri::Wry>::new()
         .events(collect_events![
             events::ImportJobUpdated,
@@ -100,6 +100,10 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             prices::restore_price_product,
             update::check_update,
             update::install_update,
+            wants::list_wants,
+            wants::add_wants,
+            wants::update_want,
+            wants::delete_wants,
         ])
 }
 

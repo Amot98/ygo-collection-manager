@@ -35,6 +35,7 @@ import type {
   ThemeInput_Deserialize as ThemeInput,
   ThemeLibrary_Serialize as ThemeLibrary,
   UpsertCard_Deserialize as UpsertCard,
+  WantInput_Deserialize as WantInput,
 } from "@/bindings";
 import { useCore } from "@/api/CoreProvider";
 import { notifyError, notifySuccess } from "@/api/notify";
@@ -73,6 +74,7 @@ export const queryKeys = {
   decks: ["decks", "list"] as const,
   deck: (id: string) => ["decks", "deck", id] as const,
   deckCards: (passcodes: number[], lang: CardLanguage) => ["decks", "cards", passcodes, lang] as const,
+  wants: (lang: CardLanguage) => ["wants", lang] as const,
 };
 
 /** After any change to the collection: everything that shows copies, values or history. */
@@ -85,6 +87,8 @@ export function invalidateCollection(queryClient: QueryClient) {
     queryClient.invalidateQueries({ queryKey: ["database", "autocomplete"] }),
     // Decks show ownership: the list's « n/N » and the builder's Possession check.
     queryClient.invalidateQueries({ queryKey: ["decks"] }),
+    // The wishlist shows the copies owned of each target.
+    queryClient.invalidateQueries({ queryKey: ["wants"] }),
   ]);
 }
 
@@ -396,6 +400,7 @@ function invalidateReferenceData(queryClient: QueryClient) {
     queryClient.invalidateQueries({ queryKey: ["database"] }),
     queryClient.invalidateQueries({ queryKey: ["prices"] }),
     queryClient.invalidateQueries({ queryKey: ["collection"] }),
+    queryClient.invalidateQueries({ queryKey: ["wants"] }),
     queryClient.invalidateQueries({ queryKey: queryKeys.backup }),
   ]);
 }
@@ -713,6 +718,7 @@ export function useImportJobs() {
           void queryClient.invalidateQueries({ queryKey: ["prices"] });
           void queryClient.invalidateQueries({ queryKey: ["collection"] });
           void queryClient.invalidateQueries({ queryKey: ["decks"] });
+          void queryClient.invalidateQueries({ queryKey: ["wants"] });
         }
       })
       .then((stop) => {
@@ -933,4 +939,71 @@ export function useResolveNames() {
     }
     return found;
   };
+}
+
+// ── wishlist ────────────────────────────────────────────────────────────────────────────────
+
+export function useWants(lang: CardLanguage) {
+  const core = useCore();
+  return useQuery({ queryKey: queryKeys.wants(lang), queryFn: () => core.listWants(lang) });
+}
+
+function useWantMutation<A, R>(run: (args: A) => Promise<R>, options: Silent = {}) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["wants"] }),
+    onError: options.silent ? undefined : notifyError,
+  });
+}
+
+/** Adds wants; a target already wanted is merged (`merged` counts them). */
+export function useAddWants(options?: Silent) {
+  const core = useCore();
+  return useWantMutation((wants: WantInput[]) => core.addWants(wants), options);
+}
+
+export function useUpdateWant(options?: Silent) {
+  const core = useCore();
+  return useWantMutation(({ id, want }: { id: string; want: WantInput }) => core.updateWant(id, want), options);
+}
+
+/** Deletes wants; resolves to what was deleted, for « Annuler ». */
+export function useDeleteWants() {
+  const core = useCore();
+  return useWantMutation((ids: string[]) => core.deleteWants(ids));
+}
+
+/**
+ * Once in the window: when a price update completes, the wants it brought below their maximum,
+ * for the shell to announce (« n cartes de votre liste sont passées sous votre seuil »).
+ */
+export function usePriceAlerts(lang: CardLanguage, announce: (count: number) => void) {
+  const core = useCore();
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let active = true;
+    const settled = new Set<string>();
+    void core
+      .onImportJobUpdated((job) => {
+        if (job.kind !== "PRICES" || job.status !== "COMPLETED" || settled.has(job.id)) return;
+        settled.add(job.id);
+        void queryClient
+          .fetchQuery({ queryKey: queryKeys.wants(lang), queryFn: () => core.listWants(lang), staleTime: 0 })
+          .then((wants) => {
+            const count = wants.filter((w) => w.newlyBelow).length;
+            if (active && count > 0) announce(count);
+          })
+          .catch(() => undefined);
+      })
+      .then((stop) => {
+        if (active) unlisten = stop;
+        else stop();
+      });
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, [core, queryClient, lang, announce]);
 }

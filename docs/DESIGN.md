@@ -101,7 +101,8 @@ quantités et compteurs ; montants formatés par `Intl.NumberFormat` dans la lan
 - **Barre latérale** : logo ; bascule **Collection / Database / Decks** (trois colonnes, compteurs
   en mono) ; « Filtres et
   tri » + compteur ; filtres enregistrés ; groupes de filtres repliables (zone défilante) ;
-  « Réinitialiser » (désactivé sans filtre) ; Paramètres, Aide, dossier des données et version.
+  « Réinitialiser » (désactivé sans filtre) ; Liste de souhaits (pastille or « n sous votre seuil »),
+  Paramètres, Aide, dossier des données et version.
   Pendant un import, une pastille de progression mène à Paramètres › Données. Sa largeur se règle
   en tirant son bord (souris ou clavier), double-clic pour revenir au défaut ; elle est mémorisée.
 - **Barre du haut** : recherche (bouton d'effacement, spinner pendant la requête, **Ctrl+K** pour
@@ -308,8 +309,8 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   font tout ce que fait le glisser.
 - **Decks — Possession** : exemplaires possédés attribués au Main, puis à l'Extra, puis au Side ;
   tuile possédée cochée, tuile manquante pâlie, en gris, contour pointillé et bandeau
-  « Manquante » ; bandeau « Il vous manque n cartes (X €) », « Copier la liste des manquantes »,
-  « Exporter en CSV ».
+  « Manquante » ; bandeau « Il vous manque n cartes (X €) », et sous son texte « Ajouter les
+  manquantes à ma liste de souhaits », « Exporter en CSV », « Copier la liste des manquantes ».
 - **Decks — Genesys** : points en pastille or sur les tuiles, Lien et Pendule pâlies avec
   « Interdite », banlist masquée ; bandeau jouable ou non, plafond (100, 50, 200 ou un autre,
   mémorisé dans les préférences), rappel des règles et date de la liste, jauge, les cinq cartes qui
@@ -329,6 +330,22 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   introuvables listées (un passcode mène à l'import de cette carte), « Importer sans les n
   cartes » ; l'import crée un nouveau deck et l'ouvre. Export en `.ydk`, `ydke://`, liste texte ou
   liste d'achat CSV (les manquantes, avec les prix), Side inclus ou non, Copier ou Télécharger.
+- **Liste de souhaits** (`/wants`, pied de la barre latérale ; l'action principale devient « Ajouter
+  un souhait ») : « Copier pour Cardmarket », « Ajouter un souhait » ; trois stats — cartes voulues,
+  coût au prix du marché (en or), « Sous votre seuil » (« dont n depuis la dernière mise à jour des
+  prix ») ; « Afficher : Tous / Sous mon seuil » ; tableau : carte, impression voulue (set ou « Toute
+  impression », rareté ou « toute rareté »), quantité et exemplaires possédés de la cible, prix
+  maximum avec l'état (« Passée sous votre seuil » en or, « Sous votre seuil » en vert, « Pas encore
+  atteint »), prix du marché (or) avec sa variation depuis la mise à jour précédente, puis
+  Cardmarket, Modifier, Retirer (toast « Annuler »). Vide : « Votre liste de souhaits est vide ».
+  Le formulaire (dialogue) : carte (autocomplétion de la Database), set (suggestions de la carte,
+  vide = toutes), rareté (« Toute rareté » ou celles de la carte), quantité, prix maximum (vide =
+  aucun) ; une cible déjà voulue porte la quantité au plus grand (« Déjà dans votre liste… »), et en
+  modification elle est dite sous le set. On y entre aussi depuis une carte de la Database (♡) et
+  depuis la vérification Possession d'un deck (« Ajouter les manquantes à ma liste de souhaits »).
+  Un import de prix qui fait passer des souhaits sous leur seuil le dit par un toast « Voir la
+  liste ». La copie suit le format « Wants » de Cardmarket ; le toast rappelle que la rareté et le
+  prix s'y règlent carte par carte.
 - **Accueil** : au premier lancement et depuis l'Aide — ce qu'est ygo, où sont les données, et
   « Importer la Database ».
 
