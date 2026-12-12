@@ -127,7 +127,7 @@ function DeckCard({ deck }: { deck: DeckSummary }) {
               : t("decks.validSince", { when: format.relative(deck.updatedAt) })}
           </span>
           <span
-            className="truncate font-mono text-caption whitespace-nowrap text-fg-secondary tabular-nums"
+            className="truncate text-caption whitespace-nowrap text-fg-secondary tabular-nums"
             title={t("decks.mainCountTitle", { ...deck.counts })}
           >
             {t("decks.mainCount", { count: deck.counts.main })}

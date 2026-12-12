@@ -130,9 +130,9 @@ function DeckRow({ deck, active, dirty }: { deck: DeckSummary; active: boolean; 
       )}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className={cn("truncate text-body-strong", active && "text-primary-text")}>{deck.name}</span>
-        <span className="flex items-center gap-2 text-caption text-fg-secondary">
+        <span className="flex items-baseline gap-2 text-caption text-fg-secondary">
           <span
-            className="shrink-0 font-mono whitespace-nowrap tabular-nums"
+            className="shrink-0 whitespace-nowrap tabular-nums"
             title={t("decks.mainCountTitle", { ...deck.counts })}
           >
             {t("decks.mainCount", { count: deck.counts.main })}
