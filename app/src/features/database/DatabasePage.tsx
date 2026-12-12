@@ -54,6 +54,7 @@ import {
 import { useGallerySize, useTypeLine, type GallerySize } from "@/components/domain/gallery";
 import { ActiveFilterChip } from "@/components/domain/layout";
 import { Price, PriceTrend, Sparkline } from "@/components/domain/price";
+import { exactNameQuery } from "@/lib/exactName";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { resultsHint } from "@/components/layout/resultsHint";
 import { StatsBand } from "@/components/layout/StatsBand";
@@ -1015,11 +1016,13 @@ function RarityChoice({ row }: { row: PrintingPrice }) {
   );
 }
 
-/** « Voir les exemplaires (n) »: the collection, searched for this card's name as a phrase. */
+/**
+ * « Voir les exemplaires (n) »: the collection, searched for this card's name in the same quoted
+ * form as « Voir dans la Database » the other way (`"""Une Affaire pour K9"""`).
+ */
 function useShowCopies() {
   const navigate = useNavigate();
-  return (name: string) =>
-    void navigate({ to: "/collection", search: { q: `"${name.replaceAll('"', " ")}"` } });
+  return (name: string) => void navigate({ to: "/collection", search: { q: exactNameQuery(name) } });
 }
 
 function ListSkeleton() {

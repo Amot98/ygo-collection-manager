@@ -214,6 +214,11 @@ mod tests {
             "an unclosed quote reads as words"
         );
         assert_eq!(e(r#"say "hi"#).unwrap(), r#""say"* AND "hi"*"#);
+        assert_eq!(
+            e(r#""""Une Affaire pour K9""""#).unwrap(),
+            r#""Une Affaire pour K9"*"#,
+            "a Database exact-name query, its quotes doubled, reads as the name's phrase"
+        );
     }
 
     #[test]

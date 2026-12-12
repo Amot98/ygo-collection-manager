@@ -5,6 +5,7 @@ import { RarityBadge } from "@/components/domain/chips";
 import { PriceTrend } from "@/components/domain/price";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useUiState } from "@/components/layout/UiState";
+import { exactNameQuery } from "@/lib/exactName";
 import { useFormat } from "@/lib/format";
 
 /**
@@ -70,7 +71,7 @@ function PriceMovesContent() {
                   {/* The collection, searched for this card's name as a phrase. */}
                   <Link
                     to="/collection"
-                    search={{ q: `"${move.name.replaceAll('"', " ")}"` }}
+                    search={{ q: exactNameQuery(move.name) }}
                     aria-label={t("priceMoves.showCopies", { name: move.name })}
                     className="text-body-strong text-primary-text hover:underline"
                     onClick={() => setPriceMovesOpen(false)}

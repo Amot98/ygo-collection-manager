@@ -75,6 +75,7 @@ import {
 import type { DeckCheck, DeckSearch, QuickFilter } from "@/features/decks/search";
 import { useDeckSession } from "@/features/decks/session";
 import { useUiState } from "@/components/layout/UiState";
+import { exactNameQuery } from "@/lib/exactName";
 import { useDeckActions } from "@/features/decks/useDeckActions";
 
 /** `/decks/:id` and `/decks/nouveau`: the deck, the checks, and the Database beside it. */
@@ -267,7 +268,7 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
         apply(moveCopy(zone, index, target));
       },
       sort: (zone) => apply(replaceZone(zone, sortZone(lists[zone], cards))),
-      showInDatabase: (name) => setSearch({ q: `"${name}"`, kind: "all", owned: false }),
+      showInDatabase: (name) => setSearch({ q: exactNameQuery(name), kind: "all", owned: false }),
       addToCollection: ({ card }) =>
         openCardForm({ mode: "add", passcode: card.passcode, name: card.name, archetype: card.archetype }),
       setCover: (passcode) => apply(setCover(passcode)),
