@@ -327,6 +327,14 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   champ (Échap le rend). Une carte dont le dernier exemplaire quitte le Main quitte son groupe. En
   premier / en second est une façon de lire, gardée pour tous les decks dans le stockage de la
   fenêtre (`features/decks/hand.ts`).
+  En dessous, « Tirage au hasard » : « Tirer une main » montre 5 cartes du Main deck tirées au
+  hasard (« Nouvelle main » en tire une autre d'un clic), « Piocher une carte » ajoute une 6e
+  (« Pioche ») pour jouer en second ; chaque groupe dit s'il est atteint (icône et texte). Puis
+  « Simulation » : 10 à 10 000 mains (au-delà, le temps de calcul se sent sans gain de précision)
+  de la taille choisie, et deux tableaux « Par groupe » / « Par carte » : exemplaires, part des
+  mains simulées qui en ont au moins le minimum (1 par carte), chances exactes. Rien n'est
+  enregistré ; un changement du Main deck range le tirage et la simulation, un changement des
+  groupes recompte les mains déjà simulées (`features/decks/HandDraw.tsx`).
 - **Decks — Importer / Exporter** : import d'un `.ydk` (choisi ou déposé), d'un lien `ydke://` ou
   d'une liste texte (« 3 Nom », « Nom x3 », sections) ; aperçu `Main n · Extra n · Side n`, cartes
   introuvables listées (un passcode mène à l'import de cette carte), « Importer sans les n

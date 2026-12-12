@@ -95,7 +95,8 @@ const fr = {
   },
   priceMoves: {
     title: "Variations de prix",
-    description: "Cartes de votre collection dont le prix a bougé d'au moins {{percent}} % entre le {{from}} et le {{to}}.",
+    description:
+      "Cartes de votre collection dont le prix a bougé d'au moins {{percent}} % entre le {{from}} et le {{to}}.",
     needsTwo: "Il faut deux mises à jour des prix pour comparer.",
     none: "Aucune carte de votre collection n'a bougé d'au moins {{percent}} % à la dernière mise à jour.",
     failed: "Les variations n'ont pas pu être lues.",
@@ -1070,6 +1071,28 @@ const fr = {
       removeGroup: "Supprimer le groupe {{name}}",
       together: "Tous les groupes à la fois",
       togetherHint: "le minimum de chaque groupe dans la même main",
+      drawTitle: "Tirage au hasard",
+      draw: "Tirer une main",
+      redraw: "Nouvelle main",
+      drawOne: "Piocher une carte",
+      drawIntro: "Tirez 5 cartes au hasard du Main deck, puis piochez-en une 6e pour jouer en second.",
+      drawnCard: "Pioche",
+      groupMet: "{{name}} : {{drawn}} — au moins {{min}}, atteint",
+      groupMissed: "{{name}} : {{drawn}} — au moins {{min}}, manqué",
+      simulateTitle: "Simulation",
+      simulateCount: "Nombre de mains à simuler",
+      simulateOption: "{{formatted}} mains",
+      simulate: "Simuler",
+      simulateIntro:
+        "Tirez des dizaines ou des milliers de mains d'un coup pour voir ce qu'elles contiennent, carte par carte et groupe par groupe.",
+      simulated: "{{formatted}} mains de {{size}} cartes simulées",
+      byGroup: "Par groupe",
+      byCard: "Par carte",
+      group: "Groupe",
+      card: "Carte",
+      copiesHead: "Ex.",
+      simulatedHead: "Simulé",
+      exactHead: "Exact",
     },
     zone: {
       count: "{{zone}} : {{count}} cartes",
@@ -1567,7 +1590,8 @@ const fr = {
     form: {
       addTitle: "Ajouter un souhait",
       editTitle: "Modifier le souhait",
-      description: "La carte voulue, l'impression ou la rareté qui vous intéresse, et ce que vous êtes prêt à payer.",
+      description:
+        "La carte voulue, l'impression ou la rareté qui vous intéresse, et ce que vous êtes prêt à payer.",
       card: "Carte",
       set: "Set",
       setPlaceholder: "Toutes",
@@ -1595,7 +1619,8 @@ const fr = {
       restored: "Souhait rétabli",
       copied: "Liste copiée pour Cardmarket",
       copiedBody: "Collez-la dans une liste de Cardmarket (Acheter › Mes Wants).",
-      copiedLoses: "Collez-la dans une liste de Cardmarket (Acheter › Mes Wants). La rareté et le prix maximum ne font pas partie de ce format : réglez-les carte par carte sur Cardmarket.",
+      copiedLoses:
+        "Collez-la dans une liste de Cardmarket (Acheter › Mes Wants). La rareté et le prix maximum ne font pas partie de ce format : réglez-les carte par carte sur Cardmarket.",
       deckAdded_one: "{{count}} carte manquante ajoutée à votre liste de souhaits",
       deckAdded_other: "{{count}} cartes manquantes ajoutées à votre liste de souhaits",
       deckMerged_one: "{{count}} y était déjà : sa quantité suit le deck si elle était plus basse.",

@@ -139,6 +139,54 @@ test.describe("Decks", () => {
     await expect(reopened.getByText("Tous les groupes à la fois")).toBeHidden();
   });
 
+  test("the opening hand draws a hand at random and simulates many", async ({ page }) => {
+    await openApp(page, { path: `/decks/${DARK_MAGICIAN}` });
+    const hand = page.getByRole("region", { name: "Main de départ" });
+    const drawn = hand.getByRole("list", { name: "Tirage au hasard" });
+    await expect(hand.getByRole("button", { name: "Piocher une carte" })).toBeDisabled();
+    await hand.getByRole("button", { name: "Tirer une main" }).click();
+    await expect(drawn.getByRole("listitem")).toHaveCount(5);
+    // One more card going second, once; a new hand is one click away.
+    await hand.getByRole("button", { name: "Piocher une carte" }).click();
+    await expect(drawn.getByRole("listitem")).toHaveCount(6);
+    await expect(drawn.getByText(/^Pioche ·/)).toBeVisible();
+    await expect(hand.getByRole("button", { name: "Piocher une carte" })).toBeDisabled();
+    await hand.getByRole("button", { name: "Nouvelle main" }).click();
+    await expect(drawn.getByRole("listitem")).toHaveCount(5);
+
+    // A group, then a thousand hands: each card and the group, simulated beside the exact odds.
+    await hand.getByRole("button", { name: "Nouveau groupe" }).click();
+    await hand.getByRole("button", { name: /^Cartes du groupe Groupe 1/ }).click();
+    await page.getByRole("option", { name: /^Magicien Sombre\s*×3$/ }).click();
+    await page.keyboard.press("Escape");
+    await expect(hand.getByText(/^Groupe 1 : \d — au moins 1, (atteint|manqué)$/)).toBeVisible();
+    await hand.getByRole("button", { name: "Simuler" }).click();
+    await expect(hand.getByText(/^1\s000 mains de 5 cartes simulées$/)).toBeVisible();
+    const byGroup = hand.getByRole("table", { name: "Par groupe" });
+    await expect(byGroup.getByRole("row", { name: /Groupe 1/ })).toContainText(/33,8\s%$/);
+    const byCard = hand.getByRole("table", { name: "Par carte" });
+    await expect(byCard.getByRole("row", { name: /^Magicien Sombre/ })).toContainText(/33,8\s%$/);
+    await expectAccessible(page, "opening hand draw");
+    await hand.screenshot({ path: "test-results/deck-hand-draw.png" });
+
+    // Ten thousand hands, the most offered, going second.
+    await hand.getByRole("radio", { name: "En second · 6" }).click();
+    await hand.getByRole("combobox", { name: "Nombre de mains à simuler" }).click();
+    await page.getByRole("option", { name: /^10\s000 mains$/ }).click();
+    await hand.getByRole("button", { name: "Simuler" }).click();
+    await expect(hand.getByText(/^10\s000 mains de 6 cartes simulées$/)).toBeVisible();
+    await expect(byCard.getByRole("row", { name: /^Magicien Sombre/ })).toContainText(/39,4\s%$/);
+
+    // A change of the Main Deck puts the draw and the simulation away.
+    await page
+      .getByRole("region", { name: "Main deck" })
+      .getByRole("button", { name: /^Kuriboh, Main deck, exemplaire 1 sur 3/ })
+      .click();
+    await page.getByRole("button", { name: "Retirer les 3 exemplaires" }).click();
+    await expect(drawn).toBeHidden();
+    await expect(byCard).toBeHidden();
+  });
+
   test("Genesys points never imported", async ({ page }) => {
     await openApp(page, { path: `/decks/${DARK_MAGICIAN}?check=genesys`, scenario: "genesys-missing" });
     await expect(page.getByText("Points Genesys non importés")).toBeVisible();

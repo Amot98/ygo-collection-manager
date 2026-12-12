@@ -198,6 +198,7 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
     (passcode: number) => cards.get(passcode)?.card.name ?? String(passcode),
     [cards],
   );
+  const frameOf = useCallback((passcode: number) => cards.get(passcode)?.card.frame ?? null, [cards]);
   const remember = useCallback((info: DeckCardInfo) => {
     setAdded((map) =>
       map.get(info.card.passcode) === info ? map : new Map(map).set(info.card.passcode, info),
@@ -522,6 +523,7 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
             onChange={(groups) => apply(setHandGroups(groups))}
             main={lists.main}
             nameOf={nameOf}
+            frameOf={frameOf}
           />
         </div>
         <DeckPanel

@@ -1,6 +1,6 @@
 import { Hand, Plus, Trash2 } from "lucide-react";
 import { useId, useMemo, useState } from "react";
-import type { HandGroup } from "@/bindings";
+import type { Frame, HandGroup } from "@/bindings";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
 import { Select } from "@/components/ui/select";
 import { SegmentedGroup } from "@/components/ui/toggle-group";
+import { HandDraw } from "@/features/decks/HandDraw";
 import {
   copiesIn,
   GROUP_NAME_MAX,
@@ -26,18 +27,21 @@ const MINS = Array.from({ length: MAX_MIN }, (_, i) => String(i + 1));
 /**
  * « Main de départ »: groups of Main Deck cards the player names, and the odds of opening at
  * least so many of each, going first (5 cards) or second (6). The groups are part of the deck: each
- * change goes through the editor (undo, unsaved changes, Enregistrer).
+ * change goes through the editor (undo, unsaved changes, Enregistrer). Below them, hands drawn at
+ * random and simulated by the hundred (`HandDraw`).
  */
 export function OpeningHand({
   groups,
   onChange,
   main,
   nameOf,
+  frameOf,
 }: {
   groups: HandGroup[];
   onChange: (groups: HandGroup[]) => void;
   main: readonly number[];
   nameOf: (passcode: number) => string;
+  frameOf: (passcode: number) => Frame | null;
 }) {
   const { t } = useTranslation();
   const format = useFormat();
@@ -169,6 +173,14 @@ export function OpeningHand({
           </span>
         </div>
       )}
+      <HandDraw
+        main={main}
+        groups={groups}
+        size={size}
+        nameOf={nameOf}
+        frameOf={frameOf}
+        nameOfGroup={nameOfGroup}
+      />
     </section>
   );
 }
