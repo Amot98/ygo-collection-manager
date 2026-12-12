@@ -117,6 +117,12 @@ const en: Messages = {
     searchCollection: "Search my collection",
     searchDatabase: "Search the Database",
   },
+  searchHistory: {
+    title: "Recent searches",
+    clear: "Clear all",
+    again: "Search again {{query}}",
+    forget: "Remove {{query}} from recent searches",
+  },
   searchHelp: {
     title: "Search tips",
     wordsExample: "dark mag",

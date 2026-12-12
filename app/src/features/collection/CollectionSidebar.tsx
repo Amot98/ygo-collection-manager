@@ -41,6 +41,7 @@ export function CollectionSearchField() {
         onSearch={onSearch}
         placeholder={t("topbar.searchCollection")}
         busy={results.isFetching}
+        historySpace="collection"
         hint={<SearchSyntaxHint />}
       />
       <AssistantButton

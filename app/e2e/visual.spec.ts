@@ -58,6 +58,19 @@ test.describe("screens look like they did", () => {
       await expect(page).toHaveScreenshot(`assistant-database-${slug}.png`);
       await expectAccessible(page, `assistant database ${slug}`);
     });
+
+    test(`recent searches, ${slug}`, async ({ page }) => {
+      await choose(page, mode, "Magicien Sombre");
+      await page.getByRole("link", { name: /^Collection \d/ }).click();
+      const search = page.getByRole("searchbox");
+      for (const query of ["dark magician", '"yeux bleus" dragon', "Despia OR Marqué"]) {
+        await search.fill(query);
+        await search.press("Enter");
+      }
+      await page.getByRole("search").getByRole("button", { name: "Effacer la recherche" }).click();
+      await expect(page.getByRole("region", { name: "Recherches récentes" })).toBeVisible();
+      await expect(page).toHaveScreenshot(`search-history-${slug}.png`);
+    });
   }
 
   for (const [mode, slug] of [

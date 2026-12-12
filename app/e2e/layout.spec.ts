@@ -105,4 +105,43 @@ test.describe("keyboard", () => {
     await page.getByRole("searchbox").focus();
     await expect(page.getByText("seul entre guillemets : le nom exact")).toBeVisible();
   });
+  test("recent searches show under the empty search, per space, and are searched again", async ({ page }) => {
+    await openApp(page);
+    const search = page.getByRole("searchbox");
+    await search.fill("dark");
+    await search.press("Enter");
+    await search.fill("blue");
+    await search.press("Enter");
+    await page.getByRole("search").getByRole("button", { name: "Effacer la recherche" }).click();
+    await expect(search).toBeFocused();
+
+    const recent = page.getByRole("region", { name: "Recherches récentes" });
+    await expect(recent.getByRole("button", { name: /^Rechercher de nouveau/ })).toHaveText(["blue", "dark"]);
+    await expectAccessible(page, "recent searches");
+
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await expect(recent.getByRole("button", { name: "Rechercher de nouveau dark" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(search).toHaveValue("dark");
+    await expect(search).toBeFocused();
+
+    await page.reload();
+    await page.getByRole("searchbox").fill("");
+    await page.getByRole("searchbox").focus();
+    await expect(recent.getByRole("button", { name: /^Rechercher de nouveau/ })).toHaveText(["dark", "blue"]);
+    await recent.getByRole("button", { name: "Retirer blue des recherches récentes" }).click();
+    await expect(recent.getByRole("button", { name: /^Rechercher de nouveau/ })).toHaveText(["dark"]);
+
+    await page.getByRole("link", { name: /Database/ }).click();
+    await page.getByRole("searchbox").focus();
+    await expect(page.getByText("seul entre guillemets : le nom exact")).toBeVisible();
+    await expect(recent).toBeHidden();
+
+    await page.getByRole("link", { name: /Collection/ }).click();
+    await page.getByRole("searchbox").focus();
+    await recent.getByRole("button", { name: "Tout effacer" }).click();
+    await expect(recent).toBeHidden();
+    await expect(page.getByText("Astuces de recherche")).toBeVisible();
+  });
 });

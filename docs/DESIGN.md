@@ -106,9 +106,12 @@ quantités et compteurs ; montants formatés par `Intl.NumberFormat` dans la lan
   Pendant un import, une pastille de progression mène à Paramètres › Données. Sa largeur se règle
   en tirant son bord (souris ou clavier), double-clic pour revenir au défaut ; elle est mémorisée.
 - **Barre du haut** : recherche (bouton d'effacement, spinner pendant la requête, **Ctrl+K** pour
-  y aller ; champ actif et vide → panneau « Astuces de recherche » dessous, un exemple par règle de
-  la syntaxe, la règle du nom exact en plus dans la Database ; il disparaît dès la frappe, à
-  Échap ou quand le champ perd le focus, et décrit le champ pour les lecteurs d'écran) ; dans la
+  y aller ; champ actif et vide → panneau dessous : dans la collection et la Database,
+  « Recherches récentes » de l'espace (les 8 dernières, la plus récente d'abord ; ↓ y entre, ↑ / ↓
+  s'y déplacent, un clic ou Entrée relance une recherche, une croix l'oublie, « Tout effacer ») puis
+  « Astuces de recherche », un exemple par règle de la syntaxe, la règle du nom exact en plus dans
+  la Database ; il disparaît dès la frappe, à Échap ou quand le focus quitte la recherche, et les
+  astuces décrivent le champ pour les lecteurs d'écran) ; dans la
   collection et la Database, à côté, **Assistant** (D26 : bouton contour, teinté tant qu'une demande est en cours,
   dont elle est l'infobulle) ; Annuler / Rétablir / Historique (désactivés sans historique, l'infobulle dit
   pourquoi) ; « N photos à valider » (dossier de numérisation, D22 : seulement quand des cartes
@@ -427,6 +430,9 @@ Chaque état a un scénario du cœur simulé (`?scenario=`), testé et capturé.
 - **Recherche** : publiée après une pause (800 ms sous trois caractères, 300 ms au-delà) ou sur
   Entrée ; porte sur l'espace courant ; syntaxe `OR` / `|`, `"mots dans l'ordre"`, `-exclu`
   (`ARCHITECTURE.md` §6).
+- **Recherches récentes** : une recherche est retenue sur Entrée, quand le focus quitte la recherche
+  ou qu'on l'efface (pas à chaque pause de la frappe) ; une par espace, sans tenir compte de la
+  casse, gardée par la fenêtre (`localStorage`, comme les largeurs de colonnes) et jamais par le cœur.
 - **Assistant** : appliqué à « Chercher » (ou à un exemple), jamais pendant la frappe ; la barre de
   recherche n'est jamais réécrite par lui.
 - **Filtres** : appliqués dès qu'ils changent ; compteur des filtres actifs ; tout l'état de

@@ -122,6 +122,12 @@ const fr = {
     searchCollection: "Chercher dans ma collection",
     searchDatabase: "Chercher dans la Database",
   },
+  searchHistory: {
+    title: "Recherches récentes",
+    clear: "Tout effacer",
+    again: "Rechercher de nouveau {{query}}",
+    forget: "Retirer {{query}} des recherches récentes",
+  },
   searchHelp: {
     title: "Astuces de recherche",
     wordsExample: "dark mag",

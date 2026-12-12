@@ -42,6 +42,7 @@ export function DatabaseSearchField({ disabled }: { disabled: boolean }) {
         onSearch={onSearch}
         placeholder={disabled ? t("topbar.searchDisabled") : t("topbar.searchDatabase")}
         busy={results.isFetching}
+        historySpace="database"
         hint={<SearchSyntaxHint exactName />}
         disabled={disabled}
       />
