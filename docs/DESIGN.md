@@ -348,8 +348,10 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   vers Paramètres › Données, portée « Points Genesys ».
 - **Decks — Main de départ** : sous les zones, « En premier · 5 / En second · 6 » et jusqu'à
   quatre groupes nommés (« Groupe n » par défaut) de cartes du Main deck — une carte peut être dans
-  plusieurs groupes, et compte alors pour chacun —, chacun avec « au moins 1 / 2 / 3 », « strictement 1 / 2 / 3 » ou « aucune /
-  au plus 1 / 2 / 3 » (une seule liste) et ses chances exactes (hypergéométrique multivariée sur les
+  plusieurs groupes, et compte alors pour chacun —, chacun avec sa condition, « au moins », « strictement » ou « au plus » (une liste), suivie
+  du nombre tapé (champ numérique, flèches : 1 à 6, 0 à 6 pour « strictement » ; « strictement 0 »
+  se lit « aucune » ; hors bornes, le champ passe en erreur et reprend le dernier nombre valable en
+  le quittant) et ses chances exactes (hypergéométrique multivariée sur les
   cellules que forment les groupes) de les piocher, « n ex. sur 40 » ; à partir de deux groupes, « Tous les groupes à la fois » (en or). Les
   groupes font partie du deck : chaque changement passe par l'éditeur (Annuler, « Modifications non
   enregistrées », Enregistrer, brouillon) ; le nom d'un groupe est pris à Entrée ou en quittant le

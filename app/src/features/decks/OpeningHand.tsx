@@ -1,6 +1,6 @@
 import { Hand, Plus, Trash2 } from "lucide-react";
 import { useId, useMemo, useState } from "react";
-import type { Frame, HandGroup } from "@/bindings";
+import type { Frame, HandBound, HandGroup } from "@/bindings";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
@@ -10,17 +10,17 @@ import { Select } from "@/components/ui/select";
 import { SegmentedGroup } from "@/components/ui/toggle-group";
 import { HandDraw } from "@/features/decks/HandDraw";
 import {
-  conditionLabel,
-  conditionOf,
-  conditionValue,
-  CONDITIONS,
+  allows,
+  BOUNDS,
   copiesIn,
+  countRange,
   GROUP_NAME_MAX,
   handReport,
   HAND_SIZES,
   MAX_GROUPS,
   readHandSize,
   writeHandSize,
+  withBound,
   type HandSize,
 } from "@/features/decks/hand";
 import { useFormat } from "@/lib/format";
@@ -114,7 +114,7 @@ export function OpeningHand({
             return (
               <li
                 key={index}
-                className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_7.5rem_5.5rem_auto] items-center gap-2.5"
+                className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_8rem_4rem_5.5rem_auto] items-center gap-2.5"
               >
                 <GroupName
                   // A new value from the editor (undo, another group removed) starts the field over.
@@ -135,13 +135,16 @@ export function OpeningHand({
                   disabled={main.length === 0}
                 />
                 <Select
+                  label={t("decks.hand.bound", { name })}
+                  value={group.bound}
+                  onValueChange={(bound) => change(index, withBound(bound as HandBound, group.count))}
+                  options={BOUNDS.map((bound) => ({ value: bound, label: t(`decks.hand.bounds.${bound}`) }))}
+                />
+                <GroupCount
                   label={t("decks.hand.condition", { name })}
-                  value={conditionValue(group)}
-                  onValueChange={(value) => change(index, conditionOf(value))}
-                  options={CONDITIONS.map((condition) => ({
-                    value: conditionValue(condition),
-                    label: conditionLabel(t, condition),
-                  }))}
+                  bound={group.bound}
+                  count={group.count}
+                  onCommit={(count) => change(index, { count })}
                 />
                 <p className="flex flex-col items-end leading-tight">
                   <span className="sr-only">{t("decks.hand.oddsOf", { name })}</span>
@@ -182,6 +185,49 @@ export function OpeningHand({
         nameOfGroup={nameOfGroup}
       />
     </section>
+  );
+}
+
+/** How many of a group's cards its bound names: committed as soon as it is one the bound accepts
+ * (the arrows step through them); a value out of range is shown as such and put back when the
+ * field is left. */
+function GroupCount({
+  label,
+  bound,
+  count,
+  onCommit,
+}: {
+  label: string;
+  bound: HandBound;
+  count: number;
+  onCommit: (count: number) => void;
+}) {
+  const [text, setText] = useState(String(count));
+  const [shown, setShown] = useState(count);
+  // A new value from the editor (undo, another bound) replaces what is typed.
+  if (shown !== count) {
+    setShown(count);
+    setText(String(count));
+  }
+  const { min, max } = countRange(bound);
+  const valid = text !== "" && allows(bound, Number(text));
+  return (
+    <Input
+      type="number"
+      aria-label={label}
+      aria-invalid={!valid}
+      min={min}
+      max={max}
+      step={1}
+      value={text}
+      className="font-mono tabular-nums"
+      onChange={(e) => {
+        const next = e.target.value;
+        setText(next);
+        if (next !== "" && allows(bound, Number(next)) && Number(next) !== count) onCommit(Number(next));
+      }}
+      onBlur={() => setText(String(count))}
+    />
   );
 }
 

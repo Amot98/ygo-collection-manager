@@ -1107,6 +1107,8 @@ const en: Messages = {
       cardsPlaceholder: "Choose Main Deck cards",
       cardsSearch: "Search a Main Deck card",
       cardsEmpty: "No card to add",
+      bound: "Condition for {{name}}",
+      bounds: { atLeast: "at least", exactly: "exactly", atMost: "at most" },
       condition: "Number to draw for {{name}}",
       atLeast: "at least {{count}}",
       exactly: "exactly {{count}}",

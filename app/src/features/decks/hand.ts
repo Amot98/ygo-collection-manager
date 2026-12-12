@@ -14,32 +14,34 @@ export const HAND_SIZES = [5, 6] as const;
 export type HandSize = (typeof HAND_SIZES)[number];
 /** As the core refuses beyond them (`crates/ygo-core/src/decks`). */
 export const MAX_GROUPS = 4;
-export const MAX_COUNT = 3;
+/** A hand holds 6 cards at most: no group can ask for more. */
+export const MAX_COUNT = 6;
 export const GROUP_NAME_MAX = 40;
 
-/** What a group asks of a hand: at least or exactly 1 to 3 of its cards, or at most 0 to 3. */
+/** What a group asks of a hand: at least or at most 1 to 6 of its cards, or exactly 0 to 6. */
 export type HandCondition = Pick<HandGroup, "bound" | "count">;
 
-/** Every condition a group may set, in the order they are offered. */
-export const CONDITIONS: readonly HandCondition[] = [
-  ...Array.from({ length: MAX_COUNT }, (_, i) => ({ bound: "atLeast" as HandBound, count: i + 1 })),
-  ...Array.from({ length: MAX_COUNT }, (_, i) => ({ bound: "exactly" as HandBound, count: i + 1 })),
-  ...Array.from({ length: MAX_COUNT + 1 }, (_, i) => ({ bound: "atMost" as HandBound, count: i })),
-];
+/** The bounds a group may set, in the order they are offered. */
+export const BOUNDS: readonly HandBound[] = ["atLeast", "exactly", "atMost"];
+
+/** The counts a bound accepts: « strictement 0 » is « aucune »; « au plus 0 » would say the same. */
+export const countRange = (bound: HandBound) => ({ min: bound === "exactly" ? 0 : 1, max: MAX_COUNT });
+
+/** Whether a count is one the bound accepts. */
+export const allows = (bound: HandBound, count: number) => {
+  const { min, max } = countRange(bound);
+  return Number.isInteger(count) && count >= min && count <= max;
+};
+
+/** Another bound, the count kept when it accepts it, else brought to the nearest it does. */
+export const withBound = (bound: HandBound, count: number): HandCondition => {
+  const { min, max } = countRange(bound);
+  return { bound, count: Math.min(max, Math.max(min, count)) };
+};
 
 /** « au moins 2 », « strictement 1 », « au plus 1 », « aucune ». */
 export const conditionLabel = (t: TFunction, { bound, count }: HandCondition): string =>
-  bound === "atMost" && count === 0 ? t("decks.hand.none") : t(`decks.hand.${bound}`, { count });
-
-/** A condition as one value of a select, and back. */
-export const conditionValue = ({ bound, count }: HandCondition) => `${bound}:${count}`;
-export const conditionOf = (value: string): HandCondition => {
-  const [bound, count] = value.split(":");
-  return {
-    bound: bound === "atMost" || bound === "exactly" ? bound : "atLeast",
-    count: Number(count),
-  };
-};
+  bound !== "atLeast" && count === 0 ? t("decks.hand.none") : t(`decks.hand.${bound}`, { count });
 
 /** Whether `drawn` cards of a group meet its condition. */
 export const meets = (drawn: number, { bound, count }: HandCondition) =>

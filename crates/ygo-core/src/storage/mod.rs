@@ -34,6 +34,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/V13__deck_hand_groups.sql"),
     include_str!("migrations/V14__wants.sql"),
     include_str!("migrations/V15__hand_groups_at_most_and_shared_cards.sql"),
+    include_str!("migrations/V16__hand_groups_up_to_six.sql"),
 ];
 
 pub struct Db {
@@ -182,7 +183,10 @@ mod tests {
             )
             .unwrap();
 
-        migrate(&mut connection).unwrap();
+        // Up to V15 only: V16 lets « exactly » name 0.
+        Migrations::new(MIGRATIONS[..15].iter().map(|sql| M::up(sql)).collect())
+            .to_latest(&mut connection)
+            .unwrap();
 
         let groups: Vec<(i64, String, String, i64)> = connection
             .prepare(
@@ -233,6 +237,73 @@ mod tests {
         assert_eq!(cards(&connection), 2);
         connection.execute("delete from decks", []).unwrap();
         assert_eq!(cards(&connection), 0);
+    }
+
+    #[test]
+    fn v16_turns_at_most_none_into_exactly_none_and_allows_up_to_six() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        connection
+            .pragma_update(None, "foreign_keys", true)
+            .unwrap();
+        Migrations::new(MIGRATIONS[..15].iter().map(|sql| M::up(sql)).collect())
+            .to_latest(&mut connection)
+            .unwrap();
+        connection
+            .execute_batch(
+                "insert into decks (id, name, created_at, updated_at) values ('d', 'Deck', 'now', 'now');
+                 insert into deck_hand_groups values ('d', 0, 'Starters', 'AT_LEAST', 2),
+                   ('d', 1, 'Briques', 'AT_MOST', 0), ('d', 2, '', 'AT_MOST', 1), ('d', 3, '', 'EXACTLY', 3);
+                 insert into deck_hand_cards values ('d', 0, 0, 10), ('d', 1, 0, 10), ('d', 3, 0, 11);",
+            )
+            .unwrap();
+
+        migrate(&mut connection).unwrap();
+
+        let groups: Vec<(i64, String, i64)> = connection
+            .prepare("select position, bound, bound_count from deck_hand_groups order by position")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            groups,
+            [
+                (0, "AT_LEAST".to_owned(), 2),
+                (1, "EXACTLY".to_owned(), 0),
+                (2, "AT_MOST".to_owned(), 1),
+                (3, "EXACTLY".to_owned(), 3)
+            ]
+        );
+        let cards: i64 = connection
+            .query_row("select count(*) from deck_hand_cards", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(cards, 3);
+        // Up to 6 now; « at most 0 » and 7 are refused.
+        connection
+            .execute("delete from deck_hand_groups", [])
+            .unwrap();
+        connection
+            .execute(
+                "insert into deck_hand_groups values ('d', 0, '', 'AT_MOST', 6)",
+                [],
+            )
+            .unwrap();
+        for (bound, count) in [("AT_MOST", 0), ("AT_LEAST", 7)] {
+            assert!(
+                connection
+                    .execute(
+                        "insert into deck_hand_groups values ('d', 1, '', ?1, ?2)",
+                        rusqlite::params![bound, count],
+                    )
+                    .is_err()
+            );
+        }
+        connection.execute("delete from decks", []).unwrap();
+        let cards: i64 = connection
+            .query_row("select count(*) from deck_hand_cards", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(cards, 0);
     }
 
     #[test]

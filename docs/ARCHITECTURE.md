@@ -147,7 +147,8 @@ numérisation), `V11__price_products_removed.sql` (produits Cardmarket retirés 
 l'utilisateur), `V12__unknown_printings_beside_a_rarity.sql` (impressions `UNKNOWN` à côté d'une
 rareté connue, supprimées), `V13__deck_hand_groups.sql` (groupes de la main de départ des decks), `V14__wants.sql` (liste de
 souhaits), `V15__hand_groups_at_most_and_shared_cards.sql` (groupes de la main de départ « au moins »,
-« strictement » ou « au plus », une carte dans plusieurs groupes ; les groupes existants restent « au moins »).
+« strictement » ou « au plus », une carte dans plusieurs groupes ; les groupes existants restent « au moins »), `V16__hand_groups_up_to_six.sql` (un groupe nomme
+jusqu'à 6 cartes ; « au plus 0 » devient « strictement 0 »).
 
 Connexion : `journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`, `synchronous=NORMAL`.
 Fonction SQL `fold(text)` enregistrée sur chaque connexion (minuscules + suppression des
@@ -255,9 +256,9 @@ create table deck_cards (                                -- une ligne par exempl
   zone text not null check (zone in ('MAIN','EXTRA','SIDE')), position integer not null,
   passcode integer not null, primary key (deck_id, zone, position)
 );
-create table deck_hand_groups (                          -- V13, V15 : la main de départ, 4 groupes au plus
+create table deck_hand_groups (                          -- V13, V15, V16 : la main de départ, 4 groupes au plus
   deck_id text not null references decks(id) on delete cascade, position integer not null,
-  name text not null, bound text not null /* AT_LEAST, EXACTLY (1–3) | AT_MOST (0–3) */,
+  name text not null, bound text not null /* AT_LEAST, AT_MOST (1–6) | EXACTLY (0–6) */,
   bound_count integer not null, primary key (deck_id, position)
 );
 create table deck_hand_cards (                           -- une carte du Main, une fois par groupe

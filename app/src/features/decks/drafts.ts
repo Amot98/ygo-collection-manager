@@ -19,6 +19,8 @@ export function readDraft(id: string | null): Snapshot | null {
     if (Array.isArray(value?.handGroups))
       value.handGroups = value.handGroups.map((g) => {
         const old = g as typeof g & { min?: unknown };
+        // « au plus 0 » became « strictement 0 » (« aucune »).
+        if (g?.bound === "atMost" && g.count === 0) return { ...g, bound: "exactly" };
         if (g?.bound !== undefined || !Number.isInteger(old?.min)) return g;
         const { min, ...rest } = old;
         return { ...rest, bound: "atLeast", count: min as number };

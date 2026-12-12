@@ -352,8 +352,8 @@ fn the_opening_hand_groups_are_saved_with_the_deck_replaced_and_copied() {
             hand_groups: vec![
                 group("  Starters ", 2, vec![MONSTER]),
                 group("", 1, vec![SPELL]),
-                at_most("Briques", 0, vec![SPELL, MONSTER]),
-                exactly("Un seul", 1, vec![MONSTER]),
+                at_most("Briques", 1, vec![SPELL, MONSTER]),
+                exactly("Aucune", 0, vec![MONSTER]),
             ],
             ..input("Mains", main.clone(), vec![XYZ], vec![])
         },
@@ -364,8 +364,8 @@ fn the_opening_hand_groups_are_saved_with_the_deck_replaced_and_copied() {
         vec![
             group("Starters", 2, vec![MONSTER]),
             group("", 1, vec![SPELL]),
-            at_most("Briques", 0, vec![SPELL, MONSTER]),
-            exactly("Un seul", 1, vec![MONSTER]),
+            at_most("Briques", 1, vec![SPELL, MONSTER]),
+            exactly("Aucune", 0, vec![MONSTER]),
         ]
     );
     assert_eq!(
@@ -421,10 +421,10 @@ fn opening_hand_groups_hold_main_deck_cards_once_each() {
         DeckInput {
             hand_groups: vec![
                 group(&"x".repeat(41), 0, vec![MONSTER, XYZ]),
-                group("B", 4, vec![MONSTER, MONSTER]),
+                group("B", 7, vec![MONSTER, MONSTER]),
                 at_most("C", 0, vec![MONSTER]),
-                at_most("D", 4, vec![]),
-                exactly("E", 0, vec![]),
+                at_most("D", 7, vec![]),
+                exactly("E", 7, vec![]),
             ],
             ..input("Refusé", vec![MONSTER], vec![XYZ], vec![])
         },
@@ -445,6 +445,7 @@ fn opening_hand_groups_hold_main_deck_cards_once_each() {
             ("handGroups[0].cards[1]", "not_in_main"),
             ("handGroups[1].count", "invalid"),
             ("handGroups[1].cards[1]", "duplicate"),
+            ("handGroups[2].count", "invalid"),
             ("handGroups[3].count", "invalid"),
             ("handGroups[4].count", "invalid"),
         ]

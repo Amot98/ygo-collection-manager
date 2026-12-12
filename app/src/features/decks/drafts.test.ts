@@ -14,8 +14,17 @@ describe("readDraft", () => {
     expect(readDraft("d")?.handGroups).toEqual([{ name: "S", bound: "atLeast", count: 2, cards: [1] }]);
   });
 
-  it("keeps an « exactly » or « at most » group and refuses an unknown bound", () => {
+  it("reads a group kept as « at most 0 » as « exactly 0 »", () => {
     const group = { name: "B", bound: "atMost", count: 0, cards: [1, 2] };
+    sessionStorage.setItem(
+      "ygo.deck.draft.d",
+      JSON.stringify({ name: "Deck", cover: null, lists, handGroups: [group] }),
+    );
+    expect(readDraft("d")?.handGroups).toEqual([{ ...group, bound: "exactly" }]);
+  });
+
+  it("keeps an « exactly » or « at most » group and refuses an unknown bound", () => {
+    const group = { name: "B", bound: "atMost", count: 4, cards: [1, 2] };
     sessionStorage.setItem(
       "ygo.deck.draft.d",
       JSON.stringify({ name: "Deck", cover: null, lists, handGroups: [group] }),

@@ -1113,6 +1113,8 @@ const fr = {
       cardsPlaceholder: "Choisir des cartes du Main deck",
       cardsSearch: "Chercher une carte du Main deck",
       cardsEmpty: "Aucune carte à ajouter",
+      bound: "Condition pour {{name}}",
+      bounds: { atLeast: "au moins", exactly: "strictement", atMost: "au plus" },
       condition: "Nombre à piocher pour {{name}}",
       atLeast: "au moins {{count}}",
       exactly: "strictement {{count}}",

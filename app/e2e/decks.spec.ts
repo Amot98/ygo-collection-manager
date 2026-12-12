@@ -105,8 +105,19 @@ test.describe("Decks", () => {
     await hand.getByRole("radio", { name: "En second · 6" }).click();
     await expect(hand.getByText("Chances pour Starters :").locator("..")).toContainText(/39,4\s%/);
     // Exactly one of the three in 6: 3·C(37,5)/C(40,6).
-    await hand.getByRole("combobox", { name: "Nombre à piocher pour Starters" }).click();
-    await page.getByRole("option", { name: "strictement 1" }).click();
+    await hand.getByRole("combobox", { name: "Condition pour Starters" }).click();
+    await page.getByRole("option", { name: "strictement" }).click();
+    await expect(hand.getByText("Chances pour Starters :").locator("..")).toContainText(/34,1\s%/);
+    // The number is typed, 0 to 6 for « strictement »: none of the three in 6 is C(37,6)/C(40,6).
+    const starters = hand.getByRole("spinbutton", { name: "Nombre à piocher pour Starters" });
+    await starters.fill("0");
+    await expect(hand.getByText("Chances pour Starters :").locator("..")).toContainText(/60,6\s%/);
+    // Beyond what a hand holds, the field says so and keeps the last good number.
+    await starters.fill("7");
+    await expect(starters).toHaveAttribute("aria-invalid", "true");
+    await starters.blur();
+    await expect(starters).toHaveValue("0");
+    await starters.fill("1");
     await expect(hand.getByText("Chances pour Starters :").locator("..")).toContainText(/34,1\s%/);
 
     // A second group may share the first one's cards and ask for at most so many: both together
@@ -116,8 +127,9 @@ test.describe("Decks", () => {
     await page.getByRole("option", { name: /^Magicien Sombre\s*×3$/ }).click();
     await page.getByRole("option", { name: /^Kuriboh/ }).click();
     await page.keyboard.press("Escape");
-    await hand.getByRole("combobox", { name: "Nombre à piocher pour Groupe 2" }).click();
-    await page.getByRole("option", { name: "aucune" }).click();
+    await hand.getByRole("combobox", { name: "Condition pour Groupe 2" }).click();
+    await page.getByRole("option", { name: "strictement" }).click();
+    await hand.getByRole("spinbutton", { name: "Nombre à piocher pour Groupe 2" }).fill("0");
     // None of 6 cards in 6: C(34,6)/C(40,6).
     await expect(hand.getByText("Chances pour Groupe 2 :").locator("..")).toContainText(/35\s%/);
     await expect(hand.getByText("6 ex. sur 40")).toBeVisible();
@@ -143,8 +155,11 @@ test.describe("Decks", () => {
     const reopened = page.getByRole("region", { name: "Main de départ" });
     await expect(reopened.getByRole("textbox", { name: "Nom du groupe 1" })).toHaveValue("Starters");
     await expect(reopened.getByText("Tous les groupes à la fois")).toBeVisible();
-    await expect(reopened.getByRole("combobox", { name: "Nombre à piocher pour Groupe 2" })).toContainText(
-      "aucune",
+    await expect(reopened.getByRole("combobox", { name: "Condition pour Groupe 2" })).toContainText(
+      "strictement",
+    );
+    await expect(reopened.getByRole("spinbutton", { name: "Nombre à piocher pour Groupe 2" })).toHaveValue(
+      "0",
     );
     // Going second is a way of reading, kept for every deck.
     await expect(reopened.getByRole("radio", { name: "En second · 6" })).toBeChecked();

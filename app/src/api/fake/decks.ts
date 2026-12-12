@@ -29,7 +29,7 @@ const SHEET_TEXT_MAX = 64;
 const SHEET_ID_MAX = 10;
 const HAND_GROUPS_MAX = 4;
 const HAND_GROUP_NAME_MAX = 40;
-const HAND_COUNT_MAX = 3;
+const HAND_COUNT_MAX = 6;
 
 /** A Dark Magician deck that is legal, a Blue-Eyes one that is too, and a draft short of 40. */
 function sampleDecks(): Deck[] {
@@ -308,7 +308,7 @@ export class FakeDecks {
       const seen = new Set<number>();
       if ([...group.name].length > HAND_GROUP_NAME_MAX)
         fields.push({ path: `handGroups[${g}].name`, code: "too_long", value: String(HAND_GROUP_NAME_MAX) });
-      const least = group.bound === "atMost" ? 0 : 1;
+      const least = group.bound === "exactly" ? 0 : 1;
       if (!Number.isInteger(group.count) || group.count < least || group.count > HAND_COUNT_MAX)
         fields.push({ path: `handGroups[${g}].count`, code: "invalid", value: String(group.count) });
       group.cards.forEach((passcode, i) => {

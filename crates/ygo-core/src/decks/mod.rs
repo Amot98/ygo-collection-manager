@@ -34,8 +34,9 @@ pub const NAME_MAX: usize = 64;
 /// Groups of the opening hand a deck may keep, and the length of a group's name.
 pub const HAND_GROUPS_MAX: usize = 4;
 pub const HAND_GROUP_NAME_MAX: usize = 40;
-/// The most a group's bound may name: at least or exactly 1 to 3 of its cards, at most 0 to 3.
-pub const HAND_COUNT_MAX: u8 = 3;
+/// The most a group's bound may name, a hand holding 6 cards at most: at least or at most 1 to 6
+/// of its cards, exactly 0 to 6.
+pub const HAND_COUNT_MAX: u8 = 6;
 /// Passcodes one [`deck_cards`] call may ask for.
 pub const CARDS_MAX: usize = 500;
 
@@ -93,11 +94,12 @@ impl HandBound {
         }
     }
 
-    /// At least or exactly 1 to 3; at most 0 (none of the group's cards) to 3.
+    /// At least or at most 1 to 6; exactly 0 (none of the group's cards) to 6. « At most 0 » would
+    /// say the same as « exactly 0 »: it has one way to be written.
     fn allows(self, count: u8) -> bool {
         let least = match self {
-            Self::AtLeast | Self::Exactly => 1,
-            Self::AtMost => 0,
+            Self::AtLeast | Self::AtMost => 1,
+            Self::Exactly => 0,
         };
         (least..=HAND_COUNT_MAX).contains(&count)
     }
@@ -112,7 +114,7 @@ pub struct HandGroup {
     /// 0–40 characters once trimmed; empty: the window names it « Groupe n ».
     pub name: String,
     pub bound: HandBound,
-    /// At least or exactly: 1–3; at most: 0–3.
+    /// At least or at most: 1–6; exactly: 0–6.
     pub count: u8,
     /// Passcodes of the Main Deck, each once in the group; other groups may hold them too.
     pub cards: Vec<u32>,

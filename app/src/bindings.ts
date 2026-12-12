@@ -1320,7 +1320,7 @@ export type HandGroup = {
 	/**  0–40 characters once trimmed; empty: the window names it « Groupe n ». */
 	name: string,
 	bound: HandBound,
-	/**  At least or exactly: 1–3; at most: 0–3. */
+	/**  At least or at most: 1–6; exactly: 0–6. */
 	count: number,
 	/**  Passcodes of the Main Deck, each once in the group; other groups may hold them too. */
 	cards: number[],
