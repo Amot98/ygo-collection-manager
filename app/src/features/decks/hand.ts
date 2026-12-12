@@ -1,6 +1,6 @@
 /**
- * The opening hand: how likely a hand of 5 (going first) or 6 (going second) holds at least, or at
- * most, so many cards of each group the player names — starters, hand traps, bricks. Exact
+ * The opening hand: how likely a hand of 5 (going first) or 6 (going second) holds at least,
+ * exactly or at most so many cards of each group the player names — starters, hand traps, bricks. Exact
  * multivariate hypergeometric odds over the Main Deck as it is in the editor; a card may be in
  * several groups, and then counts for each of them.
  *
@@ -17,16 +17,17 @@ export const MAX_GROUPS = 4;
 export const MAX_COUNT = 3;
 export const GROUP_NAME_MAX = 40;
 
-/** What a group asks of a hand: at least 1 to 3 of its cards, or at most 0 to 3. */
+/** What a group asks of a hand: at least or exactly 1 to 3 of its cards, or at most 0 to 3. */
 export type HandCondition = Pick<HandGroup, "bound" | "count">;
 
 /** Every condition a group may set, in the order they are offered. */
 export const CONDITIONS: readonly HandCondition[] = [
   ...Array.from({ length: MAX_COUNT }, (_, i) => ({ bound: "atLeast" as HandBound, count: i + 1 })),
+  ...Array.from({ length: MAX_COUNT }, (_, i) => ({ bound: "exactly" as HandBound, count: i + 1 })),
   ...Array.from({ length: MAX_COUNT + 1 }, (_, i) => ({ bound: "atMost" as HandBound, count: i })),
 ];
 
-/** « au moins 2 », « au plus 1 », « aucune ». */
+/** « au moins 2 », « strictement 1 », « au plus 1 », « aucune ». */
 export const conditionLabel = (t: TFunction, { bound, count }: HandCondition): string =>
   bound === "atMost" && count === 0 ? t("decks.hand.none") : t(`decks.hand.${bound}`, { count });
 
@@ -34,12 +35,15 @@ export const conditionLabel = (t: TFunction, { bound, count }: HandCondition): s
 export const conditionValue = ({ bound, count }: HandCondition) => `${bound}:${count}`;
 export const conditionOf = (value: string): HandCondition => {
   const [bound, count] = value.split(":");
-  return { bound: bound === "atMost" ? "atMost" : "atLeast", count: Number(count) };
+  return {
+    bound: bound === "atMost" || bound === "exactly" ? bound : "atLeast",
+    count: Number(count),
+  };
 };
 
 /** Whether `drawn` cards of a group meet its condition. */
 export const meets = (drawn: number, { bound, count }: HandCondition) =>
-  bound === "atLeast" ? drawn >= count : drawn <= count;
+  bound === "atLeast" ? drawn >= count : bound === "exactly" ? drawn === count : drawn <= count;
 
 /** n choose k, exact as long as it stays under 2^53 (C(60, 6) is about 5·10^7). */
 export function choose(n: number, k: number): number {

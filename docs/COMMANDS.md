@@ -174,8 +174,8 @@ type DeckSheetInput = { language: "fr" | "en" /* la feuille, et la langue des no
 type DeckInput = { name /* 1–64 après trim, doublons permis */; cover?: number /* une carte du deck */;
   main: number[]; extra: number[]; side: number[];
   handGroups?: HandGroup[] /* 4 au plus ; absent : aucun ; VALIDATION handGroups too_many */ }
-type HandGroup = { name /* 0–40 après trim ; vide : « Groupe n » */; bound: "atLeast" | "atMost";
-  count /* au moins : 1–3, au plus : 0–3, sinon handGroups[i].count invalid */;
+type HandGroup = { name /* 0–40 après trim ; vide : « Groupe n » */; bound: "atLeast" | "exactly" | "atMost";
+  count /* au moins, strictement : 1–3, au plus : 0–3, sinon handGroups[i].count invalid */;
   cards: number[] /* cartes du Main deck (not_in_main), une fois par groupe (duplicate) ;
   plusieurs groupes peuvent partager une carte */ }
 type DeckSummary = { id; name; createdAt; updatedAt; counts: { main, extra, side };

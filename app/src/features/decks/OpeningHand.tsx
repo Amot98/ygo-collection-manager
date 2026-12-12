@@ -27,7 +27,7 @@ import { useFormat } from "@/lib/format";
 
 /**
  * « Main de départ »: groups of Main Deck cards the player names, and the odds of opening at
- * least, or at most, so many of each, going first (5 cards) or second (6). A card may be in several
+ * least, exactly or at most so many of each, going first (5 cards) or second (6). A card may be in several
  * groups. The groups are part of the deck: each
  * change goes through the editor (undo, unsaved changes, Enregistrer). Below them, hands drawn at
  * random and simulated by the hundred (`HandDraw`).

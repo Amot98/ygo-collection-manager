@@ -1101,7 +1101,7 @@ const fr = {
     hand: {
       title: "Main de départ",
       intro:
-        "Regroupez des cartes du Main deck (starters, hand traps, briques…) pour voir vos chances d'en piocher au moins, ou au plus, un certain nombre dans votre main de départ. Une carte peut appartenir à plusieurs groupes.",
+        "Regroupez des cartes du Main deck (starters, hand traps, briques…) pour voir vos chances d'en piocher au moins, strictement ou au plus un certain nombre dans votre main de départ. Une carte peut appartenir à plusieurs groupes.",
       emptyMain: "Ajoutez des cartes au Main deck pour calculer vos chances.",
       sizeLabel: "Taille de la main",
       first: "En premier · 5",
@@ -1115,6 +1115,7 @@ const fr = {
       cardsEmpty: "Aucune carte à ajouter",
       condition: "Nombre à piocher pour {{name}}",
       atLeast: "au moins {{count}}",
+      exactly: "strictement {{count}}",
       atMost: "au plus {{count}}",
       none: "aucune",
       oddsOf: "Chances pour {{name}} :",
@@ -1131,10 +1132,12 @@ const fr = {
       drawnCard: "Pioche",
       groupMet: {
         atLeast: "{{name}} : {{drawn}} — {{condition}}, atteint",
+        exactly: "{{name}} : {{drawn}} — {{condition}}, atteint",
         atMost: "{{name}} : {{drawn}} — {{condition}}, respecté",
       },
       groupMissed: {
         atLeast: "{{name}} : {{drawn}} — {{condition}}, manqué",
+        exactly: "{{name}} : {{drawn}} — {{condition}}, manqué",
         atMost: "{{name}} : {{drawn}} — {{condition}}, dépassé",
       },
       simulateTitle: "Simulation",

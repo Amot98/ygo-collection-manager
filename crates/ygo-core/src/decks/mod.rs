@@ -34,7 +34,7 @@ pub const NAME_MAX: usize = 64;
 /// Groups of the opening hand a deck may keep, and the length of a group's name.
 pub const HAND_GROUPS_MAX: usize = 4;
 pub const HAND_GROUP_NAME_MAX: usize = 40;
-/// The most a group's bound may name: at least 1 to 3 of its cards, at most 0 to 3.
+/// The most a group's bound may name: at least or exactly 1 to 3 of its cards, at most 0 to 3.
 pub const HAND_COUNT_MAX: u8 = 3;
 /// Passcodes one [`deck_cards`] call may ask for.
 pub const CARDS_MAX: usize = 500;
@@ -67,11 +67,12 @@ impl DeckZone {
     }
 }
 
-/// Whether a group of the opening hand asks for at least or at most `count` of its cards.
+/// Whether a group of the opening hand asks for at least, exactly or at most `count` of its cards.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub enum HandBound {
     AtLeast,
+    Exactly,
     AtMost,
 }
 
@@ -79,22 +80,23 @@ impl HandBound {
     fn stored(self) -> &'static str {
         match self {
             Self::AtLeast => "AT_LEAST",
+            Self::Exactly => "EXACTLY",
             Self::AtMost => "AT_MOST",
         }
     }
 
     fn from_stored(text: &str) -> Self {
-        if text == "AT_MOST" {
-            Self::AtMost
-        } else {
-            Self::AtLeast
+        match text {
+            "EXACTLY" => Self::Exactly,
+            "AT_MOST" => Self::AtMost,
+            _ => Self::AtLeast,
         }
     }
 
-    /// At least 1 to 3; at most 0 (none of the group's cards) to 3.
+    /// At least or exactly 1 to 3; at most 0 (none of the group's cards) to 3.
     fn allows(self, count: u8) -> bool {
         let least = match self {
-            Self::AtLeast => 1,
+            Self::AtLeast | Self::Exactly => 1,
             Self::AtMost => 0,
         };
         (least..=HAND_COUNT_MAX).contains(&count)
@@ -102,7 +104,7 @@ impl HandBound {
 }
 
 /// A group of the opening hand: Main Deck cards the player names (starters, hand traps, bricks…)
-/// and how many of them to draw, at least or at most. A card may be in several groups. The window
+/// and how many of them to draw, at least, exactly or at most. A card may be in several groups. The window
 /// works out the odds; the core keeps the groups.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -110,7 +112,7 @@ pub struct HandGroup {
     /// 0–40 characters once trimmed; empty: the window names it « Groupe n ».
     pub name: String,
     pub bound: HandBound,
-    /// At least: 1–3; at most: 0–3.
+    /// At least or exactly: 1–3; at most: 0–3.
     pub count: u8,
     /// Passcodes of the Main Deck, each once in the group; other groups may hold them too.
     pub cards: Vec<u32>,
@@ -656,8 +658,8 @@ fn validated(conn: &Connection, mut input: DeckInput) -> AppResult<DeckInput> {
     }
 }
 
-/// The opening hand's groups: at most four, a name of 40 characters at most, at least 1 to 3 or at
-/// most 0 to 3 cards, cards of the Main Deck each once in a group (several groups may share one).
+/// The opening hand's groups: at most four, a name of 40 characters at most, at least or exactly 1
+/// to 3 cards or at most 0 to 3, cards of the Main Deck each once in a group (several groups may share one).
 fn validate_hand(input: &mut DeckInput, errors: &mut Vec<FieldError>) {
     if input.hand_groups.len() > HAND_GROUPS_MAX {
         errors.push(

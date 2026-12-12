@@ -1095,7 +1095,7 @@ const en: Messages = {
     hand: {
       title: "Opening hand",
       intro:
-        "Group cards of the Main Deck (starters, hand traps, bricks…) to see your odds of drawing at least, or at most, so many of them in your opening hand. A card may belong to several groups.",
+        "Group cards of the Main Deck (starters, hand traps, bricks…) to see your odds of drawing at least, exactly or at most so many of them in your opening hand. A card may belong to several groups.",
       emptyMain: "Add cards to the Main Deck to work out your odds.",
       sizeLabel: "Hand size",
       first: "Going first · 5",
@@ -1109,6 +1109,7 @@ const en: Messages = {
       cardsEmpty: "No card to add",
       condition: "Number to draw for {{name}}",
       atLeast: "at least {{count}}",
+      exactly: "exactly {{count}}",
       atMost: "at most {{count}}",
       none: "none",
       oddsOf: "Odds for {{name}}:",
@@ -1125,10 +1126,12 @@ const en: Messages = {
       drawnCard: "Draw",
       groupMet: {
         atLeast: "{{name}}: {{drawn}} — {{condition}}, reached",
+        exactly: "{{name}}: {{drawn}} — {{condition}}, reached",
         atMost: "{{name}}: {{drawn}} — {{condition}}, kept",
       },
       groupMissed: {
         atLeast: "{{name}}: {{drawn}} — {{condition}}, missed",
+        exactly: "{{name}}: {{drawn}} — {{condition}}, missed",
         atMost: "{{name}}: {{drawn}} — {{condition}}, exceeded",
       },
       simulateTitle: "Simulation",

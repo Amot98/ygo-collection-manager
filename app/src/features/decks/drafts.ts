@@ -33,7 +33,7 @@ export function readDraft(id: string | null): Snapshot | null {
       !value.handGroups.every(
         (g) =>
           typeof g?.name === "string" &&
-          (g.bound === "atLeast" || g.bound === "atMost") &&
+          (g.bound === "atLeast" || g.bound === "exactly" || g.bound === "atMost") &&
           Number.isInteger(g.count) &&
           list(g.cards),
       )

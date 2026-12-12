@@ -14,13 +14,22 @@ describe("readDraft", () => {
     expect(readDraft("d")?.handGroups).toEqual([{ name: "S", bound: "atLeast", count: 2, cards: [1] }]);
   });
 
-  it("keeps an « at most » group and refuses an unknown bound", () => {
+  it("keeps an « exactly » or « at most » group and refuses an unknown bound", () => {
     const group = { name: "B", bound: "atMost", count: 0, cards: [1, 2] };
-    sessionStorage.setItem("ygo.deck.draft.d", JSON.stringify({ name: "Deck", cover: null, lists, handGroups: [group] }));
-    expect(readDraft("d")?.handGroups).toEqual([group]);
     sessionStorage.setItem(
       "ygo.deck.draft.d",
-      JSON.stringify({ name: "Deck", cover: null, lists, handGroups: [{ ...group, bound: "exactly" }] }),
+      JSON.stringify({ name: "Deck", cover: null, lists, handGroups: [group] }),
+    );
+    expect(readDraft("d")?.handGroups).toEqual([group]);
+    const one = { ...group, bound: "exactly", count: 1 };
+    sessionStorage.setItem(
+      "ygo.deck.draft.d",
+      JSON.stringify({ name: "Deck", cover: null, lists, handGroups: [one] }),
+    );
+    expect(readDraft("d")?.handGroups).toEqual([one]);
+    sessionStorage.setItem(
+      "ygo.deck.draft.d",
+      JSON.stringify({ name: "Deck", cover: null, lists, handGroups: [{ ...group, bound: "between" }] }),
     );
     expect(readDraft("d")).toBeNull();
   });

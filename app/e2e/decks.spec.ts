@@ -104,6 +104,10 @@ test.describe("Decks", () => {
     await expect(hand.getByText("3 ex. sur 40")).toBeVisible();
     await hand.getByRole("radio", { name: "En second · 6" }).click();
     await expect(hand.getByText("Chances pour Starters :").locator("..")).toContainText(/39,4\s%/);
+    // Exactly one of the three in 6: 3·C(37,5)/C(40,6).
+    await hand.getByRole("combobox", { name: "Nombre à piocher pour Starters" }).click();
+    await page.getByRole("option", { name: "strictement 1" }).click();
+    await expect(hand.getByText("Chances pour Starters :").locator("..")).toContainText(/34,1\s%/);
 
     // A second group may share the first one's cards and ask for at most so many: both together
     // get their odds.

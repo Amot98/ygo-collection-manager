@@ -196,6 +196,18 @@ mod tests {
                 (1, String::new(), "AT_LEAST".to_owned(), 1)
             ]
         );
+        // « Exactly » is a bound too, never of 0.
+        connection
+            .execute("insert into deck_hand_groups values ('d', 2, '', 'EXACTLY', 1)", [])
+            .unwrap();
+        assert!(
+            connection
+                .execute("insert into deck_hand_groups values ('d', 3, '', 'EXACTLY', 0)", [])
+                .is_err()
+        );
+        connection
+            .execute("delete from deck_hand_groups where position = 2", [])
+            .unwrap();
         // A card already in a group joins another; the cards still go with their group and deck.
         connection
             .execute("insert into deck_hand_cards values ('d', 1, 1, 10)", [])

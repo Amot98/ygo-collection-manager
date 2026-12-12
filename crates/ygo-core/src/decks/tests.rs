@@ -81,6 +81,14 @@ fn group(name: &str, min: u8, cards: Vec<u32>) -> HandGroup {
     }
 }
 
+/// A group of the opening hand asking for exactly `count` of its cards.
+fn exactly(name: &str, count: u8, cards: Vec<u32>) -> HandGroup {
+    HandGroup {
+        bound: HandBound::Exactly,
+        ..group(name, count, cards)
+    }
+}
+
 /// A group of the opening hand asking for at most `max` of its cards.
 fn at_most(name: &str, max: u8, cards: Vec<u32>) -> HandGroup {
     HandGroup {
@@ -345,6 +353,7 @@ fn the_opening_hand_groups_are_saved_with_the_deck_replaced_and_copied() {
                 group("  Starters ", 2, vec![MONSTER]),
                 group("", 1, vec![SPELL]),
                 at_most("Briques", 0, vec![SPELL, MONSTER]),
+                exactly("Un seul", 1, vec![MONSTER]),
             ],
             ..input("Mains", main.clone(), vec![XYZ], vec![])
         },
@@ -356,6 +365,7 @@ fn the_opening_hand_groups_are_saved_with_the_deck_replaced_and_copied() {
             group("Starters", 2, vec![MONSTER]),
             group("", 1, vec![SPELL]),
             at_most("Briques", 0, vec![SPELL, MONSTER]),
+            exactly("Un seul", 1, vec![MONSTER]),
         ]
     );
     assert_eq!(
@@ -414,7 +424,7 @@ fn opening_hand_groups_hold_main_deck_cards_once_each() {
                 group("B", 4, vec![MONSTER, MONSTER]),
                 at_most("C", 0, vec![MONSTER]),
                 at_most("D", 4, vec![]),
-                group("E", 1, vec![]),
+                exactly("E", 0, vec![]),
             ],
             ..input("Refusé", vec![MONSTER], vec![XYZ], vec![])
         },
@@ -436,6 +446,7 @@ fn opening_hand_groups_hold_main_deck_cards_once_each() {
             ("handGroups[1].count", "invalid"),
             ("handGroups[1].cards[1]", "duplicate"),
             ("handGroups[3].count", "invalid"),
+            ("handGroups[4].count", "invalid"),
         ]
     );
 }

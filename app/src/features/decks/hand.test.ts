@@ -26,6 +26,7 @@ function deck(size: number, copies: Record<number, number>): number[] {
 }
 const atLeast = (cards: number[], count: number) => ({ cards, bound: "atLeast" as const, count });
 const atMost = (cards: number[], count: number) => ({ cards, bound: "atMost" as const, count });
+const exactly = (cards: number[], count: number) => ({ cards, bound: "exactly" as const, count });
 
 describe("handOdds", () => {
   it("gives the classic odds of opening a 3-of in 40 cards", () => {
@@ -50,6 +51,23 @@ describe("handOdds", () => {
     }
     // None of 9 cards: C(31,5)/C(40,5).
     expect(handOdds(main, 5, [atMost([7, 8], 0)])).toBeCloseTo(choose(31, 5) / choose(40, 5), 12);
+  });
+
+  it("counts exactly so many copies as at least that many but not one more", () => {
+    const main = deck(40, { 7: 3 });
+    for (const count of [1, 2, 3]) {
+      const least = handOdds(main, 6, [atLeast([7], count)]) ?? Number.NaN;
+      const more = count < 3 ? (handOdds(main, 6, [atLeast([7], count + 1)]) ?? Number.NaN) : 0;
+      expect(handOdds(main, 6, [exactly([7], count)])).toBeCloseTo(least - more, 12);
+    }
+    // One 3-of exactly once in 6: 3·C(37,5)/C(40,6).
+    expect(handOdds(main, 6, [exactly([7], 1)])).toBeCloseTo((3 * choose(37, 5)) / choose(40, 6), 12);
+    // Exactly one of a shared card's two groups' worth: the 8 counts for both.
+    const shared = deck(40, { 7: 3, 8: 3 });
+    expect(handOdds(shared, 5, [exactly([7, 8], 1), exactly([8], 1)])).toBeCloseTo(
+      (3 * choose(34, 4)) / choose(40, 5),
+      12,
+    );
   });
 
   it("is 0 when the group cannot reach its minimum, 1 for no condition", () => {
@@ -142,8 +160,12 @@ describe("handGroupsIn", () => {
       { name: "A", ...atLeast([1, 2], 2) },
       { name: "B", ...atLeast([3], 1) },
       { name: "C", ...atMost([2, 9], 1) },
+      { name: "D", ...exactly([9], 3) },
+      { name: "E", ...exactly([1, 2], 1) },
     ];
-    const [a, b, c] = handGroupsIn([1, 2, 9, 9, 9], groups);
+    const [a, b, c, d, e] = handGroupsIn([1, 2, 9, 9, 9], groups);
+    expect(d).toMatchObject({ drawn: 3, met: true });
+    expect(e).toMatchObject({ drawn: 2, met: false });
     expect(a).toMatchObject({ drawn: 2, met: true });
     expect(b).toMatchObject({ drawn: 0, met: false });
     expect(c).toMatchObject({ drawn: 4, met: false });

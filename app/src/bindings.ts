@@ -1308,19 +1308,19 @@ export type FormPreset_Serialize = {
 /**  The card frame, as filtered and coloured in the UI. */
 export type Frame = "NORMAL" | "EFFECT" | "RITUAL" | "FUSION" | "SYNCHRO" | "XYZ" | "LINK" | "PENDULUM" | "SPELL" | "TRAP" | "TOKEN" | "SKILL";
 
-/**  Whether a group of the opening hand asks for at least or at most `count` of its cards. */
-export type HandBound = "atLeast" | "atMost";
+/**  Whether a group of the opening hand asks for at least, exactly or at most `count` of its cards. */
+export type HandBound = "atLeast" | "exactly" | "atMost";
 
 /**
  *  A group of the opening hand: Main Deck cards the player names (starters, hand traps, bricks…)
- *  and how many of them to draw, at least or at most. A card may be in several groups. The window
+ *  and how many of them to draw, at least, exactly or at most. A card may be in several groups. The window
  *  works out the odds; the core keeps the groups.
  */
 export type HandGroup = {
 	/**  0–40 characters once trimmed; empty: the window names it « Groupe n ». */
 	name: string,
 	bound: HandBound,
-	/**  At least: 1–3; at most: 0–3. */
+	/**  At least or exactly: 1–3; at most: 0–3. */
 	count: number,
 	/**  Passcodes of the Main Deck, each once in the group; other groups may hold them too. */
 	cards: number[],
