@@ -184,4 +184,30 @@ describe("simulated collection", () => {
     expect(await codeOf(core.addCard(card(1, "A")))).toBe("INTERNAL");
     expect(await core.getCollectionSummary()).toEqual(before);
   });
+
+  it("narrows by the search assistant's request as the core reads it (D26)", async () => {
+    const core = createFakeCore();
+    const asked = async (ask: string) =>
+      (await core.searchCollection({ ...query, ask })).items.map((r) => r.name);
+    expect(await asked("dragon lumière niveau 8")).toEqual([
+      "Blue-Eyes White Dragon",
+      "Dragon Blanc aux Yeux Bleus",
+    ]);
+    expect(await asked("ultra rare LOB")).toEqual([
+      "Blue-Eyes White Dragon",
+      "Dark Magician",
+      "Monster Reborn",
+      "Red-Eyes Black Dragon",
+    ]);
+    expect(await asked("doubles en français")).toEqual(["Dragon Blanc aux Yeux Bleus", "Magicien Sombre"]);
+    // A word of the vocabulary in a name: still found, and first.
+    expect(await asked("Monster Reborn GD")).toEqual(["Monster Reborn"]);
+    expect((await asked("Cyber Dragon"))[0]).toBe("Cyber Dragon");
+    const nothing = await core.searchCollection({ ...query, ask: "> 5" });
+    expect(nothing.totalCount).toBe(0);
+    expect(nothing.reading?.unread).toEqual(["> 5"]);
+    expect((await core.searchCollection(query)).reading).toBeNull();
+    // The statistics follow the request too.
+    expect((await core.getCollectionBreakdown(null, "doubles", {})).total.copies).toBe(18);
+  });
 });

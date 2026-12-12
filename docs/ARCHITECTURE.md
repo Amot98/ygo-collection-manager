@@ -330,8 +330,12 @@ version plus récente de l'application refuse de s'ouvrir avec `DATABASE_TOO_NEW
   d'une lettre gardés ; `-mot` exclut, seulement à côté d'un terme cherché (`-mot` seul ne trouve
   rien). Le texte saisi n'atteint jamais FTS5 tel quel : chaque mot est reconstruit entre
   guillemets, aucune saisie ne fait échouer la requête. Filtre commentaire : même syntaxe sur
-  `comment`. Totaux (`Σ quantité`, valeur déclarée, valeur estimée) calculés par la
-  même requête filtrée, sans pagination.
+  `comment`. La demande de l'assistant (`ask`, D26) restreint en plus (`collection/ask.rs`) : ce que
+  la carte est (cadre, attribut, niveau, ATK…) se lit dans la Database par le passcode de la ligne
+  — une ligne que la Database ne connaît pas n'y répond que par son nom ; sans tri choisi, les
+  lignes dont le nom correspond à toute la demande passent d'abord. Totaux (`Σ quantité`, valeur
+  déclarée, valeur estimée) calculés par la même requête filtrée, sans pagination ; évolution de
+  la valeur, complétion des sets et statistiques suivent la même recherche, demande comprise.
 - **Recherche Database** : idem sur `cards_fts`, langue demandée **ou** anglais, le nom traduit
   pesant double (`bm25` pondéré) ; une requête faite d'**un seul** bloc entre guillemets,
   `"nom exact"`, → égalité sur `fold(name)` ; des guillemets parmi d'autres termes (`"Despia" OR

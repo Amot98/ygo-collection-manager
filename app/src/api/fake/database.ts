@@ -97,6 +97,7 @@ export class FakeDatabase {
     );
     collection.priceOf = (set, passcode) => this.prices.market(set, passcode);
     collection.pricesUpdatedAt = () => this.prices.updatedAt;
+    collection.cardOf = (passcode) => this.cards.find((c) => c.passcode === passcode) ?? null;
     collection.kindOf = (passcode) => {
       const card = this.cards.find((c) => c.passcode === passcode);
       return card ? { frame: card.frame, cardType: card.cardType, subtypes: card.subtypes } : null;
@@ -491,7 +492,10 @@ export class FakeDatabase {
   }
 
   /** A card's names (in `lang`, and English) and frame; `null`: the Database does not hold it. */
-  names(passcode: number, lang: CardLanguage): { name: string; englishName: string; frame: Card["frame"] } | null {
+  names(
+    passcode: number,
+    lang: CardLanguage,
+  ): { name: string; englishName: string; frame: Card["frame"] } | null {
     const card = this.cards.find((c) => c.passcode === passcode);
     if (!card) return null;
     return { name: this.toCard(card, lang).name, englishName: card.name, frame: card.frame };

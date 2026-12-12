@@ -138,18 +138,25 @@ pub fn read(text: &str, space: FilterScope, is_set: &dyn Fn(&str) -> bool) -> Se
 /// [`read`] with the set codes of the Database (and of the collection, which may hold codes the
 /// Database does not know).
 pub fn read_search(db: &Db, text: &str, space: FilterScope) -> AppResult<SearchReading> {
-    db.read(|conn| {
-        let mut known = HashSet::new();
-        let mut sql = "select code from sets".to_owned();
-        if space == FilterScope::COLLECTION {
-            sql.push_str(" union select distinct set_code from collection_cards");
-        }
-        let mut statement = conn.prepare(&sql)?;
-        for code in statement.query_map([], |row| row.get::<_, String>(0))? {
-            known.insert(code?);
-        }
-        Ok(read(text, space, &|code| known.contains(code)))
-    })
+    db.read(|conn| read_in(conn, text, space))
+}
+
+/// [`read_search`] on a connection already open (a search reads its request in its own read).
+pub(crate) fn read_in(
+    conn: &rusqlite::Connection,
+    text: &str,
+    space: FilterScope,
+) -> AppResult<SearchReading> {
+    let mut known = HashSet::new();
+    let mut sql = "select code from sets".to_owned();
+    if space == FilterScope::COLLECTION {
+        sql.push_str(" union select distinct set_code from collection_cards");
+    }
+    let mut statement = conn.prepare_cached(&sql)?;
+    for code in statement.query_map([], |row| row.get::<_, String>(0))? {
+        known.insert(code?);
+    }
+    Ok(read(text, space, &|code| known.contains(code)))
 }
 
 /// The words the reading knows, as data: what the simulated core reads requests with.

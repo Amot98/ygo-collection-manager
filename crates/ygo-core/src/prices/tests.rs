@@ -401,6 +401,7 @@ fn the_collection_is_valued_at_market_where_priced() {
         core.db(),
         CollectionQuery {
             q: None,
+            ask: None,
             page: 0,
             page_size: 10,
             sort: vec![],
@@ -451,7 +452,7 @@ fn the_value_history_prices_todays_rows_at_every_snapshot() {
     };
     let all = CollectionFilters::default();
     let history = |q: Option<&str>, filters: &CollectionFilters| {
-        value::value_history(core.db(), q, filters)
+        value::value_history(core.db(), q, None, filters)
             .unwrap()
             .into_iter()
             .map(|p| (p.estimated_value_cents, p.priced_rows))
@@ -467,7 +468,7 @@ fn the_value_history_prices_todays_rows_at_every_snapshot() {
         history(None, &all),
         [(2 * 250 + 700, 1), (2 * 300 + 700, 1)]
     );
-    let points = value::value_history(core.db(), None, &all).unwrap();
+    let points = value::value_history(core.db(), None, None, &all).unwrap();
     assert_eq!(
         points[0].at, "2026-10-14T00:53:33.000000Z",
         "the export's own date"
@@ -522,7 +523,7 @@ fn sets_are_completed_by_any_copy_of_each_card_and_the_rest_is_priced() {
     };
     let all = CollectionFilters::default();
     let sets = |q: Option<&str>, filters: &CollectionFilters| {
-        completion::set_completion(core.db(), q, filters)
+        completion::set_completion(core.db(), q, None, filters)
             .unwrap()
             .into_iter()
             .map(|s| {
@@ -610,7 +611,7 @@ fn the_breakdown_divides_the_matching_rows_and_adds_up_to_their_value() {
     run(&core, &export(dir.path(), "a", 2.5));
 
     let all = CollectionFilters::default();
-    let b = breakdown::breakdown(core.db(), None, &all).unwrap();
+    let b = breakdown::breakdown(core.db(), None, None, &all).unwrap();
     // LOB at its trend (2,50 €), XYZ at the user's price (1 €).
     let total = 3 * 250 + 3 * 100;
     assert_eq!(
@@ -673,6 +674,7 @@ fn the_breakdown_divides_the_matching_rows_and_adds_up_to_their_value() {
         core.db(),
         CollectionQuery {
             q: None,
+            ask: None,
             page: 0,
             page_size: 50,
             sort: vec![],
@@ -686,10 +688,10 @@ fn the_breakdown_divides_the_matching_rows_and_adds_up_to_their_value() {
         language: vec![FR],
         ..Default::default()
     };
-    let b = breakdown::breakdown(core.db(), None, &french).unwrap();
+    let b = breakdown::breakdown(core.db(), None, None, &french).unwrap();
     assert_eq!((b.total.copies, b.sets.len()), (2, 1), "only matching rows");
     assert_eq!(
-        breakdown::breakdown(core.db(), Some("x"), &all).unwrap(),
+        breakdown::breakdown(core.db(), Some("x"), None, &all).unwrap(),
         breakdown::CollectionBreakdown::default(),
         "a lone letter matches nothing"
     );

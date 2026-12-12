@@ -36,16 +36,17 @@ pub async fn search_collection(
     search::search(core.db(), query)
 }
 
-/// The estimated value of what a search matches (the whole collection without `q` or filters),
+/// The estimated value of what a search matches (the whole collection without `q`, `ask` or filters),
 /// priced at each kept Cardmarket import.
 #[tauri::command]
 #[specta::specta]
 pub async fn get_collection_value_history(
     core: State<'_, Core>,
     q: Option<String>,
+    ask: Option<String>,
     filters: CollectionFilters,
 ) -> CommandResult<Vec<ValuePoint>> {
-    value::value_history(core.db(), q.as_deref(), &filters)
+    value::value_history(core.db(), q.as_deref(), ask.as_deref(), &filters)
 }
 
 /// For each set the matching copies are in: cards owned out of the set's, and the cost of the rest.
@@ -54,9 +55,10 @@ pub async fn get_collection_value_history(
 pub async fn get_set_completion(
     core: State<'_, Core>,
     q: Option<String>,
+    ask: Option<String>,
     filters: CollectionFilters,
 ) -> CommandResult<Vec<SetCompletion>> {
-    completion::set_completion(core.db(), q.as_deref(), &filters)
+    completion::set_completion(core.db(), q.as_deref(), ask.as_deref(), &filters)
 }
 
 /// How the matching copies divide up by rarity, language, condition, set and archetype.
@@ -65,9 +67,10 @@ pub async fn get_set_completion(
 pub async fn get_collection_breakdown(
     core: State<'_, Core>,
     q: Option<String>,
+    ask: Option<String>,
     filters: CollectionFilters,
 ) -> CommandResult<CollectionBreakdown> {
-    breakdown::breakdown(core.db(), q.as_deref(), &filters)
+    breakdown::breakdown(core.db(), q.as_deref(), ask.as_deref(), &filters)
 }
 
 #[tauri::command]

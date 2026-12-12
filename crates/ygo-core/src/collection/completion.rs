@@ -37,10 +37,11 @@ pub struct SetCompletion {
 pub fn set_completion(
     db: &Db,
     q: Option<&str>,
+    ask: Option<&str>,
     filters: &CollectionFilters,
 ) -> AppResult<Vec<SetCompletion>> {
     db.read(|conn| {
-        let Some((sql, args)) = rows_matching(conn, q, filters)? else {
+        let Some((sql, args)) = rows_matching(conn, q, ask, filters)? else {
             return Ok(Vec::new());
         };
         let mut statement = conn.prepare(&format!(

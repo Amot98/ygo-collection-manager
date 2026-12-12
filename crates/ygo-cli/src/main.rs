@@ -24,8 +24,8 @@ use ygo_core::{AppError, Core, Home, decks, history, search_reading, wants};
 const USAGE: &str = "usage: ygo-cli <command> [args]
   summary
   search <CollectionQuery json>
-  value-history <CollectionFilters json> [q]     set-completion <CollectionFilters json> [q]
-  breakdown <CollectionFilters json> [q]
+  value-history <CollectionFilters json> [q] [ask]    set-completion <CollectionFilters json> [q] [ask]
+  breakdown <CollectionFilters json> [q] [ask]   (ask: the search assistant's request)
   add <UpsertCard json>            add-many <UpsertCard[] json>
   update <id> <expectedVersion> <UpsertCard json>
   bulk-update <BulkUpdate json>
@@ -92,9 +92,9 @@ fn run(core: &Core, command: &str, args: &[String]) -> Outcome {
     match command {
         "summary" => out(cards::summary(db)),
         "search" => out(search::search(db, json(&arg(0)?)?)),
-        "value-history" => out(value::value_history(db, args.get(1).map(String::as_str), &json(&arg(0)?)?)),
-        "set-completion" => out(completion::set_completion(db, args.get(1).map(String::as_str), &json(&arg(0)?)?)),
-        "breakdown" => out(breakdown::breakdown(db, args.get(1).map(String::as_str), &json(&arg(0)?)?)),
+        "value-history" => out(value::value_history(db, args.get(1).map(String::as_str), args.get(2).map(String::as_str), &json(&arg(0)?)?)),
+        "set-completion" => out(completion::set_completion(db, args.get(1).map(String::as_str), args.get(2).map(String::as_str), &json(&arg(0)?)?)),
+        "breakdown" => out(breakdown::breakdown(db, args.get(1).map(String::as_str), args.get(2).map(String::as_str), &json(&arg(0)?)?)),
         "add" => out(cards::add_card(db, json(&arg(0)?)?)),
         "add-many" => out(cards::add_cards(db, json(&arg(0)?)?)),
         "update" => {

@@ -83,9 +83,10 @@ export function CollectionPage() {
   const summary = useCollectionSummary();
   const status = useDatabaseStatus();
   const bySet = search.view === "sets";
-  const sets = useSetCompletion(query.q ?? null, query.filters ?? {}, bySet);
+  const scope = { q: query.q ?? null, ask: query.ask ?? null, filters: query.filters ?? {} };
+  const sets = useSetCompletion(scope, bySet);
   const inStats = search.view === "stats";
-  const breakdown = useCollectionBreakdown(query.q ?? null, query.filters ?? {}, inStats);
+  const breakdown = useCollectionBreakdown(scope, inStats);
   /** The views that are not a page of rows: no selection, no sort, no pagination. */
   const summarised = bySet || inStats;
   const [selected, setSelected] = useState<Map<string, CollectionRow>>(new Map());
@@ -132,7 +133,7 @@ export function CollectionPage() {
       <StatsBand
         results={total}
         narrowed={filterCount || search.q?.trim() ? results.data : null}
-        valueScope={{ q: query.q ?? null, filters: query.filters ?? {} }}
+        valueScope={scope}
         resultsHint={resultsHint(t, search.q, filterCount)}
       />
 

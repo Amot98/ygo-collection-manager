@@ -102,10 +102,11 @@ struct Row {
 pub fn breakdown(
     db: &Db,
     q: Option<&str>,
+    ask: Option<&str>,
     filters: &CollectionFilters,
 ) -> AppResult<CollectionBreakdown> {
     let rows = db.read(|conn| {
-        let Some((sql, args)) = rows_matching(conn, q, filters)? else {
+        let Some((sql, args)) = rows_matching(conn, q, ask, filters)? else {
             return Ok(Vec::new());
         };
         let trend = row_trend(LATEST_SNAPSHOT);

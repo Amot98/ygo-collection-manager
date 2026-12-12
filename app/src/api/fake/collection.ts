@@ -33,6 +33,7 @@ import type {
   ImportOutcome_Serialize as ImportOutcome,
   SaveFilter,
   SavedFilter,
+  SearchReading_Serialize as SearchReading,
   SetCompletion_Serialize as SetCompletion,
   SetOption_Serialize as SetOption,
   UpsertCard_Deserialize as UpsertCard,
@@ -40,6 +41,8 @@ import type {
 } from "@/bindings";
 import { CONDITIONS, LANGUAGES, RARITIES } from "@/domain/vocabulary";
 import { CoreError } from "@/api/core";
+import { askMatcher, type CardFacts } from "@/api/fake/assistant";
+import { readSearch } from "@/api/fake/searchReading";
 import { matches, parse } from "@/api/fake/searchSyntax";
 
 const MAX_CHANGES = 100;
@@ -87,6 +90,8 @@ export class FakeCollection {
   nameOf: (passcode: number, lang: CardLanguage) => string | null = () => null;
   /** Set by the simulated Database: a card's frame, type and abilities, `null` when unknown. */
   kindOf: (passcode: number) => CardKind | null = () => null;
+  /** Set by the simulated Database: what a card is, for the search assistant's filters. */
+  cardOf: (passcode: number) => CardFacts | null = () => null;
   /** The kept snapshots' dates, oldest first, and a row's trend in each (`null` when unpriced). */
   snapshotDates: () => string[] = () => [];
   trendsOf: (setCode: string, passcode: number) => (number | null)[] = () => [];
@@ -243,10 +248,15 @@ export class FakeCollection {
   search(query: CollectionQuery): CollectionPage {
     if (query.pageSize < 1 || query.pageSize > 100)
       throw fail("VALIDATION", "pageSize must be between 1 and 100");
+    const ask = query.ask?.trim() || null;
+    const reading = ask ? this.read(ask) : null;
     const owned = this.ownedPasscode(query.q);
-    if (owned.length) return this.page(owned, 0, owned.length);
-    const hits = this.matching(query.q, query.filters ?? {});
-    if (!hits) return this.page([], query.page, query.pageSize);
+    if (owned.length) return { ...this.page(owned, 0, owned.length), reading };
+    const hits = this.matching(query.q, query.filters ?? {}, ask);
+    if (!hits) return { ...this.page([], query.page, query.pageSize), reading };
+    // The request's own relevance orders first by default: rows its whole text names.
+    const named = ask && !query.sort?.length ? parse(ask) : null;
+    const relevance = (r: CollectionCard) => (named && matches(named, r.name) ? 0 : 1);
 
     const keys = query.sort?.length ? query.sort : [{ field: "NAME" as const, direction: "asc" as const }];
     const value = (r: CollectionCard, field: (typeof keys)[number]["field"]): string | number | null =>
@@ -264,6 +274,7 @@ export class FakeCollection {
         UPDATED: r.updatedAt,
       })[field];
     hits.sort((a, b) => {
+      if (relevance(a) !== relevance(b)) return relevance(a) - relevance(b);
       for (const { field, direction } of keys) {
         const [x, y] = [value(a, field), value(b, field)];
         if (x === y) continue;
@@ -274,7 +285,16 @@ export class FakeCollection {
       }
       return a.id < b.id ? -1 : 1;
     });
-    return this.page(hits, query.page, query.pageSize);
+    return { ...this.page(hits, query.page, query.pageSize), reading };
+  }
+
+  /** How the assistant reads a request here: set codes are the Database's and the rows'. */
+  private read(ask: string): SearchReading {
+    const sets = new Set([
+      ...this.setCatalog().map((s) => s.code),
+      ...[...this.rows.values()].map((r) => r.set),
+    ]);
+    return readSearch(ask, "COLLECTION", (code) => sets.has(code));
   }
 
   /** The rows a numeric `q` names, when it is an owned passcode (the core's shortcut). */
@@ -285,8 +305,17 @@ export class FakeCollection {
       : [];
   }
 
-  /** The rows text and filters match, unsorted; `null` when the text can match nothing. */
-  private matching(q: string | null | undefined, f: CollectionFilters): CollectionCard[] | null {
+  /**
+   * The rows text, filters and the assistant's request match, unsorted; `null` when the text or
+   * the request can match nothing.
+   */
+  private matching(
+    q: string | null | undefined,
+    f: CollectionFilters,
+    ask: string | null = null,
+  ): CollectionCard[] | null {
+    const asked = ask ? askMatcher(this.read(ask), ask) : null;
+    if (ask && !asked) return null;
     const text = q?.trim();
     const comment = blank(f.comment);
     const nameQuery = text ? parse(text) : null;
@@ -309,14 +338,19 @@ export class FakeCollection {
         (f.minPriceCents == null || r.priceCents >= f.minPriceCents) &&
         (f.maxPriceCents == null || r.priceCents <= f.maxPriceCents) &&
         (f.minQuantity == null || r.quantity >= f.minQuantity) &&
-        (f.maxQuantity == null || r.quantity <= f.maxQuantity),
+        (f.maxQuantity == null || r.quantity <= f.maxQuantity) &&
+        (!asked ||
+          asked(r, {
+            card: this.cardOf(r.passcode),
+            trendCents: this.priceOf(r.set, r.passcode)?.trendCents ?? null,
+          })),
     );
   }
 
   /** Today's matching rows priced at every kept snapshot (D15), oldest first. */
-  valueHistory(q: string | null, filters: CollectionFilters): ValuePoint[] {
+  valueHistory(q: string | null, ask: string | null, filters: CollectionFilters): ValuePoint[] {
     const owned = this.ownedPasscode(q);
-    const rows = owned.length ? owned : this.matching(q, filters);
+    const rows = owned.length ? owned : this.matching(q, filters, ask);
     if (!rows) return [];
     return this.snapshotDates().map((at, i) => {
       let estimatedValueCents = 0;
@@ -374,9 +408,9 @@ export class FakeCollection {
   }
 
   /** Each set the matching copies hold a card of: owned out of its cards, the rest's cost (D16). */
-  setCompletion(q: string | null, filters: CollectionFilters): SetCompletion[] {
+  setCompletion(q: string | null, ask: string | null, filters: CollectionFilters): SetCompletion[] {
     const owned = this.ownedPasscode(q);
-    const rows = owned.length ? owned : this.matching(q, filters);
+    const rows = owned.length ? owned : this.matching(q, filters, ask);
     if (!rows) return [];
     const held = new Set(rows.map((r) => `${r.set}|${r.passcode}`));
     return this.setCatalog()
@@ -408,9 +442,9 @@ export class FakeCollection {
   }
 
   /** The matching rows divided by rarity, language, condition, set and archetype (D18). */
-  breakdown(q: string | null, filters: CollectionFilters): CollectionBreakdown {
+  breakdown(q: string | null, ask: string | null, filters: CollectionFilters): CollectionBreakdown {
     const owned = this.ownedPasscode(q);
-    const rows = (owned.length ? owned : this.matching(q, filters)) ?? [];
+    const rows = (owned.length ? owned : this.matching(q, filters, ask)) ?? [];
     const valued = rows.map((row) => ({
       row,
       value: row.quantity * (this.priceOf(row.set, row.passcode)?.trendCents ?? row.priceCents),
@@ -473,6 +507,7 @@ export class FakeCollection {
       totalCards: hits.reduce((s, c) => s + c.quantity, 0),
       declaredValueCents: declared,
       estimatedValueCents: this.estimate(hits),
+      reading: null,
     };
   }
 

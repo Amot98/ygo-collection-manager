@@ -366,7 +366,10 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
             fields: [{ path: "genesysCap", code: "max", value: "10000" }],
           });
         }
-        if (patch.priceAlertPercent != null && (patch.priceAlertPercent < 1 || patch.priceAlertPercent > 1000)) {
+        if (
+          patch.priceAlertPercent != null &&
+          (patch.priceAlertPercent < 1 || patch.priceAlertPercent > 1000)
+        ) {
           const low = patch.priceAlertPercent < 1;
           throw new CoreError({
             code: "VALIDATION",
@@ -384,7 +387,14 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
         const next = { ...settings };
         for (const [key, value] of Object.entries(patch) as [keyof Settings, unknown][]) {
           if (value === undefined) continue;
-          if (value === null && key !== "formPreset" && key !== "backupDir" && key !== "scanDir" && key !== "deckSheetPlayer") continue;
+          if (
+            value === null &&
+            key !== "formPreset" &&
+            key !== "backupDir" &&
+            key !== "scanDir" &&
+            key !== "deckSheetPlayer"
+          )
+            continue;
           if (key === "scanDir" && value !== null && value !== settings.scanDir) scan.reset();
           (next as Record<string, unknown>)[key] =
             key === "statsCharts" ? { ...DEFAULT_STATS_CHARTS, ...(value as object) } : value;
@@ -426,9 +436,9 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
 
     getCollectionSummary: () => call(() => collection.summary()),
     searchCollection: (query) => call(() => collection.search(query)),
-    getCollectionValueHistory: (q, filters) => call(() => collection.valueHistory(q, filters)),
-    getSetCompletion: (q, filters) => call(() => collection.setCompletion(q, filters)),
-    getCollectionBreakdown: (q, filters) => call(() => collection.breakdown(q, filters)),
+    getCollectionValueHistory: (q, ask, filters) => call(() => collection.valueHistory(q, ask, filters)),
+    getSetCompletion: (q, ask, filters) => call(() => collection.setCompletion(q, ask, filters)),
+    getCollectionBreakdown: (q, ask, filters) => call(() => collection.breakdown(q, ask, filters)),
     addCard: (card) => call(() => collection.addCard(card), write),
     addCards: (cards) => call(() => collection.addCards(cards), write),
     updateCard: (id, expectedVersion, card) =>

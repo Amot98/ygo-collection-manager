@@ -1,5 +1,6 @@
 //! The user's collection: rows, search, ownership, saved filters, CSV.
 
+mod ask;
 pub mod breakdown;
 pub mod cards;
 pub mod completion;

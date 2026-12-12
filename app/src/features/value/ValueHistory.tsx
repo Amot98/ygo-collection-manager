@@ -17,7 +17,7 @@ import { useFormat, type Format } from "@/lib/format";
 export function ValueTrend({ scope, narrowed }: { scope: ValueScope; narrowed: boolean }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const points = useValueHistory(scope.q, scope.filters).data ?? [];
+  const points = useValueHistory(scope).data ?? [];
   if (points.length < 2) return null;
   const first = points[0]?.estimatedValueCents;
   const last = points.at(-1)?.estimatedValueCents;

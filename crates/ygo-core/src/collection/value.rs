@@ -30,10 +30,11 @@ pub struct ValuePoint {
 pub fn value_history(
     db: &Db,
     q: Option<&str>,
+    ask: Option<&str>,
     filters: &CollectionFilters,
 ) -> AppResult<Vec<ValuePoint>> {
     db.read(|conn| {
-        let Some((sql, mut args)) = rows_matching(conn, q, filters)? else {
+        let Some((sql, mut args)) = rows_matching(conn, q, ask, filters)? else {
             return Ok(Vec::new());
         };
 

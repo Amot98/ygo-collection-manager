@@ -37,6 +37,7 @@ fn card(passcode: u32, name: &str) -> UpsertCard {
 fn query() -> CollectionQuery {
     CollectionQuery {
         q: None,
+        ask: None,
         page: 0,
         page_size: 50,
         sort: vec![],
@@ -881,5 +882,222 @@ fn summary_counts_copies_and_value() {
             summary.declared_value_cents
         ),
         (3, 1, 360)
+    );
+}
+
+/// The search assistant (D26) in the collection: rows filtered by what their card is (through
+/// the Database), by their own fields, and never lost for a word of the vocabulary in their name.
+#[test]
+fn the_assistant_reads_a_request_into_filters_without_losing_names() {
+    let (_dir, core) = core();
+    core.db()
+        .write(|tx| {
+            tx.execute_batch(
+                "insert into cards (passcode, name, name_sort, frame, attribute, type, level, atk, def, ban_tcg, extra, updated_at) values
+                   (46986414, 'Dark Magician', 'dark magician', 'NORMAL', 'DARK', 'SPELLCASTER', 7, 2500, 2100, 3, 0, ''),
+                   (53129443, 'Dark Hole', 'dark hole', 'SPELL', null, 'NORMAL', null, null, null, 3, 0, ''),
+                   (83764718, 'Monster Reborn', 'monster reborn', 'SPELL', null, 'NORMAL', null, null, null, 1, 0, ''),
+                   (89631139, 'Blue-Eyes White Dragon', 'blue-eyes white dragon', 'NORMAL', 'LIGHT', 'DRAGON', 8, 3000, 2500, 3, 0, ''),
+                   (70095154, 'Cyber Dragon', 'cyber dragon', 'EFFECT', 'LIGHT', 'MACHINE', 5, 2100, 1600, 3, 0, ''),
+                   (44508094, 'Stardust Dragon', 'stardust dragon', 'SYNCHRO', 'WIND', 'DRAGON', 8, 2500, 2000, 3, 1, ''),
+                   (63288573, 'Sky Striker Ace - Kagari', 'sky striker ace - kagari', 'LINK', 'FIRE', 'MACHINE', 1, 1500, null, 3, 1, ''),
+                   (63977008, 'Junk Synchron', 'junk synchron', 'EFFECT', 'DARK', 'WARRIOR', 3, 1300, 500, 3, 0, ''),
+                   (48130397, 'Super Polymerization', 'super polymerization', 'SPELL', null, 'QUICK_PLAY', null, null, null, 0, 0, '');
+                 insert into card_subtypes (passcode, subtype) values (63977008, 'TUNER');",
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    let row =
+        |passcode, name: &str, language, set: &str, rarity, condition, quantity, price_cents| {
+            UpsertCard {
+                language,
+                set: set.into(),
+                rarity,
+                condition,
+                quantity,
+                price_cents,
+                ..card(passcode, name)
+            }
+        };
+    use CollectionRarity::{COMMON, SUPER_RARE, ULTRA_RARE};
+    use Condition::{EX, LP, NM};
+    use Language::{EN, FR};
+    cards::add_cards(
+        core.db(),
+        vec![
+            row(
+                46986414,
+                "Dark Magician",
+                EN,
+                "LOB",
+                ULTRA_RARE,
+                NM,
+                1,
+                4890,
+            ),
+            row(46986414, "Magicien Sombre", FR, "SDY", COMMON, EX, 3, 120),
+            row(53129443, "Dark Hole", EN, "LOB", COMMON, NM, 2, 100),
+            row(83764718, "Monster Reborn", EN, "LOB", COMMON, NM, 1, 150),
+            row(
+                89631139,
+                "Blue-Eyes White Dragon",
+                EN,
+                "LOB",
+                ULTRA_RARE,
+                LP,
+                1,
+                9500,
+            ),
+            row(70095154, "Cyber Dragon", EN, "SDK", ULTRA_RARE, NM, 1, 300),
+            row(
+                44508094,
+                "Stardust Dragon",
+                EN,
+                "TDGS",
+                SUPER_RARE,
+                NM,
+                1,
+                800,
+            ),
+            row(
+                63288573,
+                "Sky Striker Ace - Kagari",
+                EN,
+                "SAST",
+                ULTRA_RARE,
+                NM,
+                1,
+                400,
+            ),
+            row(63977008, "Junk Synchron", EN, "DP08", COMMON, NM, 1, 20),
+            row(
+                48130397,
+                "Super Polymerization",
+                EN,
+                "BLLR",
+                ULTRA_RARE,
+                NM,
+                1,
+                600,
+            ),
+        ],
+    )
+    .unwrap();
+    let asked = |ask: &str| {
+        let mut found = names(
+            &core,
+            CollectionQuery {
+                ask: Some(ask.into()),
+                ..query()
+            },
+        );
+        found.sort();
+        found
+    };
+    // The owner's examples.
+    assert_eq!(asked("dragon lumière niveau 8"), ["Blue-Eyes White Dragon"]);
+    assert_eq!(
+        asked("prix > 5 NM"),
+        ["Dark Magician", "Stardust Dragon", "Super Polymerization"]
+    );
+    assert_eq!(
+        asked("ultra rare LOB"),
+        ["Blue-Eyes White Dragon", "Dark Magician"]
+    );
+    assert_eq!(asked("doubles en français"), ["Magicien Sombre"]);
+    assert_eq!(asked("magie rapide interdite"), ["Super Polymerization"]);
+    assert_eq!(
+        asked("atk ≥ 2500"),
+        [
+            "Blue-Eyes White Dragon",
+            "Dark Magician",
+            "Magicien Sombre",
+            "Stardust Dragon"
+        ]
+    );
+    assert_eq!(asked("syntoniseur"), ["Junk Synchron"]);
+    // Level, rank and link are told apart; the Pendulum and Extra rules come from the card.
+    assert_eq!(asked("lien 1"), ["Sky Striker Ace - Kagari"]);
+    assert!(asked("niveau 1").is_empty());
+    // A word of the vocabulary in a name: the card is still found, first.
+    assert_eq!(asked("Dark Hole"), ["Dark Hole"]);
+    assert_eq!(asked("Monster Reborn NM"), ["Monster Reborn"]);
+    assert!(asked("Cyber Dragon").contains(&"Cyber Dragon".to_owned()));
+    let first = names(
+        &core,
+        CollectionQuery {
+            ask: Some("Cyber Dragon".into()),
+            ..query()
+        },
+    );
+    assert_eq!(
+        first[0], "Cyber Dragon",
+        "the name found by the whole request comes first"
+    );
+    // A value after its cue is a filter only.
+    assert_eq!(
+        asked("type dragon"),
+        ["Blue-Eyes White Dragon", "Stardust Dragon"]
+    );
+    // Nothing understood: a name search; nothing to search: nothing found, and said.
+    assert_eq!(asked("synchron"), ["Junk Synchron"]);
+    let nothing = search::search(
+        core.db(),
+        CollectionQuery {
+            ask: Some("> 5".into()),
+            ..query()
+        },
+    )
+    .unwrap();
+    assert_eq!(nothing.total_count, 0);
+    assert_eq!(nothing.reading.unwrap().unread, ["> 5"]);
+
+    // The request narrows what the search bar and the filters found, totals included.
+    let both = search::search(
+        core.db(),
+        CollectionQuery {
+            q: Some("dark".into()),
+            ask: Some("NM".into()),
+            filters: CollectionFilters {
+                set: vec!["LOB".into()],
+                ..Default::default()
+            },
+            ..query()
+        },
+    )
+    .unwrap();
+    let mut found: Vec<_> = both.items.iter().map(|r| r.card.name.clone()).collect();
+    found.sort();
+    assert_eq!(found, ["Dark Hole", "Dark Magician"]);
+    assert_eq!(both.total_cards, 3);
+    assert_eq!(both.reading.as_ref().map(|r| r.parts.len()), Some(1));
+    assert_eq!(
+        search::search(core.db(), query()).unwrap().reading,
+        None,
+        "no request, no reading"
+    );
+
+    // The views beside the table follow the request too.
+    let doubles = crate::collection::breakdown::breakdown(
+        core.db(),
+        None,
+        Some("doubles"),
+        &CollectionFilters::default(),
+    )
+    .unwrap();
+    assert_eq!(doubles.total.copies, 5);
+    let sets = crate::collection::completion::set_completion(
+        core.db(),
+        None,
+        Some("doubles"),
+        &CollectionFilters::default(),
+    )
+    .unwrap();
+    let mut codes: Vec<_> = sets.iter().map(|s| s.code.as_str()).collect();
+    codes.sort();
+    assert!(
+        codes.iter().all(|c| ["LOB", "SDY"].contains(c)),
+        "{codes:?}"
     );
 }

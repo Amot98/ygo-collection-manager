@@ -21,7 +21,6 @@ import type {
   DatabaseRarity,
   DatabaseQuery_Deserialize as DatabaseQuery,
   CollectionQuery_Deserialize as CollectionQuery,
-  CollectionFilters_Deserialize as CollectionFilters,
   CustomTheme_Serialize as CustomTheme,
   Deck_Serialize as Deck,
   DeckInput_Deserialize as DeckInput,
@@ -45,6 +44,7 @@ import { notifyError, notifySuccess } from "@/api/notify";
 import i18n from "@/i18n";
 import { availableThemes } from "@/theme/library";
 import type { DeckCardInfo } from "@/features/decks/rules";
+import type { ValueScope } from "@/features/value/scope";
 
 export const queryKeys = {
   appInfo: ["app-info"] as const,
@@ -55,12 +55,9 @@ export const queryKeys = {
   update: ["update"] as const,
   summary: ["collection", "summary"] as const,
   collection: (query: CollectionQuery) => ["collection", "search", query] as const,
-  setCompletion: (q: string | null, filters: CollectionFilters) =>
-    ["collection", "set-completion", q, filters] as const,
-  breakdown: (q: string | null, filters: CollectionFilters) =>
-    ["collection", "breakdown", q, filters] as const,
-  valueHistory: (q: string | null, filters: CollectionFilters) =>
-    ["collection", "value-history", q, filters] as const,
+  setCompletion: (scope: ValueScope) => ["collection", "set-completion", scope] as const,
+  breakdown: (scope: ValueScope) => ["collection", "breakdown", scope] as const,
+  valueHistory: (scope: ValueScope) => ["collection", "value-history", scope] as const,
   collectionArchetypes: ["collection", "archetypes"] as const,
   collectionSets: ["collection", "sets"] as const,
   ownership: (passcodes: number[]) => ["collection", "ownership", passcodes] as const,
@@ -431,33 +428,33 @@ export function useCollectionSearch(query: CollectionQuery) {
 }
 
 /** The estimated value of what a search matches, at each kept price import (D15). */
-export function useValueHistory(q: string | null, filters: CollectionFilters, enabled = true) {
+export function useValueHistory(scope: ValueScope, enabled = true) {
   const core = useCore();
   return useQuery({
-    queryKey: queryKeys.valueHistory(q, filters),
-    queryFn: () => core.getCollectionValueHistory(q, filters),
+    queryKey: queryKeys.valueHistory(scope),
+    queryFn: () => core.getCollectionValueHistory(scope.q, scope.ask, scope.filters),
     placeholderData: keepPreviousData,
     enabled,
   });
 }
 
 /** Each set the matching copies hold a card of, with its completion (D16). */
-export function useSetCompletion(q: string | null, filters: CollectionFilters, enabled = true) {
+export function useSetCompletion(scope: ValueScope, enabled = true) {
   const core = useCore();
   return useQuery({
-    queryKey: queryKeys.setCompletion(q, filters),
-    queryFn: () => core.getSetCompletion(q, filters),
+    queryKey: queryKeys.setCompletion(scope),
+    queryFn: () => core.getSetCompletion(scope.q, scope.ask, scope.filters),
     placeholderData: keepPreviousData,
     enabled,
   });
 }
 
 /** How the matching copies divide up by rarity, language, condition, set and archetype (D18). */
-export function useCollectionBreakdown(q: string | null, filters: CollectionFilters, enabled = true) {
+export function useCollectionBreakdown(scope: ValueScope, enabled = true) {
   const core = useCore();
   return useQuery({
-    queryKey: queryKeys.breakdown(q, filters),
-    queryFn: () => core.getCollectionBreakdown(q, filters),
+    queryKey: queryKeys.breakdown(scope),
+    queryFn: () => core.getCollectionBreakdown(scope.q, scope.ask, scope.filters),
     placeholderData: keepPreviousData,
     enabled,
   });

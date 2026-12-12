@@ -7,6 +7,8 @@
 //!   word of the name (AND), `OR` or `|` between alternatives, `"…"` for words in order, `-word`
 //!   to exclude; accents and case ignored; one-letter words are ignored when another word
 //!   remains, a lone one matches nothing; no upper bound on word length;
+//! * the search assistant's request (`ask`, D26), read by [`crate::search_reading`], narrows
+//!   further (`collection/ask.rs`); the page says how it was read;
 //! * sort: any number of keys, values that can be absent sort last in both directions, a final
 //!   tie-break on the id keeps pages stable; no sort → relevance with `q`, name otherwise.
 
@@ -15,13 +17,17 @@ use rusqlite::types::Value;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+use crate::collection::ask;
 use crate::collection::model::{CARD_COLUMNS, CollectionCard};
 use crate::collection::store;
 use crate::error::{AppError, AppResult, FieldError};
 use crate::prices::query::{LATEST_SNAPSHOT, MarketPrice, row_market, row_trend};
+use crate::search_reading::{SearchReading, read_in};
 use crate::search_syntax::fts_expression;
 use crate::storage::Db;
-use crate::vocabulary::{CardType, CollectionRarity, Condition, Frame, Language, Subtype};
+use crate::vocabulary::{
+    CardType, CollectionRarity, Condition, FilterScope, Frame, Language, Subtype,
+};
 
 pub const PAGE_SIZE_MAX: u32 = 100;
 
@@ -142,6 +148,9 @@ pub struct CollectionFilters {
 #[serde(rename_all = "camelCase")]
 pub struct CollectionQuery {
     pub q: Option<String>,
+    /// The search assistant's request (D26), apart from `q`, which stays a name search.
+    #[serde(default)]
+    pub ask: Option<String>,
     pub page: u32,
     pub page_size: u32,
     #[serde(default)]
@@ -166,6 +175,8 @@ pub struct CollectionPage {
     /// See [`crate::collection::cards::CollectionSummary::estimated_value_cents`].
     #[specta(type = u32)] // exported as a plain number; sums of cents stay far below 2^53
     pub estimated_value_cents: i64,
+    /// How the assistant's request was read; `None` without a request.
+    pub reading: Option<SearchReading>,
 }
 
 /// A row of the collection as the table shows it: the card and the market price of its printing.
@@ -208,16 +219,20 @@ pub fn search(db: &Db, query: CollectionQuery) -> AppResult<CollectionPage> {
     db.read(|conn| {
         let collection_id = store::collection_id(conn)?;
         let q = query.q.as_deref().map(str::trim).filter(|q| !q.is_empty());
+        let ask = Ask::read(conn, query.ask.as_deref())?;
+        let reading = ask.as_ref().map(|a| a.reading.clone());
 
         if let Some(passcode) = q.and_then(|q| q.parse::<u32>().ok()) {
             let rows = store::by_passcode(conn, &collection_id, passcode)?;
             if !rows.is_empty() {
-                return single_page(conn, rows);
+                return Ok(CollectionPage { reading, ..single_page(conn, rows)? });
             }
         }
 
-        let Some((sql, mut args, ranked)) = matching(&collection_id, q, &query.filters) else {
-            return Ok(empty_page(&query));
+        let Some(Matching { sql, mut args, ranked }) =
+            matching(&collection_id, q, ask.as_ref(), &query.filters)
+        else {
+            return Ok(CollectionPage { reading, ..empty_page(&query) });
         };
         let trend = row_trend(LATEST_SNAPSHOT);
         let (total_count, total_cards, declared, estimated): (u32, u32, i64, i64) = conn.query_row(
@@ -229,7 +244,9 @@ pub fn search(db: &Db, query: CollectionQuery) -> AppResult<CollectionPage> {
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
         )?;
 
-        let order = order_by(&query.sort, ranked);
+        // The request's own relevance orders by default: its argument is the page query's only.
+        let ask_order = ask.as_ref().and_then(|a| ask::relevance(&a.text, &mut args));
+        let order = order_by(&query.sort, ranked, ask_order.as_deref());
         args.push(Value::Integer(query.page_size.into()));
         let limit = args.len();
         args.push(Value::Integer(i64::from(query.page) * i64::from(query.page_size)));
@@ -250,8 +267,37 @@ pub fn search(db: &Db, query: CollectionQuery) -> AppResult<CollectionPage> {
             total_cards,
             declared_value_cents: declared,
             estimated_value_cents: estimated,
+            reading,
         })
     })
+}
+
+/// The assistant's request and how it was read.
+pub(crate) struct Ask {
+    text: String,
+    reading: SearchReading,
+}
+
+impl Ask {
+    /// `None` without a request.
+    pub(crate) fn read(conn: &rusqlite::Connection, ask: Option<&str>) -> AppResult<Option<Self>> {
+        let Some(text) = ask.map(str::trim).filter(|a| !a.is_empty()) else {
+            return Ok(None);
+        };
+        Ok(Some(Self {
+            reading: read_in(conn, text, FilterScope::COLLECTION)?,
+            text: text.to_owned(),
+        }))
+    }
+}
+
+/// What [`matching`] gives a search.
+pub(crate) struct Matching {
+    /// `from … where …`, `c` aliasing `collection_cards`.
+    pub sql: String,
+    pub args: Vec<Value>,
+    /// The FTS table is joined: `q`'s relevance can order.
+    pub ranked: bool,
 }
 
 /// `from … where …` (`c` aliases `collection_cards`) and its arguments for every row a search
@@ -260,6 +306,7 @@ pub fn search(db: &Db, query: CollectionQuery) -> AppResult<CollectionPage> {
 pub(crate) fn rows_matching(
     conn: &rusqlite::Connection,
     q: Option<&str>,
+    ask: Option<&str>,
     filters: &CollectionFilters,
 ) -> AppResult<Option<(String, Vec<Value>)>> {
     let collection_id = store::collection_id(conn)?;
@@ -272,17 +319,19 @@ pub(crate) fn rows_matching(
             vec![Value::Text(collection_id), Value::Integer(passcode.into())],
         )));
     }
-    Ok(matching(&collection_id, q, filters).map(|(sql, args, _)| (sql, args)))
+    let ask = Ask::read(conn, ask)?;
+    Ok(matching(&collection_id, q, ask.as_ref(), filters).map(|m| (m.sql, m.args)))
 }
 
-/// `from … where …` and its arguments for the rows a search matches — text and filters, not the
-/// numeric passcode shortcut — and whether the FTS table is joined (for relevance order). `None`
-/// when the text can match nothing.
+/// `from … where …` and its arguments for the rows a search matches — text, assistant's request
+/// and filters, not the numeric passcode shortcut. `None` when the text or the request can match
+/// nothing.
 pub(crate) fn matching(
     collection_id: &str,
     q: Option<&str>,
+    ask: Option<&Ask>,
     filters: &CollectionFilters,
-) -> Option<(String, Vec<Value>, bool)> {
+) -> Option<Matching> {
     let mut sql = String::from(" from collection_cards c");
     let mut args: Vec<Value> = vec![Value::Text(collection_id.to_owned())];
     let mut conditions = vec!["c.collection_id = ?1".to_owned()];
@@ -345,9 +394,12 @@ pub(crate) fn matching(
             conditions.push(format!("{column} {op} ?{}", args.len()));
         }
     }
+    if let Some(ask) = ask {
+        conditions.push(ask::condition(&ask.reading, &ask.text, &mut args)?);
+    }
     sql.push_str(" where ");
     sql.push_str(&conditions.join(" and "));
-    Some((sql, args, ranked))
+    Some(Matching { sql, args, ranked })
 }
 
 fn with_market(
@@ -404,9 +456,10 @@ fn any_of(
     }
 }
 
-fn order_by(sort: &[Sort<CollectionSortField>], ranked: bool) -> String {
+fn order_by(sort: &[Sort<CollectionSortField>], ranked: bool, ask_order: Option<&str>) -> String {
     let mut keys = Vec::new();
     if sort.is_empty() {
+        keys.extend(ask_order.map(str::to_owned));
         keys.push(if ranked {
             "bm25(collection_cards_fts)".to_owned()
         } else {
@@ -461,6 +514,7 @@ fn single_page(
         declared_value_cents: declared,
         estimated_value_cents: estimated,
         items,
+        reading: None,
     })
 }
 
@@ -474,6 +528,7 @@ fn empty_page(query: &CollectionQuery) -> CollectionPage {
         total_cards: 0,
         declared_value_cents: 0,
         estimated_value_cents: 0,
+        reading: None,
     }
 }
 

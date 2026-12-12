@@ -46,14 +46,14 @@ export const commands = {
 	getCollectionSummary: (options?: InvokeOptions) => __TAURI_INVOKE<CollectionSummary_Serialize>("get_collection_summary", undefined, options),
 	searchCollection: (query: CollectionQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CollectionPage_Serialize>("search_collection", { query }, options),
 	/**
-	 *  The estimated value of what a search matches (the whole collection without `q` or filters),
+	 *  The estimated value of what a search matches (the whole collection without `q`, `ask` or filters),
 	 *  priced at each kept Cardmarket import.
 	 */
-	getCollectionValueHistory: (q: string | null, filters: CollectionFilters_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ValuePoint[]>("get_collection_value_history", { q, filters }, options),
+	getCollectionValueHistory: (q: string | null, ask: string | null, filters: CollectionFilters_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ValuePoint[]>("get_collection_value_history", { q, ask, filters }, options),
 	/**  For each set the matching copies are in: cards owned out of the set's, and the cost of the rest. */
-	getSetCompletion: (q: string | null, filters: CollectionFilters_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SetCompletion_Serialize[]>("get_set_completion", { q, filters }, options),
+	getSetCompletion: (q: string | null, ask: string | null, filters: CollectionFilters_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SetCompletion_Serialize[]>("get_set_completion", { q, ask, filters }, options),
 	/**  How the matching copies divide up by rarity, language, condition, set and archetype. */
-	getCollectionBreakdown: (q: string | null, filters: CollectionFilters_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CollectionBreakdown_Serialize>("get_collection_breakdown", { q, filters }, options),
+	getCollectionBreakdown: (q: string | null, ask: string | null, filters: CollectionFilters_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CollectionBreakdown_Serialize>("get_collection_breakdown", { q, ask, filters }, options),
 	addCard: (card: UpsertCard_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<AddedCard>("add_card", { card }, options),
 	addCards: (cards: UpsertCard_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<AddedCards>("add_cards", { cards }, options),
 	updateCard: (id: string, expectedVersion: number, card: UpsertCard_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CollectionCard_Serialize>("update_card", { id, expectedVersion, card }, options),
@@ -671,6 +671,8 @@ export type CollectionPage_Deserialize = {
 	declaredValueCents: number,
 	/**  See [`crate::collection::cards::CollectionSummary::estimated_value_cents`]. */
 	estimatedValueCents: number,
+	/**  How the assistant's request was read; `None` without a request. */
+	reading?: SearchReading_Deserialize | null,
 };
 
 export type CollectionPage_Serialize = {
@@ -685,12 +687,16 @@ export type CollectionPage_Serialize = {
 	declaredValueCents: number,
 	/**  See [`crate::collection::cards::CollectionSummary::estimated_value_cents`]. */
 	estimatedValueCents: number,
+	/**  How the assistant's request was read; `None` without a request. */
+	reading: SearchReading_Serialize | null,
 };
 
 export type CollectionQuery = CollectionQuery_Serialize | CollectionQuery_Deserialize;
 
 export type CollectionQuery_Deserialize = {
 	q?: string | null,
+	/**  The search assistant's request (D26), apart from `q`, which stays a name search. */
+	ask?: string | null,
 	page: number,
 	pageSize: number,
 	sort?: Sort<CollectionSortField>[],
@@ -699,6 +705,8 @@ export type CollectionQuery_Deserialize = {
 
 export type CollectionQuery_Serialize = {
 	q: string | null,
+	/**  The search assistant's request (D26), apart from `q`, which stays a name search. */
+	ask: string | null,
 	page: number,
 	pageSize: number,
 	sort: Sort<CollectionSortField>[],
