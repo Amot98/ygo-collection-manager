@@ -309,7 +309,7 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   (la liste en popover), « Modifications non enregistrées » / « Enregistré », Importer, Exporter,
   Dupliquer, ⋯ (Renommer, Supprimer), **Enregistrer** (Ctrl S, désactivé sans changement) ; format,
   date de la banlist, « Cartes / Liste » (une tuile par exemplaire, ou par zone une ligne par carte :
-  quantité, nom — l'illustration en grand à son survol —, l'état de la vérification — banlist,
+  quantité, nom, l'état de la vérification — banlist,
   points Genesys `p × n = total pts` ou « Interdite », « n manquantes » ou « possédée » — et, au
   survol ou au focus, + / − un exemplaire, Monter / Descendre — les exemplaires de la carte
   regroupés —, Retirer de la zone) et « Vérifier : Normal / Possession / Genesys ». Bandeau : composition (trois

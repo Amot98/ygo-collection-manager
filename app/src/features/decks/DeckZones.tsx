@@ -1,6 +1,5 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
-import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import {
   ArrowDown,
   ArrowDownUp,
@@ -18,7 +17,6 @@ import {
 } from "lucide-react";
 import { memo, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { artworkUrl } from "@/api/core";
 import { AttributeIcon, BanlistIndicator, LevelIndicator } from "@/components/domain/chips";
 import { CardThumb } from "@/components/domain/CardThumb";
 import { Button } from "@/components/ui/button";
@@ -636,7 +634,7 @@ function ZoneList({
             <span className="w-6 shrink-0 text-right font-mono text-body-strong tabular-nums">
               {quantity}
             </span>
-            <CardName passcode={passcode} name={name} />
+            <span className="min-w-0 flex-1 truncate text-body">{name}</span>
             <span className="flex shrink-0 items-center gap-3">
               {check === "normal" && info && <BanlistIndicator limit={info.card.limit} />}
               {forbidden && (
@@ -718,29 +716,6 @@ function ZoneList({
 }
 
 /** A card's name in the list; hovering it shows the artwork large beside it (a visual aid only). */
-function CardName({ passcode, name }: { passcode: number; name: string }) {
-  const src = artworkUrl(passcode);
-  const text = <span className="min-w-0 flex-1 truncate text-body">{name}</span>;
-  if (!src) return text;
-  return (
-    <TooltipPrimitive.Root delayDuration={200} disableHoverableContent>
-      <TooltipPrimitive.Trigger asChild>{text}</TooltipPrimitive.Trigger>
-      <TooltipPrimitive.Portal>
-        <TooltipPrimitive.Content
-          side="right"
-          align="start"
-          sideOffset={12}
-          collisionPadding={16}
-          aria-hidden
-          className="pointer-events-none z-50 w-card-zoom overflow-hidden rounded-md border border-border bg-surface-elevated shadow-e3"
-        >
-          <img src={src} alt="" className="block aspect-[59/86] w-full object-cover" />
-        </TooltipPrimitive.Content>
-      </TooltipPrimitive.Portal>
-    </TooltipPrimitive.Root>
-  );
-}
-
 function RowState({
   tone,
   icon,
