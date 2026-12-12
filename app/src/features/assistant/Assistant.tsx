@@ -145,11 +145,14 @@ export function AssistantReading({
   reading,
   onAsk,
   examples,
+  elsewhere,
 }: {
   ask: string;
   reading: SearchReading | null | undefined;
   onAsk: (ask: string | undefined) => void;
   examples: readonly Example[];
+  /** Where what does not apply here does: the same request in the other space. */
+  elsewhere?: { label: string; open: () => void };
 }) {
   const { t } = useTranslation();
   const format = useFormat();
@@ -195,6 +198,11 @@ export function AssistantReading({
               })}
             </span>
           ))}
+          {elsewhere && reading.elsewhere.length > 0 && (
+            <Button variant="text" size="sm" onClick={elsewhere.open}>
+              {elsewhere.label}
+            </Button>
+          )}
         </div>
       )}
       {reading && reading.unread.length > 0 && (

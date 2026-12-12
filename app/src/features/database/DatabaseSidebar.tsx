@@ -7,6 +7,8 @@ import { ATTRIBUTE_ICON } from "@/components/domain/assets";
 import { FilterGroup, RangeField } from "@/components/domain/layout";
 import { SearchField } from "@/components/layout/SearchField";
 import { SearchSyntaxHint } from "@/components/layout/SearchSyntaxHint";
+import { AssistantButton } from "@/features/assistant/Assistant";
+import { DATABASE_EXAMPLES } from "@/features/assistant/examples";
 import { Combobox } from "@/components/ui/combobox";
 import { PillGroup, SegmentedGroup } from "@/components/ui/toggle-group";
 import { ATTRIBUTES, FRAMES, FRAME_COLOR, FILTER_RARITIES, RARITY_CODE } from "@/domain/vocabulary";
@@ -34,14 +36,22 @@ export function DatabaseSearchField({ disabled }: { disabled: boolean }) {
   const results = useDatabaseSearch(toDatabaseQuery(search, lang), !disabled);
   const onSearch = useCallback((q: string) => go((s) => ({ ...s, q: q || undefined })), [go]);
   return (
-    <SearchField
-      value={search.q ?? ""}
-      onSearch={onSearch}
-      placeholder={disabled ? t("topbar.searchDisabled") : t("topbar.searchDatabase")}
-      busy={results.isFetching}
-      hint={<SearchSyntaxHint exactName />}
-      disabled={disabled}
-    />
+    <div className="flex w-full min-w-0 items-center gap-2">
+      <SearchField
+        value={search.q ?? ""}
+        onSearch={onSearch}
+        placeholder={disabled ? t("topbar.searchDisabled") : t("topbar.searchDatabase")}
+        busy={results.isFetching}
+        hint={<SearchSyntaxHint exactName />}
+        disabled={disabled}
+      />
+      <AssistantButton
+        value={search.ask}
+        onAsk={(ask) => go((s) => ({ ...s, ask }))}
+        examples={DATABASE_EXAMPLES}
+        disabled={disabled}
+      />
+    </div>
   );
 }
 

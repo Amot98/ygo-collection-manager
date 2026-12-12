@@ -8,4 +8,13 @@ export const COLLECTION_EXAMPLES = [
   "exampleAtk",
 ] as const;
 
-export type Example = (typeof COLLECTION_EXAMPLES)[number];
+export const DATABASE_EXAMPLES = [
+  "exampleLevel",
+  "exampleBanlist",
+  "exampleAtk",
+  "exampleSet",
+  "exampleCheap",
+  "exampleMissing",
+] as const;
+
+export type Example = (typeof COLLECTION_EXAMPLES)[number] | (typeof DATABASE_EXAMPLES)[number];

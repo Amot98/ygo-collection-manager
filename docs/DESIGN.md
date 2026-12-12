@@ -109,7 +109,7 @@ quantités et compteurs ; montants formatés par `Intl.NumberFormat` dans la lan
   y aller ; champ actif et vide → panneau « Astuces de recherche » dessous, un exemple par règle de
   la syntaxe, la règle du nom exact en plus dans la Database ; il disparaît dès la frappe, à
   Échap ou quand le champ perd le focus, et décrit le champ pour les lecteurs d'écran) ; dans la
-  collection, à côté, **Assistant** (D26 : bouton contour, teinté tant qu'une demande est en cours,
+  collection et la Database, à côté, **Assistant** (D26 : bouton contour, teinté tant qu'une demande est en cours,
   dont elle est l'infobulle) ; Annuler / Rétablir / Historique (désactivés sans historique, l'infobulle dit
   pourquoi) ; « N photos à valider » (dossier de numérisation, D22 : seulement quand des cartes
   attendent ou qu'une photo est en lecture, spinner alors) ; action principale « Ajouter une carte ».
@@ -123,10 +123,16 @@ quantités et compteurs ; montants formatés par `Intl.NumberFormat` dans la lan
   partie (« Attribut : Lumière », « Niveau : 8 », « Prix unitaire : ≥ 5,01 € »), avec « Chercher
   « mot » dans les noms seulement » (le mot passe entre guillemets) quand la partie est un mot, et
   « Retirer « … » de la demande » ; les mots laissés au nom (« Nom : hole »), les parties sans objet
-  ici en pointillés (« … : ne s'applique pas ici »), ce qui n'est pas compris (« Non compris : … »),
+  ici en pointillés (« … : ne s'applique pas ici ») suivies de « Chercher dans ma collection » (depuis
+  la Database : langue, état, édition) ou « Chercher dans la Database » (depuis la collection :
+  possession), qui ouvre l'autre espace sur la même demande ; ce qui n'est pas compris (« Non
+  compris : … »),
   et « Les cartes dont le nom contient ces mots sont aussi montrées » quand c'est le cas. Les
   corrections sont des textes écrits par le cœur. Elle restreint ce que la recherche et les filtres
-  trouvent, totaux, valeur, sets et statistiques compris ; l'état vide propose « Effacer la demande ».
+  trouvent, totaux, valeur, sets et statistiques compris ; l'état vide propose « Effacer la demande »,
+  et dans la collection « Chercher dans la Database » emporte la recherche et la demande. Les
+  exemples ne sont pas les mêmes dans les deux espaces : la Database propose aussi « prix < 1 € » et
+  « manquantes LOB », un set nommé y affichant ses impressions comme le filtre de set.
 - **Photos à valider** (dialogue) : une ligne par photo, la plus ancienne d'abord — carte reconnue
   (vignette, nom, « par son code imprimé / son nom / son passcode », impression ou « set à
   choisir », langue, 1re édition, autres cartes possibles, nom du fichier) avec Ajouter et Ignorer ;

@@ -85,6 +85,8 @@ import {
 import { Pagination } from "@/features/results/Pagination";
 import { SortMenu } from "@/features/results/SortMenu";
 import { FirstLaunch } from "@/features/welcome/FirstLaunch";
+import { AssistantReading } from "@/features/assistant/Assistant";
+import { DATABASE_EXAMPLES } from "@/features/assistant/examples";
 import { openExternal } from "@/lib/external";
 import { cn } from "@/lib/cn";
 import { useFormat } from "@/lib/format";
@@ -96,6 +98,7 @@ export function DatabasePage() {
   const { t } = useTranslation();
   const search = useSearch({ from: "/database" });
   const go = useDatabaseNavigation();
+  const navigate = useNavigate();
   const lang = useSettings().data?.cardLanguage ?? "fr";
   const status = useDatabaseStatus();
   const empty = status.data?.cards === 0;
@@ -114,7 +117,22 @@ export function DatabasePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <StatsBand results={total} resultsHint={resultsHint(t, search.q, filterCount)} />
+      <StatsBand
+        results={total}
+        resultsHint={resultsHint(t, search.q?.trim() || query.ask || undefined, filterCount)}
+      />
+      {query.ask && (
+        <AssistantReading
+          ask={query.ask}
+          reading={results.data?.reading}
+          onAsk={(ask) => go((s) => ({ ...s, ask }))}
+          examples={DATABASE_EXAMPLES}
+          elsewhere={{
+            label: t("assistant.searchCollection"),
+            open: () => void navigate({ to: "/collection", search: { ask: query.ask ?? undefined } }),
+          }}
+        />
+      )}
       <Toolbar
         search={search}
         total={total}
@@ -153,10 +171,16 @@ export function DatabasePage() {
                   {t("states.clearSearch")}
                 </Button>
               )}
+              {query.ask && (
+                <Button variant="outlined" onClick={() => go((s) => ({ ...s, ask: undefined }))}>
+                  {t("assistant.clear")}
+                </Button>
+              )}
             </>
           }
         >
           {query.q && <p>{t("states.noResultQuery", { q: query.q })}</p>}
+          {query.ask && <p>{t("states.noResultAsk", { ask: query.ask })}</p>}
           {filterCount > 0 && <p>{t("states.noResultFilters", { count: filterCount })}</p>}
         </EmptyState>
       )}

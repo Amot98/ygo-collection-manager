@@ -117,6 +117,10 @@ const fr = {
     exampleDoubles: "doubles en français",
     exampleBanlist: "magie rapide interdite",
     exampleAtk: "atk ≥ 2500 syntoniseur",
+    exampleCheap: "prix < 1 €",
+    exampleMissing: "manquantes LOB",
+    searchCollection: "Chercher dans ma collection",
+    searchDatabase: "Chercher dans la Database",
   },
   searchHelp: {
     title: "Astuces de recherche",

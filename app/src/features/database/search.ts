@@ -13,6 +13,8 @@ const optionalInt = z.number().int().optional();
 
 export const databaseSearchSchema = z.object({
   q: z.string().optional(),
+  /** The search assistant's request (D26), apart from `q`, which stays a name search. */
+  ask: z.string().optional(),
   page: z.number().int().nonnegative().optional(),
   view: z.enum(["table", "gallery"]).optional(),
   sort: z.array(sortKey).optional(),
@@ -150,6 +152,7 @@ export function toDatabaseQuery(search: DatabaseSearch, lang: CardLanguage): Dat
   const s = consistent(search);
   return {
     q: s.q?.trim() || null,
+    ask: s.ask?.trim() || null,
     lang,
     page: s.page ?? 0,
     pageSize: DATABASE_PAGE_SIZE,

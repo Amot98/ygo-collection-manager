@@ -48,6 +48,15 @@ test.describe("screens look like they did", () => {
       await expect(page.getByText("2 résultats")).toBeVisible();
       await expect(page).toHaveScreenshot(`assistant-reading-${slug}.png`);
       await expectAccessible(page, `assistant reading ${slug}`);
+      // In the Database, what does not apply there is said and handed to the collection.
+      await page.getByRole("link", { name: /Database/ }).click();
+      await page.getByRole("button", { name: "Assistant", exact: true }).click();
+      const database = page.getByRole("dialog", { name: "Assistant de recherche" });
+      await database.getByLabel("Votre demande").fill("ultra rare LOB NM");
+      await database.getByLabel("Votre demande").press("Enter");
+      await expect(page.getByText("ne s'applique pas ici", { exact: false })).toBeVisible();
+      await expect(page).toHaveScreenshot(`assistant-database-${slug}.png`);
+      await expectAccessible(page, `assistant database ${slug}`);
     });
   }
 

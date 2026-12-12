@@ -145,6 +145,10 @@ export function CollectionPage() {
           reading={results.data?.reading}
           onAsk={(ask) => go((s) => ({ ...s, ask }))}
           examples={COLLECTION_EXAMPLES}
+          elsewhere={{
+            label: t("assistant.searchDatabase"),
+            open: () => void navigate({ to: "/database", search: { ask: query.ask ?? undefined } }),
+          }}
         />
       )}
 
@@ -233,9 +237,14 @@ export function CollectionPage() {
                     {t("assistant.clear")}
                   </Button>
                 )}
-                {query.q && (
+                {(query.q || query.ask) && (
                   <Button
-                    onClick={() => void navigate({ to: "/database", search: { q: query.q ?? undefined } })}
+                    onClick={() =>
+                      void navigate({
+                        to: "/database",
+                        search: { q: query.q ?? undefined, ask: query.ask ?? undefined },
+                      })
+                    }
                   >
                     {t("states.searchDatabase")}
                   </Button>

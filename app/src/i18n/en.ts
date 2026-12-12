@@ -112,6 +112,10 @@ const en: Messages = {
     exampleDoubles: "duplicates in French",
     exampleBanlist: "forbidden quick-play spell",
     exampleAtk: "atk ≥ 2500 tuner",
+    exampleCheap: "price < 1 €",
+    exampleMissing: "missing LOB",
+    searchCollection: "Search my collection",
+    searchDatabase: "Search the Database",
   },
   searchHelp: {
     title: "Search tips",

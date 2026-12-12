@@ -12,6 +12,42 @@ test.describe("La Database", () => {
     await expectAccessible(page, "database");
   });
 
+  test("the assistant reads a request in the Database, and hands what does not apply to the collection", async ({
+    page,
+  }) => {
+    await openApp(page, { path: "/database" });
+    const count = page.getByRole("main").getByText(/^\d+ cartes?$/);
+    await expect(count).toHaveText("24 cartes");
+    const ask = async (request: string) => {
+      const dialog = page.getByRole("dialog", { name: "Assistant de recherche" });
+      await dialog.getByLabel("Votre demande").fill(request);
+      await dialog.getByLabel("Votre demande").press("Enter");
+      await expect(dialog).toBeHidden();
+    };
+    await page.getByRole("button", { name: "Assistant", exact: true }).click();
+    await ask("magie rapide");
+    const reading = page.getByRole("region", { name: "Demande à l'assistant" });
+    await expect(reading.getByText("Type de carte : Magie")).toBeVisible();
+    await expect(count).toHaveText("2 cartes");
+    await expect(page.getByRole("searchbox")).toHaveValue("");
+    await expectAccessible(page, "database assistant");
+
+    // A set the request names lists its printings.
+    await reading.getByRole("button", { name: "Modifier" }).click();
+    await ask("ultra rare LOB");
+    await expect(reading.getByText("Set : LOB")).toBeVisible();
+    await expect(page.getByRole("article", { name: "Dragon Blanc aux Yeux Bleus" })).toContainText("LOB-001");
+
+    // What the Database cannot tell is said, and the collection can tell it.
+    await reading.getByRole("button", { name: "Modifier" }).click();
+    await ask("dark magician NM");
+    await expect(reading).toContainText("ne s'applique pas ici");
+    await reading.getByRole("button", { name: "Chercher dans ma collection" }).click();
+    const there = page.getByRole("region", { name: "Demande à l'assistant" });
+    await expect(there).toContainText("Assistant : « dark magician NM »");
+    await expect(there.getByText("État : Quasi neuve")).toBeVisible();
+  });
+
   test("a quoted name in a card text searches the Database for it", async ({ page }) => {
     await openApp(page, { path: "/database?frame=%5B%22EFFECT%22%5D" });
     const quoted = page.getByRole("button", { name: "Rechercher « Dark Magician » dans la database" });
