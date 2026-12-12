@@ -418,6 +418,45 @@ test.describe("Decks", () => {
     await expect(page.getByRole("heading", { name: "Mes decks", level: 1 })).toBeVisible();
   });
 
+  test("the list view edits the deck and shows each check", async ({ page }) => {
+    await openApp(page, { path: `/decks/${DARK_MAGICIAN}?view=list` });
+    const list = page.getByRole("list", { name: "Main deck en liste" });
+    const rows = list.getByRole("listitem");
+    const nameOf = async (row: number) =>
+      ((await rows.nth(row).getByRole("group").getAttribute("aria-label")) ?? "").replace("Actions sur ", "");
+    await expect(rows.nth(0)).toHaveText(/^3\s*Magicien Sombre$/);
+    const first = await nameOf(0);
+    const second = await nameOf(1);
+    const count = page.getByRole("region", { name: "Main deck" }).getByLabel(/^Main deck : \d+ cartes$/);
+    const before = parseInt((await count.textContent()) ?? "", 10);
+
+    // Moving the second card up; the focus stays on the row it moved.
+    const up = page.getByRole("button", { name: `Monter ${second}` });
+    await up.click();
+    await expect(rows.nth(0)).toContainText(second);
+    await expect(rows.nth(1)).toContainText(first);
+    await expect(page.getByRole("button", { name: `Descendre ${second}` })).toBeFocused();
+
+    // One copy out, then back in, then the card out of the zone.
+    await page.getByRole("button", { name: `Retirer un exemplaire de ${second}` }).click();
+    await expect(count).toHaveText(new RegExp(`^${before - 1}/`));
+    await page.getByRole("button", { name: `Ajouter un exemplaire de ${second}` }).click();
+    await expect(count).toHaveText(new RegExp(`^${before}/`));
+    await page
+      .getByRole("button", { name: new RegExp(`^Retirer (les \\d+ exemplaires de )?${second} de la zone$`) })
+      .click();
+    await expect(list).not.toContainText(second);
+    await expectAccessible(page, "deck list view");
+
+    await page.getByRole("radio", { name: "Possession" }).click();
+    await expect(list.getByText(/^\d+ manquantes?$/).first()).toBeVisible();
+    await page.screenshot({ path: "test-results/deck-list-ownership.png", fullPage: true });
+    await page.getByRole("radio", { name: "Genesys" }).click();
+    await expect(list.getByText(/ pts$/).first()).toBeVisible();
+    await expectAccessible(page, "deck list view, Genesys");
+    await page.screenshot({ path: "test-results/deck-list-genesys.png", fullPage: true });
+  });
+
   test("the Database panel is resized by its edge", async ({ page }) => {
     await openApp(page, { path: "/decks/0193a3c4-0000-7000-8000-00000000d002" });
     const handle = page.getByRole("separator", { name: "Largeur du panneau Database" });
@@ -505,7 +544,10 @@ test.describe("Decks", () => {
 
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Exporter" }).click();
-    await page.getByRole("dialog", { name: /Exporter/ }).getByRole("radio", { name: /Feuille de tournoi/ }).click();
+    await page
+      .getByRole("dialog", { name: /Exporter/ })
+      .getByRole("radio", { name: /Feuille de tournoi/ })
+      .click();
     await expect(page.getByRole("textbox", { name: "COSSY ID" })).toHaveValue("0123456789");
     await expect(page.getByRole("textbox", { name: "Prénom" })).toHaveValue("Yugi");
   });

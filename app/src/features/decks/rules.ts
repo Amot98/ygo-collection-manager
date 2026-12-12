@@ -241,3 +241,23 @@ export function zoneBreakdown(list: number[], cards: CardMap) {
 /** The zone a « S » sends a copy to: Main ↔ Side, and an Extra Deck card Extra ↔ Side. */
 export const otherZone = (card: Card, zone: Zone): Zone =>
   zone === "side" ? (card.extra ? "extra" : "main") : "side";
+
+/** A zone's cards, each once, in the order they first appear, with their quantity (the list view). */
+export function groupCopies(list: readonly number[]): [passcode: number, quantity: number][] {
+  const counts = new Map<number, number>();
+  for (const passcode of list) counts.set(passcode, (counts.get(passcode) ?? 0) + 1);
+  return [...counts];
+}
+
+/**
+ * The list view's reordering: every copy of `passcode` moved `by` cards up (negative) or down,
+ * cards counted once. The zone comes back with each card's copies together.
+ */
+export function moveGroup(list: readonly number[], passcode: number, by: number): number[] {
+  const groups = groupCopies(list);
+  const from = groups.findIndex(([p]) => p === passcode);
+  const [group] = from < 0 ? [] : groups.splice(from, 1);
+  if (!group) return [...list];
+  groups.splice(Math.max(0, Math.min(groups.length, from + by)), 0, group);
+  return groups.flatMap(([p, n]) => Array<number>(n).fill(p));
+}

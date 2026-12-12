@@ -1,10 +1,15 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
+import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import {
+  ArrowDown,
   ArrowDownUp,
+  ArrowUp,
+  Ban,
   Check,
   CircleCheck,
   Image as ImageIcon,
+  Minus,
   Plus,
   Search,
   Trash2,
@@ -13,9 +18,11 @@ import {
 } from "lucide-react";
 import { memo, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { AttributeIcon, LevelIndicator } from "@/components/domain/chips";
+import { artworkUrl } from "@/api/core";
+import { AttributeIcon, BanlistIndicator, LevelIndicator } from "@/components/domain/chips";
 import { CardThumb } from "@/components/domain/CardThumb";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import {
   listener,
   makeRoom,
@@ -28,6 +35,7 @@ import {
 import {
   countCopies,
   forbiddenInGenesys,
+  groupCopies,
   LIMITS,
   maxCopies,
   otherZone,
@@ -42,8 +50,14 @@ import type { DeckCheck, DeckView } from "@/features/decks/search";
 import { cn } from "@/lib/cn";
 
 export type ZoneActions = {
+  /** One more copy in `zone`, the deck's rules permitting. */
+  addOne: (info: DeckCardInfo, zone: Zone) => void;
   removeAt: (zone: Zone, index: number) => void;
   removeAll: (passcode: number) => void;
+  /** Every copy of `passcode` in `zone`. */
+  removeFromZone: (zone: Zone, passcode: number) => void;
+  /** The list view's reordering: the card's copies `by` cards up (negative) or down. */
+  moveGroup: (zone: Zone, passcode: number, by: number) => void;
   /** Main ↔ Side, Extra ↔ Side. */
   moveTo: (zone: Zone, index: number, to: Zone) => void;
   sort: (zone: Zone) => void;
@@ -174,7 +188,15 @@ export function ZoneSection({
         </Button>
       </div>
       {view === "list" && count > 0 ? (
-        <ZoneList list={list} cards={cards} title={title} />
+        <ZoneList
+          zone={zone}
+          list={list}
+          cards={cards}
+          check={check}
+          owned={owned}
+          title={title}
+          actions={actions}
+        />
       ) : count === 0 ? (
         <p className="flex h-deck-tile-h items-center justify-center rounded-md border border-dashed border-border text-body text-fg-secondary">
           {t("decks.zone.dropHere")}
@@ -550,22 +572,193 @@ function MenuButton({
   );
 }
 
-/** The list view: each card once, with its quantity, in the order it first appears. */
-function ZoneList({ list, cards, title }: { list: number[]; cards: CardMap; title: string }) {
+/**
+ * The list view: each card once, with its quantity, in the order it first appears. A row adds or
+ * removes a copy, moves the card up or down, takes it out of the zone; hovering its name shows
+ * the artwork. Each check writes its state on the row: banlist, Genesys points, copies missing.
+ */
+function ZoneList({
+  zone,
+  list,
+  cards,
+  check,
+  owned,
+  title,
+  actions,
+}: {
+  zone: Zone;
+  list: number[];
+  cards: CardMap;
+  check: DeckCheck;
+  owned: boolean[];
+  title: string;
+  actions: ZoneActions;
+}) {
   const { t } = useTranslation();
-  const counts = new Map<number, number>();
-  for (const passcode of list) counts.set(passcode, (counts.get(passcode) ?? 0) + 1);
+  const groups = groupCopies(list);
+  const missing = new Map<number, number>();
+  list.forEach((p, i) => {
+    if (!owned[i]) missing.set(p, (missing.get(p) ?? 0) + 1);
+  });
+  // A moved row keeps the focus on the button that moved it (on the other one at an end).
+  const root = useRef<HTMLUListElement>(null);
+  const moved = useRef<{ passcode: number; dir: "up" | "down" } | null>(null);
+  useLayoutEffect(() => {
+    const last = moved.current;
+    if (!last) return;
+    moved.current = null;
+    const row = root.current?.querySelector(`[data-row="${last.passcode}"]`);
+    const other = last.dir === "up" ? "down" : "up";
+    const button =
+      row?.querySelector<HTMLButtonElement>(`[data-move="${last.dir}"]:not(:disabled)`) ??
+      row?.querySelector<HTMLButtonElement>(`[data-move="${other}"]:not(:disabled)`);
+    button?.focus();
+  }, [list]);
+
   return (
-    <ul aria-label={t("decks.builder.listTitle", { zone: title })} className="flex flex-col">
-      {[...counts].map(([passcode, quantity]) => (
-        <li
-          key={passcode}
-          className="flex items-baseline gap-3 border-b border-border py-1.5 last:border-b-0"
-        >
-          <span className="w-6 shrink-0 text-right font-mono text-body-strong tabular-nums">{quantity}</span>
-          <span className="min-w-0 truncate text-body">{cards.get(passcode)?.card.name ?? passcode}</span>
-        </li>
-      ))}
+    <ul ref={root} aria-label={t("decks.builder.listTitle", { zone: title })} className="flex flex-col">
+      {groups.map(([passcode, quantity], row) => {
+        const info = cards.get(passcode);
+        const name = info?.card.name ?? String(passcode);
+        const lacking = check === "ownership" ? (missing.get(passcode) ?? 0) : 0;
+        const forbidden = check === "genesys" && info != null && forbiddenInGenesys(info.card);
+        const points = check === "genesys" && info && !forbidden ? info.card.genesysPoints : 0;
+        const move = (dir: "up" | "down") => {
+          actions.moveGroup(zone, passcode, dir === "up" ? -1 : 1);
+          moved.current = { passcode, dir };
+        };
+        return (
+          <li
+            key={passcode}
+            data-row={passcode}
+            className="group flex min-h-control-md items-center gap-3 border-b border-border px-1 last:border-b-0 hover:bg-surface-hover"
+          >
+            <span className="w-6 shrink-0 text-right font-mono text-body-strong tabular-nums">
+              {quantity}
+            </span>
+            <CardName passcode={passcode} name={name} />
+            <span className="flex shrink-0 items-center gap-3">
+              {check === "normal" && info && <BanlistIndicator limit={info.card.limit} />}
+              {forbidden && (
+                <RowState tone="error" icon={<Ban aria-hidden className="size-3.5" />}>
+                  {t("decks.tile.forbiddenBand")}
+                </RowState>
+              )}
+              {points > 0 && (
+                <span className="rounded-full border border-accent px-2 font-mono text-caption text-accent-text tabular-nums">
+                  {quantity > 1
+                    ? t("decks.row.pointsMany", { points, count: quantity, total: points * quantity })
+                    : t("decks.row.points", { points })}
+                </span>
+              )}
+              {check === "ownership" &&
+                (lacking > 0 ? (
+                  <RowState tone="error" icon={<TriangleAlert aria-hidden className="size-3.5" />}>
+                    {t("decks.row.missing", { count: lacking })}
+                  </RowState>
+                ) : (
+                  <RowState tone="success" icon={<Check aria-hidden className="size-3.5" />}>
+                    {t("decks.tile.owned")}
+                  </RowState>
+                ))}
+            </span>
+            <span
+              role="group"
+              aria-label={t("decks.row.actions", { name })}
+              className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
+            >
+              {info && (
+                <IconButton
+                  size="sm"
+                  label={t("decks.row.addOne", { name })}
+                  onClick={() => actions.addOne(info, zone)}
+                >
+                  <Plus aria-hidden className="size-4" />
+                </IconButton>
+              )}
+              <IconButton
+                size="sm"
+                label={t("decks.row.removeOne", { name })}
+                onClick={() => actions.removeAt(zone, list.lastIndexOf(passcode))}
+              >
+                <Minus aria-hidden className="size-4" />
+              </IconButton>
+              <IconButton
+                size="sm"
+                data-move="up"
+                label={t("decks.row.up", { name })}
+                disabled={row === 0}
+                onClick={() => move("up")}
+              >
+                <ArrowUp aria-hidden className="size-4" />
+              </IconButton>
+              <IconButton
+                size="sm"
+                data-move="down"
+                label={t("decks.row.down", { name })}
+                disabled={row === groups.length - 1}
+                onClick={() => move("down")}
+              >
+                <ArrowDown aria-hidden className="size-4" />
+              </IconButton>
+              <IconButton
+                size="sm"
+                label={t("decks.row.removeAll", { name, count: quantity })}
+                onClick={() => actions.removeFromZone(zone, passcode)}
+                className="hover:text-error"
+              >
+                <Trash2 aria-hidden className="size-4" />
+              </IconButton>
+            </span>
+          </li>
+        );
+      })}
     </ul>
+  );
+}
+
+/** A card's name in the list; hovering it shows the artwork large beside it (a visual aid only). */
+function CardName({ passcode, name }: { passcode: number; name: string }) {
+  const src = artworkUrl(passcode);
+  const text = <span className="min-w-0 flex-1 truncate text-body">{name}</span>;
+  if (!src) return text;
+  return (
+    <TooltipPrimitive.Root delayDuration={200} disableHoverableContent>
+      <TooltipPrimitive.Trigger asChild>{text}</TooltipPrimitive.Trigger>
+      <TooltipPrimitive.Portal>
+        <TooltipPrimitive.Content
+          side="right"
+          align="start"
+          sideOffset={12}
+          collisionPadding={16}
+          aria-hidden
+          className="pointer-events-none z-50 w-card-zoom overflow-hidden rounded-md border border-border bg-surface-elevated shadow-e3"
+        >
+          <img src={src} alt="" className="block aspect-[59/86] w-full object-cover" />
+        </TooltipPrimitive.Content>
+      </TooltipPrimitive.Portal>
+    </TooltipPrimitive.Root>
+  );
+}
+
+function RowState({
+  tone,
+  icon,
+  children,
+}: {
+  tone: "error" | "success";
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 text-caption font-semibold",
+        tone === "error" ? "text-error" : "text-success",
+      )}
+    >
+      {icon}
+      {children}
+    </span>
   );
 }

@@ -4,7 +4,9 @@ import {
   allocateOwnership,
   canAdd,
   genesysReport,
+  groupCopies,
   maxCopies,
+  moveGroup,
   sortZone,
   validateDeck,
   type CardMap,
@@ -254,5 +256,26 @@ describe("formats", () => {
       info(card(4, { level: 7, name: "D" })),
     );
     expect(sortZone([1, 2, 3, 4], cards)).toEqual([4, 3, 2, 1]);
+  });
+});
+
+describe("the list view's order", () => {
+  it("groups each card's copies in the order they first appear", () => {
+    expect(groupCopies([1, 2, 1, 3, 2, 1])).toEqual([
+      [1, 3],
+      [2, 2],
+      [3, 1],
+    ]);
+  });
+
+  it("moves every copy of a card up or down, its copies together", () => {
+    expect(moveGroup([1, 2, 1, 3], 3, -1)).toEqual([1, 1, 3, 2]);
+    expect(moveGroup([1, 2, 1, 3], 1, 1)).toEqual([2, 1, 1, 3]);
+  });
+
+  it("stays within the zone and ignores a card it does not hold", () => {
+    expect(moveGroup([1, 2], 1, -1)).toEqual([1, 2]);
+    expect(moveGroup([1, 2], 2, 5)).toEqual([1, 2]);
+    expect(moveGroup([1, 2], 9, 1)).toEqual([1, 2]);
   });
 });

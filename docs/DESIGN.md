@@ -308,8 +308,11 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   l'en-tête. En-tête : nom (renommé en place : Entrée garde, Échap renonce), « Deck valide » ou « n problèmes ▾ »
   (la liste en popover), « Modifications non enregistrées » / « Enregistré », Importer, Exporter,
   Dupliquer, ⋯ (Renommer, Supprimer), **Enregistrer** (Ctrl S, désactivé sans changement) ; format,
-  date de la banlist, « Cartes / Liste » (une tuile par exemplaire, ou par zone la quantité et le
-  nom de chaque carte) et « Vérifier : Normal / Possession / Genesys ». Bandeau : composition (trois
+  date de la banlist, « Cartes / Liste » (une tuile par exemplaire, ou par zone une ligne par carte :
+  quantité, nom — l'illustration en grand à son survol —, l'état de la vérification — banlist,
+  points Genesys `p × n = total pts` ou « Interdite », « n manquantes » ou « possédée » — et, au
+  survol ou au focus, + / − un exemplaire, Monter / Descendre — les exemplaires de la carte
+  regroupés —, Retirer de la zone) et « Vérifier : Normal / Possession / Genesys ». Bandeau : composition (trois
   jauges, marque à 40 sur le Main, couleur selon l'état), possession, valeur (en or) remplacée par
   les points Genesys pendant cette vérification. Zones Main / Extra / Side : compteur `42 / 40–60`,
   répartition, « Trier » (type, niveau, nom), une tuile 74×108 par exemplaire, cadre pointillé

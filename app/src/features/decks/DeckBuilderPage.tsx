@@ -64,6 +64,7 @@ import {
   canAdd,
   emptyLists,
   genesysReport,
+  moveGroup,
   sortZone,
   validateDeck,
   valueCents,
@@ -257,8 +258,17 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
 
   const zoneActions: ZoneActions = useMemo(
     () => ({
+      addOne: (info, zone) => add(info, zone),
       removeAt: (zone, index) => apply(removeAt(zone, index)),
       removeAll: (passcode) => apply(removeAll(passcode)),
+      removeFromZone: (zone, passcode) =>
+        apply(
+          replaceZone(
+            zone,
+            lists[zone].filter((p) => p !== passcode),
+          ),
+        ),
+      moveGroup: (zone, passcode, by) => apply(replaceZone(zone, moveGroup(lists[zone], passcode, by))),
       moveTo: (zone, index, to) => {
         const passcode = lists[zone][index];
         const info = passcode === undefined ? undefined : cards.get(passcode);
@@ -273,7 +283,7 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
         openCardForm({ mode: "add", passcode: card.passcode, name: card.name, archetype: card.archetype }),
       setCover: (passcode) => apply(setCover(passcode)),
     }),
-    [apply, lists, cards, refuse, t, setSearch, openCardForm],
+    [apply, add, lists, cards, refuse, t, setSearch, openCardForm],
   );
 
   // ── saving ────────────────────────────────────────────────────────────────────────────────
