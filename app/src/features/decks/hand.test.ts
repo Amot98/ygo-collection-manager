@@ -19,38 +19,76 @@ describe("choose", () => {
   });
 });
 
+/** A Main Deck of `size` cards: `copies` of each passcode given, the rest of passcode 1. */
+function deck(size: number, copies: Record<number, number>): number[] {
+  const named = Object.entries(copies).flatMap(([p, n]) => Array<number>(n).fill(Number(p)));
+  return [...Array<number>(size - named.length).fill(1), ...named];
+}
+const atLeast = (cards: number[], count: number) => ({ cards, bound: "atLeast" as const, count });
+const atMost = (cards: number[], count: number) => ({ cards, bound: "atMost" as const, count });
+
 describe("handOdds", () => {
   it("gives the classic odds of opening a 3-of in 40 cards", () => {
     // 1 − C(37,5)/C(40,5)
-    expect(handOdds(40, 5, [{ copies: 3, min: 1 }])).toBeCloseTo(1 - 435_897 / 658_008, 10);
-    expect(handOdds(40, 5, [{ copies: 3, min: 1 }])).toBeCloseTo(0.3376, 4);
-    expect(handOdds(40, 6, [{ copies: 3, min: 1 }])).toBeCloseTo(1 - 2_324_784 / 3_838_380, 10);
+    const main = deck(40, { 7: 3 });
+    expect(handOdds(main, 5, [atLeast([7], 1)])).toBeCloseTo(1 - 435_897 / 658_008, 10);
+    expect(handOdds(main, 5, [atLeast([7], 1)])).toBeCloseTo(0.3376, 4);
+    expect(handOdds(main, 6, [atLeast([7], 1)])).toBeCloseTo(1 - 2_324_784 / 3_838_380, 10);
   });
 
   it("counts at least two copies", () => {
     // (C(3,2)·C(37,3) + C(3,3)·C(37,2)) / C(40,5)
-    expect(handOdds(40, 5, [{ copies: 3, min: 2 }])).toBeCloseTo((3 * 7_770 + 666) / 658_008, 10);
+    expect(handOdds(deck(40, { 7: 3 }), 5, [atLeast([7], 2)])).toBeCloseTo((3 * 7_770 + 666) / 658_008, 10);
+  });
+
+  it("counts at most so many copies as the rest of at least one more", () => {
+    const main = deck(40, { 7: 3, 8: 6 });
+    for (const count of [0, 1, 2]) {
+      const most = handOdds(main, 5, [atMost([7, 8], count)]) ?? Number.NaN;
+      const more = handOdds(main, 5, [atLeast([7, 8], count + 1)]) ?? Number.NaN;
+      expect(most + more).toBeCloseTo(1, 12);
+    }
+    // None of 9 cards: C(31,5)/C(40,5).
+    expect(handOdds(main, 5, [atMost([7, 8], 0)])).toBeCloseTo(choose(31, 5) / choose(40, 5), 12);
   });
 
   it("is 0 when the group cannot reach its minimum, 1 for no condition", () => {
-    expect(handOdds(40, 5, [{ copies: 1, min: 2 }])).toBe(0);
-    expect(handOdds(40, 5, [{ copies: 0, min: 1 }])).toBe(0);
-    expect(handOdds(40, 5, [])).toBe(1);
+    expect(handOdds(deck(40, { 7: 1 }), 5, [atLeast([7], 2)])).toBe(0);
+    expect(handOdds(deck(40, {}), 5, [atLeast([7], 1)])).toBe(0);
+    expect(handOdds(deck(40, { 7: 3 }), 5, [atMost([7], 3)])).toBe(1);
+    expect(handOdds(deck(40, {}), 5, [])).toBe(1);
   });
 
   it("combines disjoint groups exactly", () => {
-    const a = { copies: 9, min: 1 };
-    const b = { copies: 9, min: 1 };
-    const both = handOdds(40, 5, [a, b]) ?? Number.NaN;
+    const main = deck(40, { 7: 9, 8: 9 });
+    const both = handOdds(main, 5, [atLeast([7], 1), atLeast([8], 1)]) ?? Number.NaN;
     // Inclusion–exclusion: P(A ∩ B) = 1 − P(¬A) − P(¬B) + P(¬A ∩ ¬B).
     const none = (k: number) => choose(40 - k, 5) / choose(40, 5);
     expect(both).toBeCloseTo(1 - 2 * none(9) + none(18), 12);
-    expect(both).toBeLessThan(handOdds(40, 5, [a]) ?? Number.NaN);
+    expect(both).toBeLessThan(handOdds(main, 5, [atLeast([7], 1)]) ?? Number.NaN);
+  });
+
+  it("counts a card shared by two groups for each of them", () => {
+    const main = deck(40, { 7: 3, 8: 3, 9: 3 });
+    // Starters 7 and 8, extenders 8 and 9: a hand with an 8 alone meets both.
+    const shared = handOdds(main, 5, [atLeast([7, 8], 1), atLeast([8, 9], 1)]) ?? Number.NaN;
+    // P(7 or 8) and P(8 or 9) = 1 − P(no 7, no 8) − P(no 8, no 9) + P(no 7, no 8, no 9).
+    const without = (k: number) => choose(40 - k, 5) / choose(40, 5);
+    expect(shared).toBeCloseTo(1 - 2 * without(6) + without(9), 12);
+    // The same group twice is that group.
+    expect(handOdds(main, 5, [atLeast([7], 1), atLeast([7], 1)])).toBeCloseTo(
+      handOdds(main, 5, [atLeast([7], 1)]) ?? Number.NaN,
+      12,
+    );
+    // A starter, but no more than one brick, the brick being one of the starters.
+    const odds = handOdds(main, 5, [atLeast([7, 8], 1), atMost([8], 0)]) ?? Number.NaN;
+    expect(odds).toBeCloseTo(without(3) - without(6), 12);
   });
 
   it("draws a deck smaller than the hand whole, and has nothing to say about an empty one", () => {
-    expect(handOdds(3, 5, [{ copies: 2, min: 2 }])).toBe(1);
-    expect(handOdds(0, 5, [{ copies: 0, min: 1 }])).toBeNull();
+    expect(handOdds([7, 7, 1], 5, [atLeast([7], 2)])).toBe(1);
+    expect(handOdds([7, 7, 1], 5, [atMost([7], 1)])).toBe(0);
+    expect(handOdds([], 5, [atLeast([7], 1)])).toBeNull();
   });
 });
 
@@ -60,8 +98,8 @@ describe("handReport", () => {
     const report = handReport(
       5,
       [
-        { name: "Starters", cards: [7, 99], min: 1 },
-        { name: "Rest", cards: [1], min: 1 },
+        { name: "Starters", ...atLeast([7, 99], 1) },
+        { name: "Rest", ...atLeast([1], 1) },
       ],
       main,
     );
@@ -73,7 +111,7 @@ describe("handReport", () => {
   });
 
   it("has no combined odds for one group", () => {
-    const report = handReport(6, [{ name: "A", cards: [1], min: 1 }], [1, 2]);
+    const report = handReport(6, [{ name: "A", ...atLeast([1], 1) }], [1, 2]);
     expect(report.together).toBeNull();
   });
 });
@@ -99,14 +137,16 @@ describe("shuffle", () => {
 });
 
 describe("handGroupsIn", () => {
-  it("counts each group's cards in a hand against its minimum", () => {
+  it("counts each group's cards in a hand against its condition", () => {
     const groups = [
-      { name: "A", cards: [1, 2], min: 2 },
-      { name: "B", cards: [3], min: 1 },
+      { name: "A", ...atLeast([1, 2], 2) },
+      { name: "B", ...atLeast([3], 1) },
+      { name: "C", ...atMost([2, 9], 1) },
     ];
-    const [a, b] = handGroupsIn([1, 2, 9, 9, 9], groups);
+    const [a, b, c] = handGroupsIn([1, 2, 9, 9, 9], groups);
     expect(a).toMatchObject({ drawn: 2, met: true });
     expect(b).toMatchObject({ drawn: 0, met: false });
+    expect(c).toMatchObject({ drawn: 4, met: false });
   });
 });
 
@@ -130,8 +170,9 @@ describe("simulateHands", () => {
   it("comes close to the exact odds over 10 000 hands", () => {
     const main = [...Array(34).fill(1), 7, 7, 7, 8, 8, 8];
     const groups = [
-      { name: "A", cards: [7], min: 1 },
-      { name: "B", cards: [8], min: 1 },
+      { name: "A", ...atLeast([7], 1) },
+      { name: "B", ...atLeast([7, 8], 1) },
+      { name: "C", ...atMost([8], 0) },
     ];
     const report = simulationReport(simulateHands(main, 5, 10_000, seeded(4)), groups, main);
     expect(report.together).not.toBeNull();
@@ -150,7 +191,7 @@ describe("simulateHands", () => {
     const simulation = simulateHands(main, 5, 50, seeded(5));
     const none = simulationReport(simulation, [], main);
     expect(none.together).toBeNull();
-    const all = simulationReport(simulation, [{ name: "All", cards: [1, 2, 3, 4, 5], min: 3 }], main);
+    const all = simulationReport(simulation, [{ name: "All", ...atLeast([1, 2, 3, 4, 5], 3) }], main);
     expect(all.groups[0]?.simulated).toBe(1);
   });
 });

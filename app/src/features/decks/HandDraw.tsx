@@ -6,6 +6,7 @@ import { CardThumb } from "@/components/domain/CardThumb";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import {
+  conditionLabel,
   DRAW_SIZE,
   handGroupsIn,
   shuffle,
@@ -119,10 +120,10 @@ export function HandDraw({
                         className={cn("size-4", met ? "text-success" : "text-fg-secondary")}
                       />
                       <span>
-                        {t(met ? "decks.hand.groupMet" : "decks.hand.groupMissed", {
+                        {t(`decks.hand.${met ? "groupMet" : "groupMissed"}.${group.bound}`, {
                           name: nameOfGroup(group, index),
                           drawn,
-                          min: group.min,
+                          condition: conditionLabel(t, group),
                         })}
                       </span>
                     </li>
@@ -175,7 +176,7 @@ export function HandDraw({
                   ...report.groups.map(({ group, copies, simulated, exact }, index) => ({
                     key: `g${index}`,
                     name: nameOfGroup(group, index),
-                    detail: t("decks.hand.minOption", { count: group.min }),
+                    detail: conditionLabel(t, group),
                     copies,
                     simulated,
                     exact,

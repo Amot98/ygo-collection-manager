@@ -15,6 +15,14 @@ export function readDraft(id: string | null): Snapshot | null {
     if (value && value.cover === undefined) value.cover = null;
     // A draft from before the opening hand's groups has none.
     if (value && value.handGroups === undefined) value.handGroups = [];
+    // A draft from before « at most » kept a minimum.
+    if (Array.isArray(value?.handGroups))
+      value.handGroups = value.handGroups.map((g) => {
+        const old = g as typeof g & { min?: unknown };
+        if (g?.bound !== undefined || !Number.isInteger(old?.min)) return g;
+        const { min, ...rest } = old;
+        return { ...rest, bound: "atLeast", count: min as number };
+      });
     if (
       typeof value?.name !== "string" ||
       (value.cover !== null && !Number.isInteger(value.cover)) ||
@@ -22,7 +30,13 @@ export function readDraft(id: string | null): Snapshot | null {
       !list(value.lists?.extra) ||
       !list(value.lists?.side) ||
       !Array.isArray(value.handGroups) ||
-      !value.handGroups.every((g) => typeof g?.name === "string" && Number.isInteger(g.min) && list(g.cards))
+      !value.handGroups.every(
+        (g) =>
+          typeof g?.name === "string" &&
+          (g.bound === "atLeast" || g.bound === "atMost") &&
+          Number.isInteger(g.count) &&
+          list(g.cards),
+      )
     )
       return null;
     return value;

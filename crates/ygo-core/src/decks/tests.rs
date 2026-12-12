@@ -5,7 +5,7 @@ use crate::collection::model::UpsertCard;
 use crate::database::model::CardRow;
 use crate::database::store;
 use crate::decks::rules::DeckIssue;
-use crate::decks::{self, DeckInput, DeckOwned, HandGroup};
+use crate::decks::{self, DeckInput, DeckOwned, HandBound, HandGroup};
 use crate::error::ErrorCode;
 use crate::settings::CardLanguage;
 use crate::vocabulary::{CollectionRarity, Condition, Frame, Language};
@@ -71,11 +71,21 @@ fn input(name: &str, main: Vec<u32>, extra: Vec<u32>, side: Vec<u32>) -> DeckInp
     }
 }
 
+/// A group of the opening hand asking for at least `min` of its cards.
 fn group(name: &str, min: u8, cards: Vec<u32>) -> HandGroup {
     HandGroup {
         name: name.into(),
-        min,
+        bound: HandBound::AtLeast,
+        count: min,
         cards,
+    }
+}
+
+/// A group of the opening hand asking for at most `max` of its cards.
+fn at_most(name: &str, max: u8, cards: Vec<u32>) -> HandGroup {
+    HandGroup {
+        bound: HandBound::AtMost,
+        ..group(name, max, cards)
     }
 }
 
@@ -334,6 +344,7 @@ fn the_opening_hand_groups_are_saved_with_the_deck_replaced_and_copied() {
             hand_groups: vec![
                 group("  Starters ", 2, vec![MONSTER]),
                 group("", 1, vec![SPELL]),
+                at_most("Briques", 0, vec![SPELL, MONSTER]),
             ],
             ..input("Mains", main.clone(), vec![XYZ], vec![])
         },
@@ -343,7 +354,8 @@ fn the_opening_hand_groups_are_saved_with_the_deck_replaced_and_copied() {
         deck.hand_groups,
         vec![
             group("Starters", 2, vec![MONSTER]),
-            group("", 1, vec![SPELL])
+            group("", 1, vec![SPELL]),
+            at_most("Briques", 0, vec![SPELL, MONSTER]),
         ]
     );
     assert_eq!(
@@ -392,16 +404,16 @@ fn the_opening_hand_groups_are_saved_with_the_deck_replaced_and_copied() {
 }
 
 #[test]
-fn opening_hand_groups_hold_main_deck_cards_once() {
+fn opening_hand_groups_hold_main_deck_cards_once_each() {
     let (_dir, core) = core();
     let error = decks::create(
         core.db(),
         DeckInput {
             hand_groups: vec![
                 group(&"x".repeat(41), 0, vec![MONSTER, XYZ]),
-                group("B", 4, vec![MONSTER]),
-                group("C", 1, vec![]),
-                group("D", 1, vec![]),
+                group("B", 4, vec![MONSTER, MONSTER]),
+                at_most("C", 0, vec![MONSTER]),
+                at_most("D", 4, vec![]),
                 group("E", 1, vec![]),
             ],
             ..input("Refusé", vec![MONSTER], vec![XYZ], vec![])
@@ -419,10 +431,11 @@ fn opening_hand_groups_hold_main_deck_cards_once() {
         vec![
             ("handGroups", "too_many"),
             ("handGroups[0].name", "too_long"),
-            ("handGroups[0].min", "invalid"),
+            ("handGroups[0].count", "invalid"),
             ("handGroups[0].cards[1]", "not_in_main"),
-            ("handGroups[1].min", "invalid"),
-            ("handGroups[1].cards[0]", "duplicate"),
+            ("handGroups[1].count", "invalid"),
+            ("handGroups[1].cards[1]", "duplicate"),
+            ("handGroups[3].count", "invalid"),
         ]
     );
 }

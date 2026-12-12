@@ -1,0 +1,27 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { readDraft } from "@/features/decks/drafts";
+
+const lists = { main: [1, 2], extra: [], side: [] };
+
+describe("readDraft", () => {
+  afterEach(() => sessionStorage.clear());
+
+  it("reads a group kept before « at most » as « at least » its minimum", () => {
+    sessionStorage.setItem(
+      "ygo.deck.draft.d",
+      JSON.stringify({ name: "Deck", cover: null, lists, handGroups: [{ name: "S", min: 2, cards: [1] }] }),
+    );
+    expect(readDraft("d")?.handGroups).toEqual([{ name: "S", bound: "atLeast", count: 2, cards: [1] }]);
+  });
+
+  it("keeps an « at most » group and refuses an unknown bound", () => {
+    const group = { name: "B", bound: "atMost", count: 0, cards: [1, 2] };
+    sessionStorage.setItem("ygo.deck.draft.d", JSON.stringify({ name: "Deck", cover: null, lists, handGroups: [group] }));
+    expect(readDraft("d")?.handGroups).toEqual([group]);
+    sessionStorage.setItem(
+      "ygo.deck.draft.d",
+      JSON.stringify({ name: "Deck", cover: null, lists, handGroups: [{ ...group, bound: "exactly" }] }),
+    );
+    expect(readDraft("d")).toBeNull();
+  });
+});

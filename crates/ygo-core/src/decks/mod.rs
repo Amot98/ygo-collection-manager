@@ -34,8 +34,8 @@ pub const NAME_MAX: usize = 64;
 /// Groups of the opening hand a deck may keep, and the length of a group's name.
 pub const HAND_GROUPS_MAX: usize = 4;
 pub const HAND_GROUP_NAME_MAX: usize = 40;
-/// The minimum to draw of a group: at least 1, 2 or 3 of its cards.
-pub const HAND_MIN_MAX: u8 = 3;
+/// The most a group's bound may name: at least 1 to 3 of its cards, at most 0 to 3.
+pub const HAND_COUNT_MAX: u8 = 3;
 /// Passcodes one [`deck_cards`] call may ask for.
 pub const CARDS_MAX: usize = 500;
 
@@ -67,16 +67,52 @@ impl DeckZone {
     }
 }
 
-/// A group of the opening hand: Main Deck cards the player names (starters, hand traps…) and how
-/// many of them to draw at least. The window works out the odds; the core keeps the groups.
+/// Whether a group of the opening hand asks for at least or at most `count` of its cards.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum HandBound {
+    AtLeast,
+    AtMost,
+}
+
+impl HandBound {
+    fn stored(self) -> &'static str {
+        match self {
+            Self::AtLeast => "AT_LEAST",
+            Self::AtMost => "AT_MOST",
+        }
+    }
+
+    fn from_stored(text: &str) -> Self {
+        if text == "AT_MOST" {
+            Self::AtMost
+        } else {
+            Self::AtLeast
+        }
+    }
+
+    /// At least 1 to 3; at most 0 (none of the group's cards) to 3.
+    fn allows(self, count: u8) -> bool {
+        let least = match self {
+            Self::AtLeast => 1,
+            Self::AtMost => 0,
+        };
+        (least..=HAND_COUNT_MAX).contains(&count)
+    }
+}
+
+/// A group of the opening hand: Main Deck cards the player names (starters, hand traps, bricks…)
+/// and how many of them to draw, at least or at most. A card may be in several groups. The window
+/// works out the odds; the core keeps the groups.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct HandGroup {
     /// 0–40 characters once trimmed; empty: the window names it « Groupe n ».
     pub name: String,
-    /// 1–3.
-    pub min: u8,
-    /// Passcodes of the Main Deck, each once, in no group but this one.
+    pub bound: HandBound,
+    /// At least: 1–3; at most: 0–3.
+    pub count: u8,
+    /// Passcodes of the Main Deck, each once in the group; other groups may hold them too.
     pub cards: Vec<u32>,
 }
 
@@ -508,12 +544,14 @@ fn write_lists(tx: &Transaction<'_>, id: &str, input: &DeckInput) -> AppResult<(
 fn hand_groups(conn: &Connection, id: &str) -> AppResult<Vec<HandGroup>> {
     let mut groups = conn
         .prepare_cached(
-            "select name, min_count from deck_hand_groups where deck_id = ?1 order by position",
+            "select name, bound, bound_count from deck_hand_groups where deck_id = ?1
+             order by position",
         )?
         .query_map([id], |row| {
             Ok(HandGroup {
                 name: row.get(0)?,
-                min: row.get(1)?,
+                bound: HandBound::from_stored(&row.get::<_, String>(1)?),
+                count: row.get(2)?,
                 cards: Vec::new(),
             })
         })?
@@ -536,14 +574,21 @@ fn hand_groups(conn: &Connection, id: &str) -> AppResult<Vec<HandGroup>> {
 
 fn write_hand(tx: &Transaction<'_>, id: &str, groups: &[HandGroup]) -> AppResult<()> {
     let mut group_insert = tx.prepare_cached(
-        "insert into deck_hand_groups (deck_id, position, name, min_count) values (?1, ?2, ?3, ?4)",
+        "insert into deck_hand_groups (deck_id, position, name, bound, bound_count)
+         values (?1, ?2, ?3, ?4, ?5)",
     )?;
     let mut card_insert = tx.prepare_cached(
         "insert into deck_hand_cards (deck_id, group_position, position, passcode)
          values (?1, ?2, ?3, ?4)",
     )?;
     for (g, group) in groups.iter().enumerate() {
-        group_insert.execute(params![id, g as u32, group.name, group.min])?;
+        group_insert.execute(params![
+            id,
+            g as u32,
+            group.name,
+            group.bound.stored(),
+            group.count
+        ])?;
         for (position, passcode) in group.cards.iter().enumerate() {
             card_insert.execute(params![id, g as u32, position as u32, passcode])?;
         }
@@ -611,16 +656,16 @@ fn validated(conn: &Connection, mut input: DeckInput) -> AppResult<DeckInput> {
     }
 }
 
-/// The opening hand's groups: at most four, a name of 40 characters at most, a minimum of 1 to 3,
-/// cards of the Main Deck each in one group only.
+/// The opening hand's groups: at most four, a name of 40 characters at most, at least 1 to 3 or at
+/// most 0 to 3 cards, cards of the Main Deck each once in a group (several groups may share one).
 fn validate_hand(input: &mut DeckInput, errors: &mut Vec<FieldError>) {
     if input.hand_groups.len() > HAND_GROUPS_MAX {
         errors.push(
             FieldError::new("handGroups", "too_many").with_value(HAND_GROUPS_MAX.to_string()),
         );
     }
-    let mut seen = std::collections::HashSet::new();
     for (g, group) in input.hand_groups.iter_mut().enumerate() {
+        let mut seen = std::collections::HashSet::new();
         group.name = group.name.trim().to_owned();
         if group.name.chars().count() > HAND_GROUP_NAME_MAX {
             errors.push(
@@ -628,10 +673,10 @@ fn validate_hand(input: &mut DeckInput, errors: &mut Vec<FieldError>) {
                     .with_value(HAND_GROUP_NAME_MAX.to_string()),
             );
         }
-        if !(1..=HAND_MIN_MAX).contains(&group.min) {
+        if !group.bound.allows(group.count) {
             errors.push(
-                FieldError::new(format!("handGroups[{g}].min"), "invalid")
-                    .with_value(group.min.to_string()),
+                FieldError::new(format!("handGroups[{g}].count"), "invalid")
+                    .with_value(group.count.to_string()),
             );
         }
         for (i, &passcode) in group.cards.iter().enumerate() {

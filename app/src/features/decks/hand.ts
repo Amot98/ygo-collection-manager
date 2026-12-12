@@ -1,19 +1,45 @@
 /**
- * The opening hand: how likely a hand of 5 (going first) or 6 (going second) holds at least so many
- * cards of each group the player names — starters, hand traps. Exact hypergeometric odds over the
- * Main Deck as it is in the editor; a card belongs to one group at most, so groups are disjoint.
+ * The opening hand: how likely a hand of 5 (going first) or 6 (going second) holds at least, or at
+ * most, so many cards of each group the player names — starters, hand traps, bricks. Exact
+ * multivariate hypergeometric odds over the Main Deck as it is in the editor; a card may be in
+ * several groups, and then counts for each of them.
  *
  * The groups are saved with the deck (`handGroups`); going first or second is a way of reading
  * them, kept in this window's storage for every deck, like the panel's width.
  */
-import type { HandGroup } from "@/bindings";
+import type { TFunction } from "i18next";
+import type { HandBound, HandGroup } from "@/bindings";
 
 export const HAND_SIZES = [5, 6] as const;
 export type HandSize = (typeof HAND_SIZES)[number];
 /** As the core refuses beyond them (`crates/ygo-core/src/decks`). */
 export const MAX_GROUPS = 4;
-export const MAX_MIN = 3;
+export const MAX_COUNT = 3;
 export const GROUP_NAME_MAX = 40;
+
+/** What a group asks of a hand: at least 1 to 3 of its cards, or at most 0 to 3. */
+export type HandCondition = Pick<HandGroup, "bound" | "count">;
+
+/** Every condition a group may set, in the order they are offered. */
+export const CONDITIONS: readonly HandCondition[] = [
+  ...Array.from({ length: MAX_COUNT }, (_, i) => ({ bound: "atLeast" as HandBound, count: i + 1 })),
+  ...Array.from({ length: MAX_COUNT + 1 }, (_, i) => ({ bound: "atMost" as HandBound, count: i })),
+];
+
+/** « au moins 2 », « au plus 1 », « aucune ». */
+export const conditionLabel = (t: TFunction, { bound, count }: HandCondition): string =>
+  bound === "atMost" && count === 0 ? t("decks.hand.none") : t(`decks.hand.${bound}`, { count });
+
+/** A condition as one value of a select, and back. */
+export const conditionValue = ({ bound, count }: HandCondition) => `${bound}:${count}`;
+export const conditionOf = (value: string): HandCondition => {
+  const [bound, count] = value.split(":");
+  return { bound: bound === "atMost" ? "atMost" : "atLeast", count: Number(count) };
+};
+
+/** Whether `drawn` cards of a group meet its condition. */
+export const meets = (drawn: number, { bound, count }: HandCondition) =>
+  bound === "atLeast" ? drawn >= count : drawn <= count;
 
 /** n choose k, exact as long as it stays under 2^53 (C(60, 6) is about 5·10^7). */
 export function choose(n: number, k: number): number {
@@ -25,33 +51,49 @@ export function choose(n: number, k: number): number {
 }
 
 /**
- * The probability that a hand of `draw` cards from a deck of `deckSize` holds, for every group, at
- * least `min` of its `copies`. Groups are disjoint; the rest of the deck is everything else. A deck
- * smaller than the hand draws it whole. `null` for an empty deck.
+ * The probability that a hand of `draw` cards from the Main Deck `mainZone` meets every group's
+ * condition. A card in several groups counts for each. A deck smaller than the hand draws it whole.
+ * `null` for an empty deck.
+ *
+ * The deck splits into cells, one per set of groups a card belongs to (four groups: 15 cells and
+ * the rest); every way of taking so many cards from each cell is counted once, its group totals
+ * checked. A hand holds 6 cards at most, so there are a few thousand ways at worst.
  */
 export function handOdds(
-  deckSize: number,
+  mainZone: readonly number[],
   draw: number,
-  groups: readonly { copies: number; min: number }[],
+  groups: readonly Pick<HandGroup, "cards" | "bound" | "count">[],
 ): number | null {
+  const deckSize = mainZone.length;
   if (deckSize <= 0) return null;
   const hand = Math.min(draw, deckSize);
-  const inGroups = groups.reduce((sum, g) => sum + g.copies, 0);
-  const rest = deckSize - inGroups;
-  if (rest < 0) throw new Error("groups hold more cards than the deck");
-  const total = choose(deckSize, hand);
-  // Every way of taking k_i ≥ min_i from each group, the remaining cards from the rest.
+  const members = groups.map((group) => new Set(group.cards));
+  // Copies per cell, the cell named by the bits of its groups; 0 is the rest of the deck.
+  const cells = new Map<number, number>();
+  for (const passcode of mainZone) {
+    const mask = members.reduce((m, cards, g) => (cards.has(passcode) ? m | (1 << g) : m), 0);
+    cells.set(mask, (cells.get(mask) ?? 0) + 1);
+  }
+  const rest = cells.get(0) ?? 0;
+  const grouped = [...cells.entries()].filter(([mask]) => mask !== 0);
+  const drawn = groups.map(() => 0);
   const ways = (index: number, left: number): number => {
-    const group = groups[index];
-    if (!group) return choose(rest, left);
-    const { copies, min } = group;
+    const cell = grouped[index];
+    if (!cell) return groups.every((group, g) => meets(drawn[g] ?? 0, group)) ? choose(rest, left) : 0;
+    const [mask, copies] = cell;
     let sum = 0;
-    for (let k = Math.max(0, min); k <= Math.min(copies, left); k++) {
+    for (let k = 0; k <= Math.min(copies, left); k++) {
+      groups.forEach((_, g) => {
+        if (mask & (1 << g)) drawn[g] = (drawn[g] ?? 0) + k;
+      });
       sum += choose(copies, k) * ways(index + 1, left - k);
+      groups.forEach((_, g) => {
+        if (mask & (1 << g)) drawn[g] = (drawn[g] ?? 0) - k;
+      });
     }
     return sum;
   };
-  return ways(0, hand) / total;
+  return ways(0, hand) / choose(deckSize, hand);
 }
 
 /** Copies of each passcode in a zone. */
@@ -68,18 +110,12 @@ export const groupCopies = (group: HandGroup, main: ReadonlyMap<number, number>)
 /** Each group's odds alone, and all of them together (`null` below two groups). */
 export function handReport(size: HandSize, handGroups: readonly HandGroup[], mainZone: readonly number[]) {
   const main = copiesIn(mainZone);
-  const groups = handGroups.map((group) => {
-    const copies = groupCopies(group, main);
-    return { group, copies, odds: handOdds(mainZone.length, size, [{ copies, min: group.min }]) };
-  });
-  const together =
-    groups.length >= 2
-      ? handOdds(
-          mainZone.length,
-          size,
-          groups.map(({ copies, group }) => ({ copies, min: group.min })),
-        )
-      : null;
+  const groups = handGroups.map((group) => ({
+    group,
+    copies: groupCopies(group, main),
+    odds: handOdds(mainZone, size, [group]),
+  }));
+  const together = groups.length >= 2 ? handOdds(mainZone, size, handGroups) : null;
   return { deckSize: mainZone.length, groups, together };
 }
 
@@ -122,12 +158,12 @@ export function shuffle(zone: readonly number[], random: Random = Math.random): 
   return deck;
 }
 
-/** How many cards of each group a hand holds, and whether it reaches the group's minimum. */
+/** How many cards of each group a hand holds, and whether that meets the group's condition. */
 export function handGroupsIn(hand: readonly number[], groups: readonly HandGroup[]) {
   return groups.map((group) => {
     const cards = new Set(group.cards);
     const drawn = hand.filter((passcode) => cards.has(passcode)).length;
-    return { group, drawn, met: drawn >= group.min };
+    return { group, drawn, met: meets(drawn, group) };
   });
 }
 
@@ -167,21 +203,22 @@ export function simulateHands(
 }
 
 /** What the simulated hands held: for each card of the Main Deck, the share of hands with at
- * least one copy beside its exact odds; the same for each group (its minimum) and all of them at
+ * least one copy beside its exact odds; the same for each group (its condition) and all of them at
  * once. Cards by share drawn, most first. */
 export function simulationReport(
   simulation: Simulation,
   handGroups: readonly HandGroup[],
   mainZone: readonly number[],
 ) {
-  const { size, count, deckSize, hands } = simulation;
+  const { size, count, hands } = simulation;
   const main = copiesIn(mainZone);
   const cardHits = new Map<number, number>();
   const groupHits = handGroups.map(() => 0);
   let togetherHits = 0;
-  const groupOf = new Map<number, number>();
+  // The groups each card counts for (several, when groups share it).
+  const groupsOf = new Map<number, number[]>();
   handGroups.forEach((group, index) => {
-    for (const passcode of group.cards) groupOf.set(passcode, index);
+    for (const passcode of group.cards) groupsOf.set(passcode, [...(groupsOf.get(passcode) ?? []), index]);
   });
   const seen = new Set<number>();
   const drawn = handGroups.map(() => 0);
@@ -195,12 +232,11 @@ export function simulationReport(
         seen.add(card);
         cardHits.set(card, (cardHits.get(card) ?? 0) + 1);
       }
-      const group = groupOf.get(card);
-      if (group !== undefined) drawn[group] = (drawn[group] ?? 0) + 1;
+      for (const group of groupsOf.get(card) ?? []) drawn[group] = (drawn[group] ?? 0) + 1;
     }
     let all = true;
     handGroups.forEach((group, index) => {
-      if ((drawn[index] ?? 0) >= group.min) groupHits[index] = (groupHits[index] ?? 0) + 1;
+      if (meets(drawn[index] ?? 0, group)) groupHits[index] = (groupHits[index] ?? 0) + 1;
       else all = false;
     });
     if (all) togetherHits++;
@@ -211,7 +247,7 @@ export function simulationReport(
       passcode,
       copies,
       simulated: share(cardHits.get(passcode) ?? 0),
-      exact: handOdds(deckSize, size, [{ copies, min: 1 }]),
+      exact: handOdds(mainZone, size, [{ cards: [passcode], bound: "atLeast", count: 1 }]),
     }))
     .sort((a, b) => b.simulated - a.simulated || b.copies - a.copies);
   const exact = handReport(size, handGroups, mainZone);

@@ -53,7 +53,7 @@ describe("deck editor", () => {
     let state = initialEditor({ ...deck, lists: { ...deck.lists, main: [1, 1, 2, 3] } });
     state = editorReducer(state, {
       type: "apply",
-      change: setHandGroups([{ name: "Starters", min: 1, cards: [1, 2] }]),
+      change: setHandGroups([{ name: "Starters", bound: "atLeast", count: 1, cards: [1, 2] }]),
     });
     state = editorReducer(state, { type: "apply", change: removeAt("main", 0) });
     expect(state.present.handGroups[0]?.cards).toEqual([1, 2]);
@@ -68,9 +68,9 @@ describe("deck editor", () => {
     let state = initialEditor(deck);
     state = editorReducer(state, {
       type: "apply",
-      change: setHandGroups([{ name: " Starters ", min: 2, cards: [1] }]),
+      change: setHandGroups([{ name: " Starters ", bound: "atLeast", count: 2, cards: [1] }]),
     });
-    const saved = { ...state.present, handGroups: [{ name: "Starters", min: 2, cards: [1] }] };
+    const saved = { ...state.present, handGroups: [{ name: "Starters", bound: "atLeast" as const, count: 2, cards: [1] }] };
     state = editorReducer(state, { type: "saved", snapshot: saved });
     expect(state.present).toBe(saved);
   });

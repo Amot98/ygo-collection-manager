@@ -347,9 +347,10 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   coûtent le plus, les interdites. Sans liste importée : « Points Genesys non importés » et un lien
   vers Paramètres › Données, portée « Points Genesys ».
 - **Decks — Main de départ** : sous les zones, « En premier · 5 / En second · 6 » et jusqu'à
-  quatre groupes nommés (« Groupe n » par défaut) de cartes du Main deck — une carte n'est que dans
-  un groupe —, chacun avec « au moins 1 / 2 / 3 » et ses chances exactes (hypergéométrique) de les
-  piocher, « n ex. sur 40 » ; à partir de deux groupes, « Tous les groupes à la fois » (en or). Les
+  quatre groupes nommés (« Groupe n » par défaut) de cartes du Main deck — une carte peut être dans
+  plusieurs groupes, et compte alors pour chacun —, chacun avec « au moins 1 / 2 / 3 » ou « aucune /
+  au plus 1 / 2 / 3 » (une seule liste) et ses chances exactes (hypergéométrique multivariée sur les
+  cellules que forment les groupes) de les piocher, « n ex. sur 40 » ; à partir de deux groupes, « Tous les groupes à la fois » (en or). Les
   groupes font partie du deck : chaque changement passe par l'éditeur (Annuler, « Modifications non
   enregistrées », Enregistrer, brouillon) ; le nom d'un groupe est pris à Entrée ou en quittant le
   champ (Échap le rend). Une carte dont le dernier exemplaire quitte le Main quitte son groupe. En
@@ -357,10 +358,10 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   fenêtre (`features/decks/hand.ts`).
   En dessous, « Tirage au hasard » : « Tirer une main » montre 5 cartes du Main deck tirées au
   hasard (« Nouvelle main » en tire une autre d'un clic), « Piocher une carte » ajoute une 6e
-  (« Pioche ») pour jouer en second ; chaque groupe dit s'il est atteint (icône et texte). Puis
+  (« Pioche ») pour jouer en second ; chaque groupe dit s'il est atteint ou manqué (au moins), respecté ou dépassé (au plus), icône et texte. Puis
   « Simulation » : 10 à 10 000 mains (au-delà, le temps de calcul se sent sans gain de précision)
   de la taille choisie, et deux tableaux « Par groupe » / « Par carte » : exemplaires, part des
-  mains simulées qui en ont au moins le minimum (1 par carte), chances exactes. Rien n'est
+  mains simulées qui remplissent la condition du groupe (au moins 1 par carte), chances exactes. Rien n'est
   enregistré ; un changement du Main deck range le tirage et la simulation, un changement des
   groupes recompte les mains déjà simulées (`features/decks/HandDraw.tsx`).
 - **Decks — Importer / Exporter** : import d'un `.ydk` (choisi ou déposé), d'un lien `ydke://` ou

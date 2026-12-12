@@ -105,12 +105,18 @@ test.describe("Decks", () => {
     await hand.getByRole("radio", { name: "En second · 6" }).click();
     await expect(hand.getByText("Chances pour Starters :").locator("..")).toContainText(/39,4\s%/);
 
-    // A second group: the first one's cards are not offered, and both together get their odds.
+    // A second group may share the first one's cards and ask for at most so many: both together
+    // get their odds.
     await hand.getByRole("button", { name: "Nouveau groupe" }).click();
     await hand.getByRole("button", { name: /^Cartes du groupe Groupe 2/ }).click();
-    await expect(page.getByRole("option", { name: /^Magicien Sombre\s*×3$/ })).toHaveCount(0);
+    await page.getByRole("option", { name: /^Magicien Sombre\s*×3$/ }).click();
     await page.getByRole("option", { name: /^Kuriboh/ }).click();
     await page.keyboard.press("Escape");
+    await hand.getByRole("combobox", { name: "Nombre à piocher pour Groupe 2" }).click();
+    await page.getByRole("option", { name: "aucune" }).click();
+    // None of 6 cards in 6: C(34,6)/C(40,6).
+    await expect(hand.getByText("Chances pour Groupe 2 :").locator("..")).toContainText(/35\s%/);
+    await expect(hand.getByText("6 ex. sur 40")).toBeVisible();
     await expect(hand.getByText("Tous les groupes à la fois")).toBeVisible();
     await expectAccessible(page, "opening hand");
     await hand.screenshot({ path: "test-results/deck-opening-hand.png" });
@@ -121,9 +127,9 @@ test.describe("Decks", () => {
       .getByRole("button", { name: /^Kuriboh, Main deck, exemplaire 1 sur 3/ })
       .click();
     await page.getByRole("button", { name: "Retirer les 3 exemplaires" }).click();
-    await expect(hand.getByText("0 ex. sur 37")).toBeVisible();
+    await expect(hand.getByText("3 ex. sur 37")).toHaveCount(2);
     await page.keyboard.press("Control+z");
-    await expect(hand.getByText("3 ex. sur 40")).toHaveCount(2);
+    await expect(hand.getByText("6 ex. sur 40")).toBeVisible();
 
     // Saved with the deck, found again when it is opened again.
     await page.keyboard.press("Control+s");
@@ -133,6 +139,9 @@ test.describe("Decks", () => {
     const reopened = page.getByRole("region", { name: "Main de départ" });
     await expect(reopened.getByRole("textbox", { name: "Nom du groupe 1" })).toHaveValue("Starters");
     await expect(reopened.getByText("Tous les groupes à la fois")).toBeVisible();
+    await expect(reopened.getByRole("combobox", { name: "Nombre à piocher pour Groupe 2" })).toContainText(
+      "aucune",
+    );
     // Going second is a way of reading, kept for every deck.
     await expect(reopened.getByRole("radio", { name: "En second · 6" })).toBeChecked();
     await reopened.getByRole("button", { name: "Supprimer le groupe Groupe 2" }).click();

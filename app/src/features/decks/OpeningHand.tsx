@@ -10,23 +10,25 @@ import { Select } from "@/components/ui/select";
 import { SegmentedGroup } from "@/components/ui/toggle-group";
 import { HandDraw } from "@/features/decks/HandDraw";
 import {
+  conditionLabel,
+  conditionOf,
+  conditionValue,
+  CONDITIONS,
   copiesIn,
   GROUP_NAME_MAX,
   handReport,
   HAND_SIZES,
   MAX_GROUPS,
-  MAX_MIN,
   readHandSize,
   writeHandSize,
   type HandSize,
 } from "@/features/decks/hand";
 import { useFormat } from "@/lib/format";
 
-const MINS = Array.from({ length: MAX_MIN }, (_, i) => String(i + 1));
-
 /**
  * « Main de départ »: groups of Main Deck cards the player names, and the odds of opening at
- * least so many of each, going first (5 cards) or second (6). The groups are part of the deck: each
+ * least, or at most, so many of each, going first (5 cards) or second (6). A card may be in several
+ * groups. The groups are part of the deck: each
  * change goes through the editor (undo, unsaved changes, Enregistrer). Below them, hands drawn at
  * random and simulated by the hundred (`HandDraw`).
  */
@@ -65,7 +67,7 @@ export function OpeningHand({
     group.name.trim() || t("decks.hand.defaultName", { n: index + 1 });
   const change = (index: number, patch: Partial<HandGroup>) =>
     onChange(groups.map((g, i) => (i === index ? { ...g, ...patch } : g)));
-  const addGroup = () => onChange([...groups, { name: "", cards: [], min: 1 }]);
+  const addGroup = () => onChange([...groups, { name: "", cards: [], bound: "atLeast", count: 1 }]);
   const removeGroup = (index: number) => onChange(groups.filter((_, i) => i !== index));
   const odds = (value: number | null) => (value == null ? "—" : format.percent(value));
 
@@ -109,8 +111,6 @@ export function OpeningHand({
         <ul className="flex flex-col gap-2">
           {report.groups.map(({ group, copies, odds: value }, index) => {
             const name = nameOfGroup(group, index);
-            // A card belongs to one group: the others' cards are not offered.
-            const taken = new Set(groups.filter((_, i) => i !== index).flatMap((g) => g.cards));
             return (
               <li
                 key={index}
@@ -129,18 +129,18 @@ export function OpeningHand({
                   placeholder={t("decks.hand.cardsPlaceholder")}
                   searchPlaceholder={t("decks.hand.cardsSearch")}
                   empty={t("decks.hand.cardsEmpty")}
-                  options={options.filter((o) => !taken.has(Number(o.value)))}
+                  options={options}
                   value={group.cards.map(String)}
                   onChange={(values) => change(index, { cards: values.map(Number) })}
                   disabled={main.length === 0}
                 />
                 <Select
-                  label={t("decks.hand.min", { name })}
-                  value={String(group.min)}
-                  onValueChange={(value) => change(index, { min: Number(value) })}
-                  options={MINS.map((value) => ({
-                    value,
-                    label: t("decks.hand.minOption", { count: Number(value) }),
+                  label={t("decks.hand.condition", { name })}
+                  value={conditionValue(group)}
+                  onValueChange={(value) => change(index, conditionOf(value))}
+                  options={CONDITIONS.map((condition) => ({
+                    value: conditionValue(condition),
+                    label: conditionLabel(t, condition),
                   }))}
                 />
                 <p className="flex flex-col items-end leading-tight">

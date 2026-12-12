@@ -85,7 +85,10 @@ export const sameHandGroups = (a: readonly HandGroup[], b: readonly HandGroup[])
   a.length === b.length &&
   a.every((g, i) => {
     const other = b[i];
-    return !!other && g.name === other.name && g.min === other.min && sameNumbers(g.cards, other.cards);
+    return !!other && g.name === other.name &&
+      g.bound === other.bound &&
+      g.count === other.count &&
+      sameNumbers(g.cards, other.cards);
   });
 
 export const sameSnapshot = (a: Snapshot, b: Snapshot) =>

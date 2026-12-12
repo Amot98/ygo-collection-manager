@@ -33,6 +33,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/V12__unknown_printings_beside_a_rarity.sql"),
     include_str!("migrations/V13__deck_hand_groups.sql"),
     include_str!("migrations/V14__wants.sql"),
+    include_str!("migrations/V15__hand_groups_at_most_and_shared_cards.sql"),
 ];
 
 pub struct Db {
@@ -162,6 +163,54 @@ mod tests {
             .read(|c| Ok(c.query_row("select count(*) from sqlite_master where type = 'table' and name = 'collection_cards'", [], |r| r.get(0))?))
             .unwrap();
         assert_eq!(tables, 1);
+    }
+
+    #[test]
+    fn v15_keeps_the_hand_groups_as_at_least_and_lets_groups_share_a_card() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        connection.pragma_update(None, "foreign_keys", true).unwrap();
+        Migrations::new(MIGRATIONS[..14].iter().map(|sql| M::up(sql)).collect())
+            .to_latest(&mut connection)
+            .unwrap();
+        connection
+            .execute_batch(
+                "insert into decks (id, name, created_at, updated_at) values ('d', 'Deck', 'now', 'now');
+                 insert into deck_hand_groups values ('d', 0, 'Starters', 2), ('d', 1, '', 1);
+                 insert into deck_hand_cards values ('d', 0, 0, 10), ('d', 0, 1, 11), ('d', 1, 0, 12);",
+            )
+            .unwrap();
+
+        migrate(&mut connection).unwrap();
+
+        let groups: Vec<(i64, String, String, i64)> = connection
+            .prepare("select position, name, bound, bound_count from deck_hand_groups order by position")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            groups,
+            [
+                (0, "Starters".to_owned(), "AT_LEAST".to_owned(), 2),
+                (1, String::new(), "AT_LEAST".to_owned(), 1)
+            ]
+        );
+        // A card already in a group joins another; the cards still go with their group and deck.
+        connection
+            .execute("insert into deck_hand_cards values ('d', 1, 1, 10)", [])
+            .unwrap();
+        let cards = |c: &Connection| -> i64 {
+            c.query_row("select count(*) from deck_hand_cards", [], |r| r.get(0))
+                .unwrap()
+        };
+        assert_eq!(cards(&connection), 4);
+        connection
+            .execute("delete from deck_hand_groups where position = 1", [])
+            .unwrap();
+        assert_eq!(cards(&connection), 2);
+        connection.execute("delete from decks", []).unwrap();
+        assert_eq!(cards(&connection), 0);
     }
 
     #[test]

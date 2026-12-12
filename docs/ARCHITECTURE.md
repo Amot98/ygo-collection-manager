@@ -146,7 +146,8 @@ Database : table `database_imports`, portées des filtres enregistrés `COLLECTI
 numérisation), `V11__price_products_removed.sql` (produits Cardmarket retirés des prix par
 l'utilisateur), `V12__unknown_printings_beside_a_rarity.sql` (impressions `UNKNOWN` à côté d'une
 rareté connue, supprimées), `V13__deck_hand_groups.sql` (groupes de la main de départ des decks), `V14__wants.sql` (liste de
-souhaits).
+souhaits), `V15__hand_groups_at_most_and_shared_cards.sql` (groupes de la main de départ « au moins »
+ou « au plus », une carte dans plusieurs groupes ; les groupes existants restent « au moins »).
 
 Connexion : `journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`, `synchronous=NORMAL`.
 Fonction SQL `fold(text)` enregistrée sur chaque connexion (minuscules + suppression des
@@ -254,13 +255,14 @@ create table deck_cards (                                -- une ligne par exempl
   zone text not null check (zone in ('MAIN','EXTRA','SIDE')), position integer not null,
   passcode integer not null, primary key (deck_id, zone, position)
 );
-create table deck_hand_groups (                          -- V13 : la main de départ, 4 groupes au plus
+create table deck_hand_groups (                          -- V13, V15 : la main de départ, 4 groupes au plus
   deck_id text not null references decks(id) on delete cascade, position integer not null,
-  name text not null, min_count integer not null, primary key (deck_id, position)
+  name text not null, bound text not null /* AT_LEAST (1–3) | AT_MOST (0–3) */,
+  bound_count integer not null, primary key (deck_id, position)
 );
-create table deck_hand_cards (                           -- une carte du Main dans un seul groupe
+create table deck_hand_cards (                           -- une carte du Main, une fois par groupe
   deck_id text not null, group_position integer not null, position integer not null,
-  passcode integer not null, primary key (deck_id, passcode),
+  passcode integer not null, primary key (deck_id, group_position, passcode),
   foreign key (deck_id, group_position) references deck_hand_groups (deck_id, position) on delete cascade
 );
 
