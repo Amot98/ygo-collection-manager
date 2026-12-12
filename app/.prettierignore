@@ -5,3 +5,4 @@ src/theme/tokens.css
 playwright-report
 test-results
 e2e/__screenshots__
+src/api/fake/lexicon.generated.json

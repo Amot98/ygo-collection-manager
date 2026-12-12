@@ -314,6 +314,21 @@ export type BackupStatus_Serialize = {
 	failedAt: string | null,
 };
 
+/**  Inclusive bounds; cents for money. */
+export type Bounds = Bounds_Serialize | Bounds_Deserialize;
+
+/**  Inclusive bounds; cents for money. */
+export type Bounds_Deserialize = {
+	min?: number | null,
+	max?: number | null,
+};
+
+/**  Inclusive bounds; cents for money. */
+export type Bounds_Serialize = {
+	min: number | null,
+	max: number | null,
+};
+
 export type BulkOutcome = {
 	/**  Rows whose values actually changed (or were removed). */
 	affected: number,
@@ -1180,6 +1195,8 @@ export type Deck_Serialize = {
 	updatedAt: string,
 };
 
+export type Edition = "FIRST" | "UNLIMITED";
+
 export type ErrorCode = "VALIDATION" | "NOT_FOUND" | "CONFLICT_PRINTING" | "STALE_VERSION" | "NOTHING_TO_UNDO" | "NOTHING_TO_REDO" | "IMPORT_RUNNING" | "IMPORT_NOT_CANCELLABLE" | "CSV_EMPTY" | "CSV_MISSING_COLUMNS" | "CSV_INVALID_ROWS" | "CSV_ENCODING" | "PRICE_FILE_WRONG_KIND" | "PRICE_FILE_UNREADABLE" | "SETTINGS_FILE_INVALID" | 
 /**
  *  A file chosen to restore corrections that is not a ygo corrections file, or not one this
@@ -1691,6 +1708,103 @@ export type RarityShare = {
 	rarity: CollectionRarity,
 } & Tally;
 
+/**
+ *  What a part of the request filters on. Lists hold the values one part names (`lumière OR
+ *  ténèbres`); parts of the same dimension add up (any of their values), different dimensions
+ *  all apply, and two bounds of one measure meet.
+ */
+export type ReadFilter = ReadFilter_Serialize | ReadFilter_Deserialize;
+
+/**
+ *  What a part of the request filters on. Lists hold the values one part names (`lumière OR
+ *  ténèbres`); parts of the same dimension add up (any of their values), different dimensions
+ *  all apply, and two bounds of one measure meet.
+ */
+export type ReadFilter_Deserialize = { kind: "frame"; value: Frame[] } | 
+/**  Any Pendulum monster, whatever its frame (`cards.pendulum`). */
+{ kind: "pendulum" } | { kind: "attribute"; value: Attribute[] } | { kind: "cardType"; value: CardType[] } | { kind: "subtype"; value: Subtype[] } | 
+/**  A level: Xyz and Link monsters have none. */
+{ kind: "level"; value: Bounds_Deserialize } | 
+/**  An Xyz monster's rank. */
+{ kind: "rank"; value: Bounds_Deserialize } | 
+/**  A Link monster's rating. */
+{ kind: "linkRating"; value: Bounds_Deserialize } | { kind: "atk"; value: Bounds_Deserialize } | { kind: "def"; value: Bounds_Deserialize } | 
+/**  TCG banlist: 0 forbidden … 3 unlimited. */
+{ kind: "limit"; value: number[] } | { kind: "ownership"; value: Ownership } | { kind: "language"; value: Language[] } | { kind: "condition"; value: Condition[] } | { kind: "rarity"; value: CollectionRarity[] } | { kind: "edition"; value: Edition } | 
+/**
+ *  The price the screen shows: the unit price typed in the collection, « dès X € » in the
+ *  Database.
+ */
+{ kind: "price"; value: Bounds_Deserialize } | 
+/**  Cardmarket's trend (the collection; the Database's price already is). */
+{ kind: "market"; value: Bounds_Deserialize } | 
+/**  Copies of a row in the collection, copies owned in the Database. */
+{ kind: "quantity"; value: Bounds_Deserialize } | { kind: "set"; value: string[] };
+
+/**
+ *  What a part of the request filters on. Lists hold the values one part names (`lumière OR
+ *  ténèbres`); parts of the same dimension add up (any of their values), different dimensions
+ *  all apply, and two bounds of one measure meet.
+ */
+export type ReadFilter_Serialize = { kind: "frame"; value: Frame[] } | 
+/**  Any Pendulum monster, whatever its frame (`cards.pendulum`). */
+{ kind: "pendulum" } | { kind: "attribute"; value: Attribute[] } | { kind: "cardType"; value: CardType[] } | { kind: "subtype"; value: Subtype[] } | 
+/**  A level: Xyz and Link monsters have none. */
+{ kind: "level"; value: Bounds_Serialize } | 
+/**  An Xyz monster's rank. */
+{ kind: "rank"; value: Bounds_Serialize } | 
+/**  A Link monster's rating. */
+{ kind: "linkRating"; value: Bounds_Serialize } | { kind: "atk"; value: Bounds_Serialize } | { kind: "def"; value: Bounds_Serialize } | 
+/**  TCG banlist: 0 forbidden … 3 unlimited. */
+{ kind: "limit"; value: number[] } | { kind: "ownership"; value: Ownership } | { kind: "language"; value: Language[] } | { kind: "condition"; value: Condition[] } | { kind: "rarity"; value: CollectionRarity[] } | { kind: "edition"; value: Edition } | 
+/**
+ *  The price the screen shows: the unit price typed in the collection, « dès X € » in the
+ *  Database.
+ */
+{ kind: "price"; value: Bounds_Serialize } | 
+/**  Cardmarket's trend (the collection; the Database's price already is). */
+{ kind: "market"; value: Bounds_Serialize } | 
+/**  Copies of a row in the collection, copies owned in the Database. */
+{ kind: "quantity"; value: Bounds_Serialize } | { kind: "set"; value: string[] };
+
+export type ReadPart = ReadPart_Serialize | ReadPart_Deserialize;
+
+export type ReadPart_Deserialize = {
+	/**  The words of the request, as typed. */
+	text: string,
+	filter: ReadFilter_Deserialize,
+	/**
+	 *  `true`: the filter only (a comparison, a value after its cue, a set in the Database);
+	 *  `false`: the filter or these words in the name (R2).
+	 */
+	onlyFilter: boolean,
+	/**
+	 *  The request with this part quoted, so never read as a filter again; `None` for a filter
+	 *  only, an `OR` group, or where quotes would make an exact-name search (one word, Database).
+	 */
+	asName?: string | null,
+	/**  The request without this part. */
+	without: string,
+};
+
+export type ReadPart_Serialize = {
+	/**  The words of the request, as typed. */
+	text: string,
+	filter: ReadFilter_Serialize,
+	/**
+	 *  `true`: the filter only (a comparison, a value after its cue, a set in the Database);
+	 *  `false`: the filter or these words in the name (R2).
+	 */
+	onlyFilter: boolean,
+	/**
+	 *  The request with this part quoted, so never read as a filter again; `None` for a filter
+	 *  only, an `OR` group, or where quotes would make an exact-name search (one word, Database).
+	 */
+	asName: string | null,
+	/**  The request without this part. */
+	without: string,
+};
+
 export type SaveFilter = {
 	scope: FilterScope,
 	name: string,
@@ -1763,6 +1877,40 @@ export type ScanPhoto_Serialize = {
 export type ScanStatus = 
 /**  Not read yet. */
 "READING" | "RECOGNIZED" | "FAILED";
+
+export type SearchReading = SearchReading_Serialize | SearchReading_Deserialize;
+
+export type SearchReading_Deserialize = {
+	/**  What the request applies, in text order. */
+	parts: ReadPart_Deserialize[],
+	/**  Understood, but this space has no data for it: neither applied nor required in the name. */
+	elsewhere: ReadPart_Deserialize[],
+	/**
+	 *  Text that looks like a filter but is not read: a negation, a comparison without a
+	 *  measure, a second set in the Database.
+	 */
+	unread: string[],
+	/**  The words left for the name, in the search syntax; `None` when none is. */
+	name?: string | null,
+	/**  Every word was understood (R3): all parts as filters, or all their words in the name. */
+	together: boolean,
+};
+
+export type SearchReading_Serialize = {
+	/**  What the request applies, in text order. */
+	parts: ReadPart_Serialize[],
+	/**  Understood, but this space has no data for it: neither applied nor required in the name. */
+	elsewhere: ReadPart_Serialize[],
+	/**
+	 *  Text that looks like a filter but is not read: a negation, a comparison without a
+	 *  measure, a second set in the Database.
+	 */
+	unread: string[],
+	/**  The words left for the name, in the search syntax; `None` when none is. */
+	name: string | null,
+	/**  Every word was understood (R3): all parts as filters, or all their words in the name. */
+	together: boolean,
+};
 
 export type SetCompletion = SetCompletion_Serialize | SetCompletion_Deserialize;
 

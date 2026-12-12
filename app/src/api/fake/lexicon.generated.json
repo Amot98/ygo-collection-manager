@@ -1,0 +1,4141 @@
+{
+  "comparatives": [
+    {
+      "cmp": "gt",
+      "words": [
+        "plus",
+        "de"
+      ]
+    },
+    {
+      "cmp": "gt",
+      "words": [
+        "au",
+        "dessus",
+        "de"
+      ]
+    },
+    {
+      "cmp": "gt",
+      "words": [
+        "superieur",
+        "a"
+      ]
+    },
+    {
+      "cmp": "gt",
+      "words": [
+        "superieure",
+        "a"
+      ]
+    },
+    {
+      "cmp": "gt",
+      "words": [
+        "more",
+        "than"
+      ]
+    },
+    {
+      "cmp": "gt",
+      "words": [
+        "over"
+      ]
+    },
+    {
+      "cmp": "gt",
+      "words": [
+        "above"
+      ]
+    },
+    {
+      "cmp": "lt",
+      "words": [
+        "moins",
+        "de"
+      ]
+    },
+    {
+      "cmp": "lt",
+      "words": [
+        "sous"
+      ]
+    },
+    {
+      "cmp": "lt",
+      "words": [
+        "en",
+        "dessous",
+        "de"
+      ]
+    },
+    {
+      "cmp": "lt",
+      "words": [
+        "inferieur",
+        "a"
+      ]
+    },
+    {
+      "cmp": "lt",
+      "words": [
+        "inferieure",
+        "a"
+      ]
+    },
+    {
+      "cmp": "lt",
+      "words": [
+        "less",
+        "than"
+      ]
+    },
+    {
+      "cmp": "lt",
+      "words": [
+        "under"
+      ]
+    },
+    {
+      "cmp": "lt",
+      "words": [
+        "below"
+      ]
+    },
+    {
+      "cmp": "ge",
+      "words": [
+        "au",
+        "moins"
+      ]
+    },
+    {
+      "cmp": "ge",
+      "words": [
+        "min"
+      ]
+    },
+    {
+      "cmp": "ge",
+      "words": [
+        "minimum"
+      ]
+    },
+    {
+      "cmp": "ge",
+      "words": [
+        "a",
+        "partir",
+        "de"
+      ]
+    },
+    {
+      "cmp": "ge",
+      "words": [
+        "at",
+        "least"
+      ]
+    },
+    {
+      "cmp": "le",
+      "words": [
+        "au",
+        "plus"
+      ]
+    },
+    {
+      "cmp": "le",
+      "words": [
+        "max"
+      ]
+    },
+    {
+      "cmp": "le",
+      "words": [
+        "maximum"
+      ]
+    },
+    {
+      "cmp": "le",
+      "words": [
+        "jusqu",
+        "a"
+      ]
+    },
+    {
+      "cmp": "le",
+      "words": [
+        "at",
+        "most"
+      ]
+    },
+    {
+      "cmp": "le",
+      "words": [
+        "up",
+        "to"
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "code": null,
+      "meaning": {
+        "kind": "monsterFrames"
+      },
+      "words": [
+        "monstre"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "monsterFrames"
+      },
+      "words": [
+        "monster"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "normal"
+      },
+      "words": [
+        "normal"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "normal"
+      },
+      "words": [
+        "normale"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "frame",
+        "value": "EFFECT"
+      },
+      "words": [
+        "effet"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "frame",
+        "value": "EFFECT"
+      },
+      "words": [
+        "effect"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "ritual"
+      },
+      "words": [
+        "rituel"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "ritual"
+      },
+      "words": [
+        "rituelle"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "ritual"
+      },
+      "words": [
+        "ritual"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "frame",
+        "value": "FUSION"
+      },
+      "words": [
+        "fusion"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "frame",
+        "value": "SYNCHRO"
+      },
+      "words": [
+        "synchro"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "frame",
+        "value": "XYZ"
+      },
+      "words": [
+        "xyz"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "frame",
+        "value": "LINK"
+      },
+      "words": [
+        "lien"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "frame",
+        "value": "LINK"
+      },
+      "words": [
+        "link"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "pendulum"
+      },
+      "words": [
+        "pendule"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "pendulum"
+      },
+      "words": [
+        "pendulum"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "frame",
+        "value": "SPELL"
+      },
+      "words": [
+        "magie"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "frame",
+        "value": "SPELL"
+      },
+      "words": [
+        "carte",
+        "magie"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "frame",
+        "value": "SPELL"
+      },
+      "words": [
+        "spell"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "frame",
+        "value": "SPELL"
+      },
+      "words": [
+        "spell",
+        "card"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "frame",
+        "value": "TRAP"
+      },
+      "words": [
+        "piege"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "frame",
+        "value": "TRAP"
+      },
+      "words": [
+        "carte",
+        "piege"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "frame",
+        "value": "TRAP"
+      },
+      "words": [
+        "trap"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "frame",
+        "value": "TRAP"
+      },
+      "words": [
+        "trap",
+        "card"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "frame",
+        "value": "TOKEN"
+      },
+      "words": [
+        "jeton"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "frame",
+        "value": "TOKEN"
+      },
+      "words": [
+        "token"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "frame",
+        "value": "SKILL"
+      },
+      "words": [
+        "competence"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "frame",
+        "value": "SKILL"
+      },
+      "words": [
+        "carte",
+        "competence"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "frame",
+        "value": "SKILL"
+      },
+      "words": [
+        "skill"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "frame",
+        "value": "SKILL"
+      },
+      "words": [
+        "skill",
+        "card"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "attribute",
+        "value": "DARK"
+      },
+      "words": [
+        "tenebres"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "attribute",
+        "value": "DARK"
+      },
+      "words": [
+        "dark"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "attribute",
+        "value": "LIGHT"
+      },
+      "words": [
+        "lumiere"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "attribute",
+        "value": "LIGHT"
+      },
+      "words": [
+        "light"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "attribute",
+        "value": "EARTH"
+      },
+      "words": [
+        "terre"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "attribute",
+        "value": "EARTH"
+      },
+      "words": [
+        "earth"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "attribute",
+        "value": "WATER"
+      },
+      "words": [
+        "eau"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "attribute",
+        "value": "WATER"
+      },
+      "words": [
+        "water"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "attribute",
+        "value": "FIRE"
+      },
+      "words": [
+        "feu"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "attribute",
+        "value": "FIRE"
+      },
+      "words": [
+        "fire"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "attribute",
+        "value": "WIND"
+      },
+      "words": [
+        "vent"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "attribute",
+        "value": "WIND"
+      },
+      "words": [
+        "wind"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "attribute",
+        "value": "DIVINE"
+      },
+      "words": [
+        "divin"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "attribute",
+        "value": "DIVINE"
+      },
+      "words": [
+        "divine"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "AQUA"
+      },
+      "words": [
+        "aqua"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "BEAST"
+      },
+      "words": [
+        "bete"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "BEAST"
+      },
+      "words": [
+        "beast"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "BEAST_WARRIOR"
+      },
+      "words": [
+        "bete",
+        "guerrier"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "BEAST_WARRIOR"
+      },
+      "words": [
+        "bete",
+        "guerriere"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "BEAST_WARRIOR"
+      },
+      "words": [
+        "beast",
+        "warrior"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "CREATOR_GOD"
+      },
+      "words": [
+        "dieu",
+        "createur"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "CREATOR_GOD"
+      },
+      "words": [
+        "creator",
+        "god"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "CYBERSE"
+      },
+      "words": [
+        "cyberse"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "DINOSAUR"
+      },
+      "words": [
+        "dinosaure"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "DINOSAUR"
+      },
+      "words": [
+        "dinosaur"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "DIVINE_BEAST"
+      },
+      "words": [
+        "bete",
+        "divine"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "DIVINE_BEAST"
+      },
+      "words": [
+        "divine",
+        "beast"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "DRAGON"
+      },
+      "words": [
+        "dragon"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "FAIRY"
+      },
+      "words": [
+        "elfe"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "FAIRY"
+      },
+      "words": [
+        "fairy"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "FIEND"
+      },
+      "words": [
+        "demon"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "FIEND"
+      },
+      "words": [
+        "fiend"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "FISH"
+      },
+      "words": [
+        "poisson"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "FISH"
+      },
+      "words": [
+        "fish"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "ILLUSION"
+      },
+      "words": [
+        "illusion"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "INSECT"
+      },
+      "words": [
+        "insecte"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "INSECT"
+      },
+      "words": [
+        "insect"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "MACHINE"
+      },
+      "words": [
+        "machine"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "PLANT"
+      },
+      "words": [
+        "plante"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "PLANT"
+      },
+      "words": [
+        "plant"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "PSYCHIC"
+      },
+      "words": [
+        "psychique"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "PSYCHIC"
+      },
+      "words": [
+        "psychic"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "PYRO"
+      },
+      "words": [
+        "pyro"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "REPTILE"
+      },
+      "words": [
+        "reptile"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "ROCK"
+      },
+      "words": [
+        "rocher"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "ROCK"
+      },
+      "words": [
+        "rock"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "SEA_SERPENT"
+      },
+      "words": [
+        "serpent",
+        "de",
+        "mer"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "SEA_SERPENT"
+      },
+      "words": [
+        "sea",
+        "serpent"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "SPELLCASTER"
+      },
+      "words": [
+        "magicien"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "SPELLCASTER"
+      },
+      "words": [
+        "magicienne"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "SPELLCASTER"
+      },
+      "words": [
+        "spellcaster"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "THUNDER"
+      },
+      "words": [
+        "tonnerre"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "THUNDER"
+      },
+      "words": [
+        "thunder"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "WARRIOR"
+      },
+      "words": [
+        "guerrier"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "WARRIOR"
+      },
+      "words": [
+        "guerriere"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "WARRIOR"
+      },
+      "words": [
+        "warrior"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "WINGED_BEAST"
+      },
+      "words": [
+        "bete",
+        "ailee"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "WINGED_BEAST"
+      },
+      "words": [
+        "winged",
+        "beast"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "WYRM"
+      },
+      "words": [
+        "wyrm"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "ZOMBIE"
+      },
+      "words": [
+        "zombie"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "CONTINUOUS"
+      },
+      "words": [
+        "continue"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "CONTINUOUS"
+      },
+      "words": [
+        "continu"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "CONTINUOUS"
+      },
+      "words": [
+        "continuous"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "EQUIP"
+      },
+      "words": [
+        "equipement"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "EQUIP"
+      },
+      "words": [
+        "equip"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "QUICK_PLAY"
+      },
+      "words": [
+        "jeu",
+        "rapide"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "QUICK_PLAY"
+      },
+      "words": [
+        "rapide"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "QUICK_PLAY"
+      },
+      "words": [
+        "quick",
+        "play"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "QUICK_PLAY"
+      },
+      "words": [
+        "quickplay"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "FIELD"
+      },
+      "words": [
+        "terrain"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "FIELD"
+      },
+      "words": [
+        "field"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "COUNTER"
+      },
+      "words": [
+        "contre"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cardType",
+        "value": "COUNTER"
+      },
+      "words": [
+        "counter"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "subtype",
+        "value": "TUNER"
+      },
+      "words": [
+        "syntoniseur"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "subtype",
+        "value": "TUNER"
+      },
+      "words": [
+        "tuner"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "subtype",
+        "value": "FLIP"
+      },
+      "words": [
+        "flip"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "subtype",
+        "value": "GEMINI"
+      },
+      "words": [
+        "gemeaux"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "subtype",
+        "value": "GEMINI"
+      },
+      "words": [
+        "gemeau"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "subtype",
+        "value": "GEMINI"
+      },
+      "words": [
+        "gemini"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "subtype",
+        "value": "SPIRIT"
+      },
+      "words": [
+        "esprit"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "subtype",
+        "value": "SPIRIT"
+      },
+      "words": [
+        "spirit"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "subtype",
+        "value": "TOON"
+      },
+      "words": [
+        "toon"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "subtype",
+        "value": "UNION"
+      },
+      "words": [
+        "union"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "limit",
+        "value": 0
+      },
+      "words": [
+        "interdit"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "limit",
+        "value": 0
+      },
+      "words": [
+        "interdite"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "limit",
+        "value": 0
+      },
+      "words": [
+        "banni"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "limit",
+        "value": 0
+      },
+      "words": [
+        "bannie"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "limit",
+        "value": 0
+      },
+      "words": [
+        "forbidden"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "limit",
+        "value": 0
+      },
+      "words": [
+        "banned"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "limit",
+        "value": 1
+      },
+      "words": [
+        "limite"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "limit",
+        "value": 1
+      },
+      "words": [
+        "limitee"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "limit",
+        "value": 1
+      },
+      "words": [
+        "limited"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "limit",
+        "value": 2
+      },
+      "words": [
+        "semi",
+        "limite"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "limit",
+        "value": 2
+      },
+      "words": [
+        "semi",
+        "limitee"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "limit",
+        "value": 2
+      },
+      "words": [
+        "semi",
+        "limited"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "limit",
+        "value": 3
+      },
+      "words": [
+        "illimite"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "limit",
+        "value": 3
+      },
+      "words": [
+        "illimitee"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "limit",
+        "value": 3
+      },
+      "words": [
+        "unlimited"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "ownership",
+        "value": "owned"
+      },
+      "words": [
+        "possede"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "ownership",
+        "value": "owned"
+      },
+      "words": [
+        "possedee"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "ownership",
+        "value": "owned"
+      },
+      "words": [
+        "owned"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "ownership",
+        "value": "missing"
+      },
+      "words": [
+        "manquant"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "ownership",
+        "value": "missing"
+      },
+      "words": [
+        "manquante"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "ownership",
+        "value": "missing"
+      },
+      "words": [
+        "missing"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "language",
+        "value": "FR"
+      },
+      "words": [
+        "francais"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "language",
+        "value": "FR"
+      },
+      "words": [
+        "francaise"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "language",
+        "value": "FR"
+      },
+      "words": [
+        "french"
+      ]
+    },
+    {
+      "code": "FR",
+      "meaning": {
+        "kind": "language",
+        "value": "FR"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "language",
+        "value": "EN"
+      },
+      "words": [
+        "anglais"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "language",
+        "value": "EN"
+      },
+      "words": [
+        "anglaise"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "language",
+        "value": "EN"
+      },
+      "words": [
+        "english"
+      ]
+    },
+    {
+      "code": "EN",
+      "meaning": {
+        "kind": "language",
+        "value": "EN"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "language",
+        "value": "DE"
+      },
+      "words": [
+        "allemand"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "language",
+        "value": "DE"
+      },
+      "words": [
+        "allemande"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "language",
+        "value": "DE"
+      },
+      "words": [
+        "german"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "language",
+        "value": "DE"
+      },
+      "words": [
+        "deutsch"
+      ]
+    },
+    {
+      "code": "DE",
+      "meaning": {
+        "kind": "language",
+        "value": "DE"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "language",
+        "value": "IT"
+      },
+      "words": [
+        "italien"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "language",
+        "value": "IT"
+      },
+      "words": [
+        "italienne"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "language",
+        "value": "IT"
+      },
+      "words": [
+        "italian"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "language",
+        "value": "IT"
+      },
+      "words": [
+        "italiano"
+      ]
+    },
+    {
+      "code": "IT",
+      "meaning": {
+        "kind": "language",
+        "value": "IT"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "language",
+        "value": "ES"
+      },
+      "words": [
+        "espagnol"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "language",
+        "value": "ES"
+      },
+      "words": [
+        "espagnole"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "language",
+        "value": "ES"
+      },
+      "words": [
+        "spanish"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "language",
+        "value": "ES"
+      },
+      "words": [
+        "espanol"
+      ]
+    },
+    {
+      "code": "ES",
+      "meaning": {
+        "kind": "language",
+        "value": "ES"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "language",
+        "value": "PT"
+      },
+      "words": [
+        "portugais"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "language",
+        "value": "PT"
+      },
+      "words": [
+        "portugaise"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "language",
+        "value": "PT"
+      },
+      "words": [
+        "portuguese"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "language",
+        "value": "PT"
+      },
+      "words": [
+        "portugues"
+      ]
+    },
+    {
+      "code": "PT",
+      "meaning": {
+        "kind": "language",
+        "value": "PT"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "MT"
+      },
+      "words": [
+        "neuve"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "MT"
+      },
+      "words": [
+        "neuf"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "MT"
+      },
+      "words": [
+        "mint"
+      ]
+    },
+    {
+      "code": "MT",
+      "meaning": {
+        "kind": "condition",
+        "value": "MT"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "NM"
+      },
+      "words": [
+        "quasi",
+        "neuve"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "NM"
+      },
+      "words": [
+        "quasi",
+        "neuf"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "NM"
+      },
+      "words": [
+        "comme",
+        "neuve"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "NM"
+      },
+      "words": [
+        "near",
+        "mint"
+      ]
+    },
+    {
+      "code": "NM",
+      "meaning": {
+        "kind": "condition",
+        "value": "NM"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "EX"
+      },
+      "words": [
+        "excellente"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "EX"
+      },
+      "words": [
+        "excellent"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "EX"
+      },
+      "words": [
+        "excellent"
+      ]
+    },
+    {
+      "code": "EX",
+      "meaning": {
+        "kind": "condition",
+        "value": "EX"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "GD"
+      },
+      "words": [
+        "bonne"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "GD"
+      },
+      "words": [
+        "bon",
+        "etat"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "GD"
+      },
+      "words": [
+        "good"
+      ]
+    },
+    {
+      "code": "GD",
+      "meaning": {
+        "kind": "condition",
+        "value": "GD"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "LP"
+      },
+      "words": [
+        "peu",
+        "jouee"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "LP"
+      },
+      "words": [
+        "peu",
+        "joue"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "LP"
+      },
+      "words": [
+        "legerement",
+        "jouee"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "LP"
+      },
+      "words": [
+        "light",
+        "played"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "LP"
+      },
+      "words": [
+        "lightly",
+        "played"
+      ]
+    },
+    {
+      "code": "LP",
+      "meaning": {
+        "kind": "condition",
+        "value": "LP"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "PL"
+      },
+      "words": [
+        "jouee"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "PL"
+      },
+      "words": [
+        "joue"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "PL"
+      },
+      "words": [
+        "played"
+      ]
+    },
+    {
+      "code": "PL",
+      "meaning": {
+        "kind": "condition",
+        "value": "PL"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "PO"
+      },
+      "words": [
+        "mauvaise"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "PO"
+      },
+      "words": [
+        "mauvais"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "PO"
+      },
+      "words": [
+        "mauvais",
+        "etat"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "condition",
+        "value": "PO"
+      },
+      "words": [
+        "poor"
+      ]
+    },
+    {
+      "code": "PO",
+      "meaning": {
+        "kind": "condition",
+        "value": "PO"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "COMMON"
+      },
+      "words": [
+        "commune"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "COMMON"
+      },
+      "words": [
+        "common"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "FOIL_RARE"
+      },
+      "words": [
+        "foil",
+        "rare"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "FOIL_RARE"
+      },
+      "words": [
+        "starfoil"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "FOIL_RARE"
+      },
+      "words": [
+        "starfoil",
+        "rare"
+      ]
+    },
+    {
+      "code": "SFR",
+      "meaning": {
+        "kind": "rarity",
+        "value": "FOIL_RARE"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "RARE"
+      },
+      "words": [
+        "rare"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "SUPER_RARE"
+      },
+      "words": [
+        "super",
+        "rare"
+      ]
+    },
+    {
+      "code": "SR",
+      "meaning": {
+        "kind": "rarity",
+        "value": "SUPER_RARE"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "ULTRA_RARE"
+      },
+      "words": [
+        "ultra",
+        "rare"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "ULTRA_RARE"
+      },
+      "words": [
+        "ultra"
+      ]
+    },
+    {
+      "code": "UR",
+      "meaning": {
+        "kind": "rarity",
+        "value": "ULTRA_RARE"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "OVERFRAME_ULTRA_RARE"
+      },
+      "words": [
+        "overframe",
+        "ultra",
+        "rare"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "OVERFRAME_ULTRA_RARE"
+      },
+      "words": [
+        "overframe",
+        "ultra"
+      ]
+    },
+    {
+      "code": "OFUR",
+      "meaning": {
+        "kind": "rarity",
+        "value": "OVERFRAME_ULTRA_RARE"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "SECRET_RARE"
+      },
+      "words": [
+        "secret",
+        "rare"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "SECRET_RARE"
+      },
+      "words": [
+        "secret"
+      ]
+    },
+    {
+      "code": "ScR",
+      "meaning": {
+        "kind": "rarity",
+        "value": "SECRET_RARE"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "ULTIMATE_RARE"
+      },
+      "words": [
+        "ultimate",
+        "rare"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "ULTIMATE_RARE"
+      },
+      "words": [
+        "ultimate"
+      ]
+    },
+    {
+      "code": "UtR",
+      "meaning": {
+        "kind": "rarity",
+        "value": "ULTIMATE_RARE"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "GHOST_RARE"
+      },
+      "words": [
+        "ghost",
+        "rare"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "GHOST_RARE"
+      },
+      "words": [
+        "ghost"
+      ]
+    },
+    {
+      "code": "GR",
+      "meaning": {
+        "kind": "rarity",
+        "value": "GHOST_RARE"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "STARLIGHT_RARE"
+      },
+      "words": [
+        "starlight",
+        "rare"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "STARLIGHT_RARE"
+      },
+      "words": [
+        "starlight"
+      ]
+    },
+    {
+      "code": "StR",
+      "meaning": {
+        "kind": "rarity",
+        "value": "STARLIGHT_RARE"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "OVERFRAME_STARLIGHT_RARE"
+      },
+      "words": [
+        "overframe",
+        "starlight",
+        "rare"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "OVERFRAME_STARLIGHT_RARE"
+      },
+      "words": [
+        "overframe",
+        "starlight"
+      ]
+    },
+    {
+      "code": "OFStR",
+      "meaning": {
+        "kind": "rarity",
+        "value": "OVERFRAME_STARLIGHT_RARE"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "COLLECTOR_RARE"
+      },
+      "words": [
+        "collector",
+        "s",
+        "rare"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "COLLECTOR_RARE"
+      },
+      "words": [
+        "collector",
+        "rare"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "COLLECTOR_RARE"
+      },
+      "words": [
+        "collector"
+      ]
+    },
+    {
+      "code": "CR",
+      "meaning": {
+        "kind": "rarity",
+        "value": "COLLECTOR_RARE"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "QUARTER_CENTURY_SECRET_RARE"
+      },
+      "words": [
+        "quarter",
+        "century",
+        "secret",
+        "rare"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "QUARTER_CENTURY_SECRET_RARE"
+      },
+      "words": [
+        "quarter",
+        "century",
+        "rare"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "QUARTER_CENTURY_SECRET_RARE"
+      },
+      "words": [
+        "quarter",
+        "century"
+      ]
+    },
+    {
+      "code": "QCScR",
+      "meaning": {
+        "kind": "rarity",
+        "value": "QUARTER_CENTURY_SECRET_RARE"
+      },
+      "words": []
+    },
+    {
+      "code": "QCSR",
+      "meaning": {
+        "kind": "rarity",
+        "value": "QUARTER_CENTURY_SECRET_RARE"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "PRISMATIC_SECRET_RARE"
+      },
+      "words": [
+        "prismatic",
+        "secret",
+        "rare"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "PRISMATIC_SECRET_RARE"
+      },
+      "words": [
+        "prismatic"
+      ]
+    },
+    {
+      "code": "PScR",
+      "meaning": {
+        "kind": "rarity",
+        "value": "PRISMATIC_SECRET_RARE"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "PLATINUM_RARE"
+      },
+      "words": [
+        "platinum",
+        "rare"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "PLATINUM_RARE"
+      },
+      "words": [
+        "platinum"
+      ]
+    },
+    {
+      "code": "PlR",
+      "meaning": {
+        "kind": "rarity",
+        "value": "PLATINUM_RARE"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "PLATINUM_SECRET_RARE"
+      },
+      "words": [
+        "platinum",
+        "secret",
+        "rare"
+      ]
+    },
+    {
+      "code": "PlScR",
+      "meaning": {
+        "kind": "rarity",
+        "value": "PLATINUM_SECRET_RARE"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "GOLD_RARE"
+      },
+      "words": [
+        "gold",
+        "rare"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "GOLD_RARE"
+      },
+      "words": [
+        "premium",
+        "gold",
+        "rare"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "GOLD_RARE"
+      },
+      "words": [
+        "gold"
+      ]
+    },
+    {
+      "code": "GUR",
+      "meaning": {
+        "kind": "rarity",
+        "value": "GOLD_RARE"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "GOLD_SECRET_RARE"
+      },
+      "words": [
+        "gold",
+        "secret",
+        "rare"
+      ]
+    },
+    {
+      "code": "GScR",
+      "meaning": {
+        "kind": "rarity",
+        "value": "GOLD_SECRET_RARE"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "GOLD_GHOST_RARE"
+      },
+      "words": [
+        "gold",
+        "ghost",
+        "rare"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "GOLD_GHOST_RARE"
+      },
+      "words": [
+        "ghost",
+        "gold",
+        "rare"
+      ]
+    },
+    {
+      "code": "GGR",
+      "meaning": {
+        "kind": "rarity",
+        "value": "GOLD_GHOST_RARE"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "GRAND_MASTER_RARE"
+      },
+      "words": [
+        "grand",
+        "master",
+        "rare"
+      ]
+    },
+    {
+      "code": "GMR",
+      "meaning": {
+        "kind": "rarity",
+        "value": "GRAND_MASTER_RARE"
+      },
+      "words": []
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "SECRET_RARE"
+      },
+      "words": [
+        "secrete"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "SECRET_RARE"
+      },
+      "words": [
+        "rare",
+        "secrete"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "SECRET_RARE"
+      },
+      "words": [
+        "secrete",
+        "rare"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "rarity",
+        "value": "PLATINUM_RARE"
+      },
+      "words": [
+        "platine"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "edition",
+        "value": "FIRST"
+      },
+      "words": [
+        "1re"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "edition",
+        "value": "FIRST"
+      },
+      "words": [
+        "1ere"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "edition",
+        "value": "FIRST"
+      },
+      "words": [
+        "1re",
+        "edition"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "edition",
+        "value": "FIRST"
+      },
+      "words": [
+        "1ere",
+        "edition"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "edition",
+        "value": "FIRST"
+      },
+      "words": [
+        "premiere",
+        "edition"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "edition",
+        "value": "FIRST"
+      },
+      "words": [
+        "1st"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "edition",
+        "value": "FIRST"
+      },
+      "words": [
+        "1st",
+        "edition"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "edition",
+        "value": "FIRST"
+      },
+      "words": [
+        "first",
+        "edition"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "edition",
+        "value": "UNLIMITED"
+      },
+      "words": [
+        "edition",
+        "illimitee"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "edition",
+        "value": "UNLIMITED"
+      },
+      "words": [
+        "unlimited",
+        "edition"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "copies",
+        "value": 2
+      },
+      "words": [
+        "doublons"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "copies",
+        "value": 2
+      },
+      "words": [
+        "en",
+        "double"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "copies",
+        "value": 2
+      },
+      "words": [
+        "doubles"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "copies",
+        "value": 2
+      },
+      "words": [
+        "duplicates"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "copies",
+        "value": 3
+      },
+      "words": [
+        "en",
+        "triple"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "copies",
+        "value": 3
+      },
+      "words": [
+        "triples"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "copies",
+        "value": 3
+      },
+      "words": [
+        "playset"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cue",
+        "value": "frame"
+      },
+      "words": [
+        "cadre"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cue",
+        "value": "frame"
+      },
+      "words": [
+        "frame"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cue",
+        "value": "attribute"
+      },
+      "words": [
+        "attribut"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cue",
+        "value": "attribute"
+      },
+      "words": [
+        "attribute"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cue",
+        "value": "type"
+      },
+      "words": [
+        "type"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cue",
+        "value": "subtype"
+      },
+      "words": [
+        "capacite"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cue",
+        "value": "subtype"
+      },
+      "words": [
+        "ability"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cue",
+        "value": "limit"
+      },
+      "words": [
+        "banlist"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cue",
+        "value": "condition"
+      },
+      "words": [
+        "etat"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cue",
+        "value": "condition"
+      },
+      "words": [
+        "condition"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cue",
+        "value": "language"
+      },
+      "words": [
+        "langue"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cue",
+        "value": "language"
+      },
+      "words": [
+        "language"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cue",
+        "value": "rarity"
+      },
+      "words": [
+        "rarete"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cue",
+        "value": "rarity"
+      },
+      "words": [
+        "rarity"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cue",
+        "value": "set"
+      },
+      "words": [
+        "set"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cue",
+        "value": "set"
+      },
+      "words": [
+        "extension"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cue",
+        "value": "edition"
+      },
+      "words": [
+        "edition"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "cue",
+        "value": "edition"
+      },
+      "words": [
+        "edition"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "negation"
+      },
+      "words": [
+        "pas"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "negation"
+      },
+      "words": [
+        "non"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "negation"
+      },
+      "words": [
+        "sans"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "negation"
+      },
+      "words": [
+        "not"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "negation"
+      },
+      "words": [
+        "without"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "le"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "la"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "les"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "un"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "une"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "des"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "du"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "de"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "mes"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "mon"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "ma"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "ses"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "cartes"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "carte"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "et"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "ou"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "avec"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "qui"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "que"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "en"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "au"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "aux"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "dans"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "pour"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "tous"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "toutes"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "tout"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "toute"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "ai"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "je"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "the"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "an"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "of"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "and"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "with"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "my"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "all"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "in"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "cards"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "card"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "that"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "which"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "show"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "me"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "have"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "niveau"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "niv"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "level"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "lvl"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "lv"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "rang"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "rank"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "atk"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "attaque"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "attack"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "def"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "defense"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "defense"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "prix"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "price"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "quantite"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "quantity"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "qte"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "qty"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "exemplaire"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "exemplaires"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "copies"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "cote"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "marche"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "market"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "tendance"
+      ]
+    },
+    {
+      "code": null,
+      "meaning": {
+        "kind": "filler"
+      },
+      "words": [
+        "trend"
+      ]
+    }
+  ],
+  "measures": [
+    {
+      "measure": "level",
+      "postfixOnly": false,
+      "words": [
+        "niveau"
+      ]
+    },
+    {
+      "measure": "level",
+      "postfixOnly": false,
+      "words": [
+        "niv"
+      ]
+    },
+    {
+      "measure": "level",
+      "postfixOnly": false,
+      "words": [
+        "level"
+      ]
+    },
+    {
+      "measure": "level",
+      "postfixOnly": false,
+      "words": [
+        "lvl"
+      ]
+    },
+    {
+      "measure": "level",
+      "postfixOnly": false,
+      "words": [
+        "lv"
+      ]
+    },
+    {
+      "measure": "level",
+      "postfixOnly": true,
+      "words": [
+        "etoile"
+      ]
+    },
+    {
+      "measure": "level",
+      "postfixOnly": true,
+      "words": [
+        "etoiles"
+      ]
+    },
+    {
+      "measure": "level",
+      "postfixOnly": true,
+      "words": [
+        "star"
+      ]
+    },
+    {
+      "measure": "level",
+      "postfixOnly": true,
+      "words": [
+        "stars"
+      ]
+    },
+    {
+      "measure": "rank",
+      "postfixOnly": false,
+      "words": [
+        "rang"
+      ]
+    },
+    {
+      "measure": "rank",
+      "postfixOnly": false,
+      "words": [
+        "rank"
+      ]
+    },
+    {
+      "measure": "linkRating",
+      "postfixOnly": false,
+      "words": [
+        "lien"
+      ]
+    },
+    {
+      "measure": "linkRating",
+      "postfixOnly": false,
+      "words": [
+        "link"
+      ]
+    },
+    {
+      "measure": "atk",
+      "postfixOnly": false,
+      "words": [
+        "atk"
+      ]
+    },
+    {
+      "measure": "atk",
+      "postfixOnly": false,
+      "words": [
+        "attaque"
+      ]
+    },
+    {
+      "measure": "atk",
+      "postfixOnly": false,
+      "words": [
+        "attack"
+      ]
+    },
+    {
+      "measure": "atk",
+      "postfixOnly": false,
+      "words": [
+        "att"
+      ]
+    },
+    {
+      "measure": "def",
+      "postfixOnly": false,
+      "words": [
+        "def"
+      ]
+    },
+    {
+      "measure": "def",
+      "postfixOnly": false,
+      "words": [
+        "defense"
+      ]
+    },
+    {
+      "measure": "def",
+      "postfixOnly": false,
+      "words": [
+        "defense"
+      ]
+    },
+    {
+      "measure": "price",
+      "postfixOnly": false,
+      "words": [
+        "prix"
+      ]
+    },
+    {
+      "measure": "price",
+      "postfixOnly": false,
+      "words": [
+        "prix",
+        "unitaire"
+      ]
+    },
+    {
+      "measure": "price",
+      "postfixOnly": false,
+      "words": [
+        "price"
+      ]
+    },
+    {
+      "measure": "price",
+      "postfixOnly": false,
+      "words": [
+        "unit",
+        "price"
+      ]
+    },
+    {
+      "measure": "market",
+      "postfixOnly": false,
+      "words": [
+        "cote"
+      ]
+    },
+    {
+      "measure": "market",
+      "postfixOnly": false,
+      "words": [
+        "marche"
+      ]
+    },
+    {
+      "measure": "market",
+      "postfixOnly": false,
+      "words": [
+        "prix",
+        "du",
+        "marche"
+      ]
+    },
+    {
+      "measure": "market",
+      "postfixOnly": false,
+      "words": [
+        "tendance"
+      ]
+    },
+    {
+      "measure": "market",
+      "postfixOnly": false,
+      "words": [
+        "market"
+      ]
+    },
+    {
+      "measure": "market",
+      "postfixOnly": false,
+      "words": [
+        "market",
+        "price"
+      ]
+    },
+    {
+      "measure": "market",
+      "postfixOnly": false,
+      "words": [
+        "trend"
+      ]
+    },
+    {
+      "measure": "copies",
+      "postfixOnly": false,
+      "words": [
+        "quantite"
+      ]
+    },
+    {
+      "measure": "copies",
+      "postfixOnly": false,
+      "words": [
+        "qte"
+      ]
+    },
+    {
+      "measure": "copies",
+      "postfixOnly": false,
+      "words": [
+        "exemplaire"
+      ]
+    },
+    {
+      "measure": "copies",
+      "postfixOnly": false,
+      "words": [
+        "exemplaires"
+      ]
+    },
+    {
+      "measure": "copies",
+      "postfixOnly": false,
+      "words": [
+        "quantity"
+      ]
+    },
+    {
+      "measure": "copies",
+      "postfixOnly": false,
+      "words": [
+        "qty"
+      ]
+    },
+    {
+      "measure": "copies",
+      "postfixOnly": false,
+      "words": [
+        "copy"
+      ]
+    },
+    {
+      "measure": "copies",
+      "postfixOnly": false,
+      "words": [
+        "copies"
+      ]
+    }
+  ],
+  "suffixes": [
+    {
+      "cmp": "ge",
+      "words": [
+        "et",
+        "plus"
+      ]
+    },
+    {
+      "cmp": "ge",
+      "words": [
+        "ou",
+        "plus"
+      ]
+    },
+    {
+      "cmp": "ge",
+      "words": [
+        "or",
+        "more"
+      ]
+    },
+    {
+      "cmp": "ge",
+      "words": [
+        "and",
+        "more"
+      ]
+    },
+    {
+      "cmp": "ge",
+      "words": [
+        "and",
+        "up"
+      ]
+    },
+    {
+      "cmp": "le",
+      "words": [
+        "et",
+        "moins"
+      ]
+    },
+    {
+      "cmp": "le",
+      "words": [
+        "ou",
+        "moins"
+      ]
+    },
+    {
+      "cmp": "le",
+      "words": [
+        "or",
+        "less"
+      ]
+    },
+    {
+      "cmp": "le",
+      "words": [
+        "and",
+        "less"
+      ]
+    }
+  ]
+}

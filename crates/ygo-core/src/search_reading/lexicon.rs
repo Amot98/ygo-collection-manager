@@ -9,6 +9,8 @@
 
 use std::sync::LazyLock;
 
+use serde::Serialize;
+
 use crate::database::search::Ownership;
 use crate::search_reading::Edition;
 use crate::text::fold;
@@ -16,7 +18,8 @@ use crate::vocabulary::{
     Attribute, CardType, CollectionRarity, Condition, Frame, Language, Subtype,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", content = "value", rename_all = "camelCase")]
 pub(super) enum Meaning {
     Frame(Frame),
     /// Every monster frame (« monstre »).
@@ -46,7 +49,8 @@ pub(super) enum Meaning {
     Filler,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(super) enum Cue {
     Frame,
     Attribute,
@@ -110,7 +114,8 @@ pub(super) struct Entry {
 }
 
 /// What a number measures.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(super) enum Measure {
     Level,
     Rank,
@@ -138,7 +143,8 @@ pub(super) struct MeasureEntry {
     pub postfix_only: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(super) enum Cmp {
     Gt,
     Ge,
@@ -777,4 +783,26 @@ fn build() -> Vec<Entry> {
         ],
     );
     b.0
+}
+
+/// The lexicon as data, for the simulated core (`app/src/api/fake/lexicon.generated.json`,
+/// written by `cargo test -p ygo`): it reads requests with the same words as the core.
+pub(super) fn export() -> serde_json::Value {
+    let phrases = |list: &[Phrase]| -> Vec<serde_json::Value> {
+        list.iter()
+            .map(|p| serde_json::json!({ "words": p.words, "cmp": p.cmp }))
+            .collect()
+    };
+    serde_json::json!({
+        "entries": entries()
+            .iter()
+            .map(|e| serde_json::json!({ "words": e.words, "code": e.code, "meaning": e.meaning }))
+            .collect::<Vec<_>>(),
+        "measures": measures()
+            .iter()
+            .map(|m| serde_json::json!({ "words": m.words, "measure": m.measure, "postfixOnly": m.postfix_only }))
+            .collect::<Vec<_>>(),
+        "comparatives": phrases(comparatives()),
+        "suffixes": phrases(suffixes()),
+    })
 }

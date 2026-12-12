@@ -152,6 +152,11 @@ pub fn read_search(db: &Db, text: &str, space: FilterScope) -> AppResult<SearchR
     })
 }
 
+/// The words the reading knows, as data: what the simulated core reads requests with.
+pub fn lexicon_export() -> serde_json::Value {
+    lexicon::export()
+}
+
 const MONSTER_FRAMES: [Frame; 8] = [
     Frame::NORMAL,
     Frame::EFFECT,
