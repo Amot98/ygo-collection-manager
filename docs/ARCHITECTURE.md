@@ -340,7 +340,13 @@ version plus récente de l'application refuse de s'ouvrir avec `DATABASE_TOO_NEW
   pesant double (`bm25` pondéré) ; une requête faite d'**un seul** bloc entre guillemets,
   `"nom exact"`, → égalité sur `fold(name)` ; des guillemets parmi d'autres termes (`"Despia" OR
   "Marqué"`) sont des groupes de mots de la syntaxe. Tri `NAME` sur le nom
-  de la langue demandée, repli anglais.
+  de la langue demandée, repli anglais. La demande de l'assistant (`ask`, D26) restreint en plus
+  (`database/ask.rs`) : un set qu'elle nomme est le set de la recherche (ses impressions), sauf si
+  le filtre de set est choisi ; une rareté est celle des impressions du set, ou sans set une rareté
+  imprimée au moins une fois ; le prix est celui affiché (« dès X € », le moins cher du dernier
+  instantané ; l'impression de base du set avec un set) ; quantité et possession comptent les
+  exemplaires possédés (du set, avec un set). Sans tri choisi, les cartes dont le nom correspond à
+  toute la demande passent d'abord.
 - **Tris** : liste de `(champ, sens)` ; absents en dernier dans les deux sens ; départage final
   par id/passcode.
 - **ATK / DEF « ? »** : stockées -1 comme chez YGOPRODeck, affichées « ? ». Elles ne sont dans

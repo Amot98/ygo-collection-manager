@@ -935,6 +935,8 @@ export type DatabaseQuery = DatabaseQuery_Serialize | DatabaseQuery_Deserialize;
 
 export type DatabaseQuery_Deserialize = {
 	q?: string | null,
+	/**  The search assistant's request (D26), apart from `q`, which stays a name search. */
+	ask?: string | null,
 	lang: CardLanguage,
 	page: number,
 	pageSize: number,
@@ -944,6 +946,8 @@ export type DatabaseQuery_Deserialize = {
 
 export type DatabaseQuery_Serialize = {
 	q: string | null,
+	/**  The search assistant's request (D26), apart from `q`, which stays a name search. */
+	ask: string | null,
 	lang: CardLanguage,
 	page: number,
 	pageSize: number,
@@ -965,6 +969,8 @@ export type DatabaseResults_Deserialize = {
 	page: number,
 	pageSize: number,
 	totalPages: number,
+	/**  How the assistant's request was read; `None` without a request. */
+	reading?: SearchReading_Deserialize | null,
 };
 
 export type DatabaseResults_Serialize = {
@@ -973,6 +979,8 @@ export type DatabaseResults_Serialize = {
 	page: number,
 	pageSize: number,
 	totalPages: number,
+	/**  How the assistant's request was read; `None` without a request. */
+	reading: SearchReading_Serialize | null,
 };
 
 export type DatabaseSortField = "NAME" | "ARCHETYPE" | "LEVEL" | "ATK" | "DEF";

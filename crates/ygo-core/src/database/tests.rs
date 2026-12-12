@@ -150,6 +150,7 @@ fn counts(job: &ImportJob, stage: ImportStage) -> Vec<(String, u32)> {
 fn query(lang: CardLanguage) -> DatabaseQuery {
     DatabaseQuery {
         q: None,
+        ask: None,
         lang,
         page: 0,
         page_size: 50,
@@ -1017,4 +1018,201 @@ fn a_printing_upstream_lists_without_a_rarity_can_be_removed_and_restored() {
     );
     assert!(!shown.contains(&"LOB-005 UNKNOWN".to_owned()), "{shown:?}");
     assert!(removed.is_empty(), "{removed:?}");
+}
+
+/// The search assistant (D26) in the Database: what the card is, the set it names (its
+/// printings), rarities printed, the price shown, copies owned; never a card lost for a word of
+/// the vocabulary in its name; what the Database has no data for, set apart.
+#[test]
+fn the_assistant_reads_a_request_into_the_database_search() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = Core::open(Home::at(dir.path().to_path_buf()).unwrap()).unwrap();
+    core.db()
+        .write(|tx| {
+            tx.execute_batch(
+                "insert into cards (passcode, name, name_sort, frame, attribute, type, level, atk, def, ban_tcg, extra, updated_at) values
+                   (46986414, 'Dark Magician', 'dark magician', 'NORMAL', 'DARK', 'SPELLCASTER', 7, 2500, 2100, 3, 0, ''),
+                   (53129443, 'Dark Hole', 'dark hole', 'SPELL', null, 'NORMAL', null, null, null, 3, 0, ''),
+                   (89631139, 'Blue-Eyes White Dragon', 'blue-eyes white dragon', 'NORMAL', 'LIGHT', 'DRAGON', 8, 3000, 2500, 3, 0, ''),
+                   (44508094, 'Stardust Dragon', 'stardust dragon', 'SYNCHRO', 'WIND', 'DRAGON', 8, 2500, 2000, 3, 1, ''),
+                   (63977008, 'Junk Synchron', 'junk synchron', 'EFFECT', 'DARK', 'WARRIOR', 3, 1300, 500, 3, 0, ''),
+                   (48130397, 'Super Polymerization', 'super polymerization', 'SPELL', null, 'QUICK_PLAY', null, null, null, 0, 0, '');
+                 insert into card_subtypes (passcode, subtype) values (63977008, 'TUNER');
+                 insert into card_translations (passcode, lang, name, name_sort) values
+                   (46986414, 'fr', 'Magicien Sombre', 'magicien sombre'), (53129443, 'fr', 'Trou Noir', 'trou noir'),
+                   (89631139, 'fr', 'Dragon Blanc aux Yeux Bleus', 'dragon blanc aux yeux bleus');
+                 insert into cards_fts (name, passcode, lang) values
+                   ('Dark Magician', 46986414, 'en'), ('Magicien Sombre', 46986414, 'fr'),
+                   ('Dark Hole', 53129443, 'en'), ('Trou Noir', 53129443, 'fr'),
+                   ('Blue-Eyes White Dragon', 89631139, 'en'), ('Dragon Blanc aux Yeux Bleus', 89631139, 'fr'),
+                   ('Stardust Dragon', 44508094, 'en'), ('Junk Synchron', 63977008, 'en'),
+                   ('Super Polymerization', 48130397, 'en');
+                 insert into sets (code, name, total_cards, release_date) values
+                   ('LOB', 'Legend of Blue Eyes White Dragon', 126, '2002-03-08'),
+                   ('SDY', 'Starter Deck: Yugi', 50, '2002-03-29');
+                 insert into set_cards (set_code, passcode, number, rarity) values
+                   ('LOB', 46986414, '005', 'ULTRA_RARE'), ('LOB', 89631139, '001', 'ULTRA_RARE'),
+                   ('LOB', 53129443, '052', 'SUPER_RARE'), ('SDY', 46986414, '006', 'COMMON'),
+                   ('SDY', 53129443, '021', 'COMMON');
+                 insert into price_snapshots (id, imported_at, matched, unmatched, sets_resolved) values (1, '2026-12-01', 0, 0, 0);
+                 insert into card_prices (snapshot_id, id_product, passcode, set_code, id_expansion, product_name, version, exact_match, trend_cents) values
+                   (1, 1, 46986414, 'LOB', 1, 'Dark Magician', null, 1, 4000),
+                   (1, 2, 46986414, 'SDY', 2, 'Dark Magician', null, 1, 150),
+                   (1, 3, 89631139, 'LOB', 1, 'Blue-Eyes White Dragon', null, 1, 9000),
+                   (1, 4, 53129443, 'SDY', 2, 'Dark Hole', null, 1, 80);",
+            )?;
+            Ok(())
+        })
+        .unwrap();
+    let copy = |passcode, name: &str, set: &str, quantity| UpsertCard {
+        passcode,
+        name: name.into(),
+        language: Language::EN,
+        quantity,
+        set: set.into(),
+        rarity: CollectionRarity::COMMON,
+        first_edition: false,
+        condition: Condition::NM,
+        archetype: None,
+        price_cents: 100,
+        comment: None,
+    };
+    cards::add_cards(
+        core.db(),
+        vec![
+            copy(46986414, "Dark Magician", "SDY", 3),
+            copy(89631139, "Blue-Eyes", "LOB", 1),
+        ],
+    )
+    .unwrap();
+    let asked = |ask: &str, lang: CardLanguage| {
+        let results = search::search(
+            core.db(),
+            DatabaseQuery {
+                ask: Some(ask.into()),
+                ..query(lang)
+            },
+        )
+        .unwrap();
+        let mut found: Vec<String> = results.items.iter().map(|i| i.card.name.clone()).collect();
+        found.sort();
+        found
+    };
+    use CardLanguage::{En, Fr};
+    assert_eq!(
+        asked("dragon lumière niveau 8", Fr),
+        ["Dragon Blanc aux Yeux Bleus"]
+    );
+    assert_eq!(
+        asked("magie rapide interdite", En),
+        ["Super Polymerization"]
+    );
+    assert_eq!(asked("atk ≥ 2500 syntoniseur", En), Vec::<String>::new());
+    assert_eq!(asked("syntoniseur", En), ["Junk Synchron"]);
+    assert_eq!(
+        asked("type dragon niveau 8", En),
+        ["Blue-Eyes White Dragon", "Stardust Dragon"]
+    );
+    // A word of the vocabulary in a name, in either language.
+    assert_eq!(asked("Dark Hole", En), ["Dark Hole"]);
+    assert_eq!(asked("trou noir", Fr), ["Trou Noir"]);
+    // Rarity without a set: printed at least once at it; with the set it names: its printings.
+    assert_eq!(
+        asked("ultra rare", En),
+        ["Blue-Eyes White Dragon", "Dark Magician"]
+    );
+    let lob = search::search(
+        core.db(),
+        DatabaseQuery {
+            ask: Some("super rare LOB".into()),
+            ..query(En)
+        },
+    )
+    .unwrap();
+    assert_eq!(lob.items.len(), 1);
+    assert_eq!(lob.items[0].card.name, "Dark Hole");
+    assert_eq!(
+        lob.items[0].printing.as_ref().map(|p| p.number.as_str()),
+        Some("052")
+    );
+    // The set filter wins over a set the request names.
+    let chosen = DatabaseFilters {
+        set: Some("SDY".into()),
+        ..DatabaseFilters::default()
+    };
+    let sdy = search::search(
+        core.db(),
+        DatabaseQuery {
+            ask: Some("LOB".into()),
+            filters: chosen,
+            ..query(En)
+        },
+    )
+    .unwrap();
+    assert!(
+        sdy.items
+            .iter()
+            .all(|i| i.printing.as_ref().is_some_and(|p| p.set == "SDY"))
+    );
+    // The price shown: the cheapest printing, or the set's.
+    assert_eq!(asked("prix < 2 €", En), ["Dark Hole", "Dark Magician"]);
+    assert_eq!(
+        asked("prix > 30 LOB", En),
+        ["Blue-Eyes White Dragon", "Dark Magician"]
+    );
+    // Copies owned, possession.
+    assert_eq!(asked("doubles", En), ["Dark Magician"]);
+    assert_eq!(
+        asked("possédées", En),
+        ["Blue-Eyes White Dragon", "Dark Magician"]
+    );
+    assert_eq!(asked("dragon pas possédées", En), ["Stardust Dragon"]);
+    // What the Database has no data for is set apart, and said.
+    let nm = search::search(
+        core.db(),
+        DatabaseQuery {
+            ask: Some("dark magician NM".into()),
+            ..query(En)
+        },
+    )
+    .unwrap();
+    let names: Vec<_> = nm.items.iter().map(|i| i.card.name.as_str()).collect();
+    assert_eq!(names, ["Dark Magician"]);
+    let reading = nm.reading.unwrap();
+    assert_eq!(
+        reading
+            .elsewhere
+            .iter()
+            .map(|p| p.text.as_str())
+            .collect::<Vec<_>>(),
+        ["NM"]
+    );
+    // The request narrows what the search bar finds; no request, no reading.
+    let both = search::search(
+        core.db(),
+        DatabaseQuery {
+            q: Some("dark".into()),
+            ask: Some("magie".into()),
+            ..query(En)
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        both.items
+            .iter()
+            .map(|i| i.card.name.as_str())
+            .collect::<Vec<_>>(),
+        ["Dark Hole"]
+    );
+    assert_eq!(search::search(core.db(), query(En)).unwrap().reading, None);
+    // The name the whole request finds comes first.
+    let first = search::search(
+        core.db(),
+        DatabaseQuery {
+            ask: Some("Dark Magician".into()),
+            ..query(En)
+        },
+    )
+    .unwrap();
+    assert_eq!(first.items[0].card.name, "Dark Magician");
 }

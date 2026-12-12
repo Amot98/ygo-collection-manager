@@ -126,7 +126,7 @@ CSV */, fields?: string[] /* champs modifiés, UPDATE et BULK_UPDATE */, undone,
 
 | Commande | Entrée | Sortie |
 |---|---|---|
-| `search_database` | `{ q?, lang, page, pageSize, sort: Sort<DatabaseSortField>[], filters: DatabaseFilters }` | `Page<DatabaseItem>` |
+| `search_database` | `{ q?, ask?, lang, page, pageSize, sort: Sort<DatabaseSortField>[], filters: DatabaseFilters }` — `ask` : la demande de l'assistant de recherche (D26) ; un code de set qu'elle nomme est le set de la recherche (ses impressions) quand le filtre de set est vide | `Page<DatabaseItem> & { reading? }` (comme `search_collection`) |
 | `autocomplete_cards` | `q, lang, limit (1–20)` | `CardSuggestion[]` |
 | `get_card` | `passcode, lang` | `CardDetail { card, printings (récentes d'abord, corrections appliquées), removedPrintings, ownership }` — `CardPrinting { set, setName, releaseDate?, number, rarity, added }` (`added` : ajoutée par l'utilisateur) ; `removedPrintings` : celles qu'il a retirées |
 | `add_printing` | `printing: { passcode, setCode, number, rarity }` | `null` — ajoute une impression que YGOPRODeck ne liste pas, ou rétablit une impression retirée ; gardée par les imports. `number` : `022` ou le code imprimé (`DUAD-FR022`). NOT_FOUND (`passcode` `unknown`) ; VALIDATION : `setCode` `required`/`invalid`/`unknown_value`, `number` `required`/`invalid`/`taken` (déjà là), `rarity` `unknown_value` (`UNKNOWN`) |

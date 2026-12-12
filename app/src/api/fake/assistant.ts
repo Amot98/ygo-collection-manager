@@ -21,7 +21,7 @@ export type CardFacts = Pick<
 
 export type RowFacts = { card: CardFacts | null; trendCents: number | null };
 
-const within = (value: number | null | undefined, b: Bounds) =>
+export const within = (value: number | null | undefined, b: Bounds) =>
   (b.min == null && b.max == null) ||
   (value != null && (b.min == null || value >= b.min) && (b.max == null || value <= b.max));
 
@@ -96,23 +96,49 @@ function nameCondition(name: string): ((name: string) => boolean) | null {
   return found && ((n: string) => !found(n));
 }
 
-/** The test a row must pass; `null` when the request can match nothing. */
-export function askMatcher(
+/**
+ * The test an item must pass, whatever the space (`search_reading/apply.rs`): `passes` reads one
+ * filter, `names` gives the names searched; `null` when the request can match nothing.
+ */
+export function readingMatcher<T>(
   reading: SearchReading,
   text: string,
-): ((row: CollectionCard, facts: RowFacts) => boolean) | null {
+  passesFilter: (filter: ReadFilter, item: T) => boolean,
+  names: (item: T) => string[],
+): ((item: T) => boolean) | null {
+  const named = (test: ((name: string) => boolean) | null, item: T) =>
+    test !== null && names(item).some((n) => test(n));
   if (!reading.parts.length) {
-    const named = nameMatch(text);
-    return named && ((row) => named(row.name));
+    const test = nameMatch(text);
+    return test && ((item) => named(test, item));
   }
   const only = reading.parts.filter((p) => p.onlyFilter);
   const either = reading.parts.filter((p) => !p.onlyFilter);
   const leftover = reading.name ? nameCondition(reading.name) : null;
   const together = nameMatch(either.map((p) => p.text).join(" "));
-  return (row, facts) =>
-    only.every((p) => passes(p.filter, row, facts)) &&
-    (!leftover || leftover(row.name)) &&
+  return (item) =>
+    only.every((p) => passesFilter(p.filter, item)) &&
+    (!leftover || named(leftover, item)) &&
     (reading.together
-      ? either.every((p) => passes(p.filter, row, facts)) || (together?.(row.name) ?? false)
-      : either.every((p) => passes(p.filter, row, facts) || (nameMatch(p.text)?.(row.name) ?? false)));
+      ? either.every((p) => passesFilter(p.filter, item)) || named(together, item)
+      : either.every((p) => passesFilter(p.filter, item) || named(nameMatch(p.text), item)));
+}
+
+/** The test a collection row must pass; `null` when the request can match nothing. */
+export function askMatcher(
+  reading: SearchReading,
+  text: string,
+): ((row: CollectionCard, facts: RowFacts) => boolean) | null {
+  const test = readingMatcher<[CollectionCard, RowFacts]>(
+    reading,
+    text,
+    (filter, [row, facts]) => passes(filter, row, facts),
+    ([row]) => [row.name],
+  );
+  return test && ((row, facts) => test([row, facts]));
+}
+
+/** What the card is, for the filters that read the card only (frame, attribute, level…). */
+export function cardPasses(filter: ReadFilter, card: CardFacts): boolean {
+  return passes(filter, {} as CollectionCard, { card, trendCents: null });
 }

@@ -36,6 +36,8 @@ import {
   type FakeDatabaseCard,
 } from "@/api/fake/databaseFixtures";
 import { FakePrices } from "@/api/fake/prices";
+import { cardPasses, readingMatcher, within } from "@/api/fake/assistant";
+import { readSearch } from "@/api/fake/searchReading";
 import { matches, parse } from "@/api/fake/searchSyntax";
 
 /** The language a card code's letters give (`FR`, and `F` on the first European prints). */
@@ -153,10 +155,26 @@ export class FakeDatabase {
     if (query.pageSize < 1 || query.pageSize > 100)
       throw fail("VALIDATION", "pageSize must be between 1 and 100");
     const f = query.filters ?? {};
-    const set = f.set?.trim().toUpperCase() || null;
-    if (!set && (f.rarity?.length ?? 0) > 0) {
+    const chosenSet = f.set?.trim().toUpperCase() || null;
+    if (!chosenSet && (f.rarity?.length ?? 0) > 0) {
       throw fail("VALIDATION", "the rarity filter needs a set");
     }
+    // The assistant's request (D26): a set it names is the search's set, unless one is chosen.
+    const ask = query.ask?.trim() || null;
+    const reading = ask
+      ? readSearch(ask, "DATABASE", (code) => this.sets.some((s) => s.code === code))
+      : null;
+    const askedSet =
+      reading?.parts.flatMap((p) => (p.filter.kind === "set" ? p.filter.value : []))[0] ?? null;
+    const set = chosenSet ?? askedSet;
+    const none = {
+      items: [],
+      totalCount: 0,
+      page: query.page,
+      pageSize: query.pageSize,
+      totalPages: 0,
+      reading,
+    };
     const q = query.q?.trim() ?? "";
     if (/^\d+$/.test(q)) {
       const hit = this.cards.find((c) => c.passcode === Number(q));
@@ -167,13 +185,13 @@ export class FakeDatabase {
           page: 0,
           pageSize: 1,
           totalPages: 1,
+          reading,
         };
     }
     const inner = q ? parseExactName(q) : null;
     const exact = inner ? fold(inner) : null;
     const parsed = q && !exact ? parse(q) : null;
-    if (q && !exact && !parsed)
-      return { items: [], totalCount: 0, page: query.page, pageSize: query.pageSize, totalPages: 0 };
+    if (q && !exact && !parsed) return none;
 
     const names = (c: FakeDatabaseCard) => [c.name, ...(query.lang === "fr" && c.nameFr ? [c.nameFr] : [])];
     const textMatches = (c: FakeDatabaseCard) =>
@@ -229,9 +247,49 @@ export class FakeDatabase {
       if (f.ownership === "missing") hits = hits.filter((h) => this.owned(h.card.passcode, set) === 0);
     }
 
+    // The request narrows what the search and the filters found (`database/ask.rs`).
+    if (reading && ask) {
+      const owned = (h: Hit) => this.owned(h.card.passcode, set);
+      const asked = readingMatcher<Hit>(
+        reading,
+        ask,
+        (filter, h) => {
+          switch (filter.kind) {
+            case "rarity":
+              return h.printing
+                ? h.printing.rarities.some((r) => filter.value.includes(r as never))
+                : h.card.printings.some(([, , r]) => filter.value.includes(r as never));
+            case "price":
+            case "market": {
+              const trend = this.prices.best([h.card.passcode], set)[0]?.trendCents ?? null;
+              return trend != null && within(trend, filter.value);
+            }
+            case "quantity":
+              return within(owned(h), filter.value);
+            case "ownership":
+              return filter.value === "missing" ? owned(h) === 0 : owned(h) > 0;
+            case "set":
+            case "language":
+            case "condition":
+            case "edition":
+              return true;
+            default:
+              return cardPasses(filter, h.card);
+          }
+        },
+        (h) => names(h.card),
+      );
+      if (!asked) return none;
+      hits = hits.filter(asked);
+    }
+    // Its own relevance orders first by default: the cards its whole text names.
+    const askedNames = ask && !query.sort?.length ? parse(ask) : null;
+    const relevance = (h: Hit) => (askedNames && names(h.card).some((n) => matches(askedNames, n)) ? 0 : 1);
+
     const displayName = (c: FakeDatabaseCard) => fold(query.lang === "fr" && c.nameFr ? c.nameFr : c.name);
     const keys = query.sort ?? [];
     hits.sort((a, b) => {
+      if (relevance(a) !== relevance(b)) return relevance(a) - relevance(b);
       for (const { field, direction } of keys) {
         const value = (c: FakeDatabaseCard) =>
           ({ NAME: displayName(c), ARCHETYPE: c.archetype, LEVEL: c.level, ATK: c.atk, DEF: c.def })[field];
@@ -257,6 +315,7 @@ export class FakeDatabase {
       page: query.page,
       pageSize: query.pageSize,
       totalPages: Math.ceil(hits.length / query.pageSize),
+      reading,
     };
   }
 

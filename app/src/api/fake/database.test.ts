@@ -134,4 +134,26 @@ describe("simulated database", () => {
     expect(result).toMatchObject({ status: "FAILED", error: expect.stringContaining("Translation") });
     expect(result.stages.map((s) => s.status)).toEqual(["COMPLETED", "COMPLETED", "FAILED", "SKIPPED"]);
   });
+
+  it("narrows by the search assistant's request as the core reads it (D26)", async () => {
+    const core = createFakeCore();
+    const asked = async (ask: string, lang: "en" | "fr" = "en") =>
+      (await core.searchDatabase({ ...page, lang, ask })).items.map((i) => i.card.name);
+    expect(await asked("dragon lumière niveau 8", "fr")).toEqual(["Dragon Blanc aux Yeux Bleus"]);
+    expect(await asked("magie rapide")).toEqual(["Mystical Space Typhoon", "Scapegoat"]);
+    // A word of the vocabulary in a name: still found, and first.
+    expect((await asked("Monster Reborn"))[0]).toBe("Monster Reborn");
+    expect((await asked("Cyber Dragon"))[0]).toBe("Cyber Dragon");
+    // A set the request names lists its printings, unless the set filter is chosen.
+    const lob = await core.searchDatabase({ ...page, lang: "en", ask: "LOB" });
+    expect(lob.items.length).toBeGreaterThan(0);
+    expect(lob.items.every((i) => i.printing?.set === "LOB")).toBe(true);
+    const sdy = await core.searchDatabase({ ...page, lang: "en", ask: "LOB", filters: { set: "SDY" } });
+    expect(sdy.items.every((i) => i.printing?.set === "SDY")).toBe(true);
+    // What the Database has no data for is said, neither applied nor required in the name.
+    const nm = await core.searchDatabase({ ...page, lang: "en", ask: "dark magician NM" });
+    expect(nm.items.map((i) => i.card.name)).toEqual(["Dark Magician", "Dark Magician Girl"]);
+    expect(nm.reading?.elsewhere.map((p) => p.text)).toEqual(["NM"]);
+    expect((await core.searchDatabase({ ...page, lang: "en" })).reading).toBeNull();
+  });
 });

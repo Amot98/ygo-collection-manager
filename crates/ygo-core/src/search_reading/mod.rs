@@ -25,6 +25,7 @@
 //! Every part comes with the request rewritten without it (`without`) and, for a word, with it
 //! quoted (`as_name`): corrections are texts the core writes.
 
+pub(crate) mod apply;
 mod lexicon;
 #[cfg(test)]
 mod tests;

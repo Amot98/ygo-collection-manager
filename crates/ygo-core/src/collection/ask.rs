@@ -1,5 +1,6 @@
 //! The search assistant in the collection (D26): a request read by [`crate::search_reading`],
-//! turned into one SQL condition on `collection_cards c`.
+//! turned into one SQL condition on `collection_cards c` by the rules of
+//! [`crate::search_reading::apply`].
 //!
 //! - nothing understood: the request is a name search, as the search bar's text;
 //! - R1 and filters only (comparisons, values after their cue): applied as they are;
@@ -13,8 +14,8 @@ use rusqlite::types::Value;
 
 use crate::database::criteria::{CardCriteria, card_conditions, placeholders};
 use crate::prices::query::{LATEST_SNAPSHOT, row_trend};
-use crate::search_reading::{Bounds, Edition, ReadFilter, SearchReading};
-use crate::search_syntax::fts_expression;
+use crate::search_reading::apply::{self, bounds};
+use crate::search_reading::{Edition, ReadFilter, SearchReading};
 use crate::vocabulary::Frame;
 
 /// The condition the request puts on `c`, its arguments pushed onto `args`; `None` when it can
@@ -24,70 +25,31 @@ pub(crate) fn condition(
     text: &str,
     args: &mut Vec<Value>,
 ) -> Option<String> {
-    if reading.parts.is_empty() {
-        return fts_expression(text).map(|expression| name_match(&expression, args));
-    }
-    let mut all: Vec<String> = Vec::new();
-    for part in reading.parts.iter().filter(|p| p.only_filter) {
-        all.push(filter(&part.filter, args));
-    }
-    if let Some(name) = &reading.name
-        && let Some(words) = name_condition(name, args)
-    {
-        all.push(words);
-    }
-    let either: Vec<_> = reading.parts.iter().filter(|p| !p.only_filter).collect();
-    if reading.together {
-        let filters: Vec<String> = either.iter().map(|p| filter(&p.filter, args)).collect();
-        let words: Vec<&str> = either.iter().map(|p| p.text.as_str()).collect();
-        let named = fts_expression(&words.join(" ")).map(|e| name_match(&e, args));
-        all.push(match named {
-            Some(named) => format!("(({}) or {named})", filters.join(" and ")),
-            None => format!("({})", filters.join(" and ")),
-        });
-    } else {
-        for part in either {
-            let filtered = filter(&part.filter, args);
-            all.push(match fts_expression(&part.text) {
-                Some(e) => format!("({filtered} or {})", name_match(&e, args)),
-                None => filtered,
-            });
-        }
-    }
-    Some(if all.is_empty() {
-        "1".to_owned()
-    } else {
-        all.join(" and ")
-    })
+    apply::condition(reading, text, args, &mut Collection)
 }
 
 /// Order first the rows whose name the whole request finds, as the search bar would.
 pub(crate) fn relevance(text: &str, args: &mut Vec<Value>) -> Option<String> {
-    fts_expression(text).map(|e| format!("({}) desc", name_match(&e, args)))
+    apply::relevance(text, args, &mut Collection)
 }
 
-fn name_match(expression: &str, args: &mut Vec<Value>) -> String {
-    args.push(Value::Text(format!("name : ({expression})")));
-    format!(
-        "c.rowid in (select rowid from collection_cards_fts where collection_cards_fts match ?{})",
-        args.len()
-    )
-}
+struct Collection;
 
-/// The words left for the name: searched as the search bar's syntax; exclusions alone (`-blanc`,
-/// nothing else to search) only exclude.
-fn name_condition(name: &str, args: &mut Vec<Value>) -> Option<String> {
-    if let Some(expression) = fts_expression(name) {
-        return Some(name_match(&expression, args));
+impl apply::Space for Collection {
+    fn filter(&mut self, filter: &ReadFilter, args: &mut Vec<Value>) -> String {
+        row_filter(filter, args)
     }
-    let excluded: Vec<&str> = name
-        .split_whitespace()
-        .filter_map(|word| word.strip_prefix('-'))
-        .collect();
-    fts_expression(&excluded.join(" ")).map(|e| format!("not {}", name_match(&e, args)))
+
+    fn name(&mut self, expression: &str, args: &mut Vec<Value>) -> String {
+        args.push(Value::Text(format!("name : ({expression})")));
+        format!(
+            "c.rowid in (select rowid from collection_cards_fts where collection_cards_fts match ?{})",
+            args.len()
+        )
+    }
 }
 
-fn filter(filter: &ReadFilter, args: &mut Vec<Value>) -> String {
+fn row_filter(filter: &ReadFilter, args: &mut Vec<Value>) -> String {
     let texts = |values: Vec<&str>, args: &mut Vec<Value>| {
         placeholders(args, values.into_iter().map(|v| Value::Text(v.to_owned())))
     };
@@ -221,19 +183,4 @@ fn card(criteria: CardCriteria<'_>, more: Option<&str>, args: &mut Vec<Value>) -
         "exists (select 1 from cards k where k.passcode = c.passcode and {})",
         conditions.join(" and ")
     )
-}
-
-fn bounds(expression: &str, b: &Bounds, args: &mut Vec<Value>) -> String {
-    let mut sides = Vec::new();
-    for (op, bound) in [(">=", b.min), ("<=", b.max)] {
-        if let Some(bound) = bound {
-            args.push(Value::Integer(bound.into()));
-            sides.push(format!("{expression} {op} ?{}", args.len()));
-        }
-    }
-    if sides.is_empty() {
-        "1".to_owned()
-    } else {
-        format!("({})", sides.join(" and "))
-    }
 }

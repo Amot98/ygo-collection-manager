@@ -6,6 +6,9 @@
 //! an exact name. Names, descriptions and pendulum texts come in the
 //! requested language and fall back to English field by field.
 //!
+//! The search assistant's request (`ask`, D26) narrows further (`database/ask.rs`); a set code
+//! in it is the search's set when no set filter is chosen. The results say how it was read.
+//!
 //! With a set filter, results are that set's *printings* (one per collector number, with the
 //! rarities it was printed in), and rarity and ownership filters
 //! apply to that set.
@@ -22,10 +25,11 @@ use crate::database::criteria::{CardCriteria, card_conditions, placeholders};
 use crate::database::model::Card;
 use crate::error::{AppError, AppResult, FieldError};
 use crate::prices::query::{PrintingPrice, best_prices_in};
+use crate::search_reading::{SearchReading, read_in};
 use crate::search_syntax::fts_expression;
 use crate::settings::CardLanguage;
 use crate::storage::Db;
-use crate::vocabulary::{Attribute, CardType, DatabaseRarity, Frame, Subtype};
+use crate::vocabulary::{Attribute, CardType, DatabaseRarity, FilterScope, Frame, Subtype};
 
 pub const PAGE_SIZE_MAX: u32 = 100;
 pub const SUGGESTIONS_MAX: u32 = 20;
@@ -79,6 +83,9 @@ pub struct DatabaseFilters {
 #[serde(rename_all = "camelCase")]
 pub struct DatabaseQuery {
     pub q: Option<String>,
+    /// The search assistant's request (D26), apart from `q`, which stays a name search.
+    #[serde(default)]
+    pub ask: Option<String>,
     pub lang: CardLanguage,
     pub page: u32,
     pub page_size: u32,
@@ -119,6 +126,8 @@ pub struct DatabaseResults {
     pub page: u32,
     pub page_size: u32,
     pub total_pages: u32,
+    /// How the assistant's request was read; `None` without a request.
+    pub reading: Option<SearchReading>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
@@ -226,12 +235,16 @@ pub fn search(db: &Db, query: DatabaseQuery) -> AppResult<DatabaseResults> {
         let lang = query.lang.code();
         let collection_id = collection_store::collection_id(conn)?;
         let q = query.q.as_deref().map(str::trim).filter(|q| !q.is_empty());
+        let ask = query.ask.as_deref().map(str::trim).filter(|a| !a.is_empty());
+        let reading = ask.map(|a| read_in(conn, a, FilterScope::DATABASE)).transpose()?;
+        // A set the request names is the search's set, unless the set filter is chosen.
+        let set = set.clone().or_else(|| reading.as_ref().and_then(super::ask::set_of));
 
         if let Some(passcode) = q.and_then(|q| q.parse::<u32>().ok())
             && let Some(item) = by_passcode(conn, &collection_id, passcode, lang)?
         {
             let items = with_prices(conn, vec![item], None)?;
-            return Ok(DatabaseResults { items, total_count: 1, page: 0, page_size: 1, total_pages: 1 });
+            return Ok(DatabaseResults { items, total_count: 1, page: 0, page_size: 1, total_pages: 1, reading });
         }
 
         let mut args: Vec<Value> = vec![Value::Text(lang.into()), Value::Text(collection_id.clone())];
@@ -246,7 +259,7 @@ pub fn search(db: &Db, query: DatabaseQuery) -> AppResult<DatabaseResults> {
                 let n = args.len();
                 conditions.push(format!("(c.name_sort = fold(?{n}) or t.name_sort = fold(?{n}))"));
             } else {
-                let Some(terms) = fts_expression(q) else { return Ok(empty(&query)) };
+                let Some(terms) = fts_expression(q) else { return Ok(empty(&query, reading)) };
                 args.push(Value::Text(format!("name : ({terms})")));
                 let n = args.len();
                 // bm25() cannot run inside an aggregate, and SQLite would flatten a plain subquery
@@ -262,10 +275,12 @@ pub fn search(db: &Db, query: DatabaseQuery) -> AppResult<DatabaseResults> {
             }
         }
 
+        let mut set_arg = None;
         let owned_expr = match &set {
             Some(code) => {
                 args.push(Value::Text(code.clone()));
                 let n = args.len();
+                set_arg = Some(n);
                 let mut having = String::new();
                 if !f.rarity.is_empty() {
                     let list = placeholders(&mut args, f.rarity.iter().map(|r| Value::Text(r.as_str().into())));
@@ -293,6 +308,14 @@ pub fn search(db: &Db, query: DatabaseQuery) -> AppResult<DatabaseResults> {
 
         card_conditions("c", &CardCriteria::from(f), &mut args, &mut conditions);
 
+        let scope = super::ask::Scope { set: set_arg, owned: &owned_expr };
+        if let (Some(ask), Some(reading)) = (ask, &reading) {
+            match super::ask::condition(reading, ask, &mut args, &scope) {
+                Some(condition) => conditions.push(condition),
+                None => return Ok(empty(&query, Some(reading.clone()))),
+            }
+        }
+
         let body = format!(
             " from cards c left join card_translations t on t.passcode = c.passcode and t.lang = ?1{from}{}",
             if conditions.is_empty() { String::new() } else { format!(" where {}", conditions.join(" and ")) }
@@ -300,7 +323,9 @@ pub fn search(db: &Db, query: DatabaseQuery) -> AppResult<DatabaseResults> {
         // Counted over the same projection as the page, so both statements bind the same parameters.
         let total_count: u32 = conn.query_row(&format!("{with}select count(*) from (select {owned_expr}{body})"), params_from_iter(args.iter()), |r| r.get(0))?;
 
-        let order = order_by(&query.sort, ranked, set.is_some());
+        // The request's own relevance orders by default: its argument is the page query's only.
+        let ask_order = ask.filter(|_| !ranked).and_then(|a| super::ask::relevance(a, &mut args, &scope));
+        let order = order_by(&query.sort, ranked, set.is_some(), ask_order.as_deref());
         args.push(Value::Integer(query.page_size.into()));
         let limit = args.len();
         args.push(Value::Integer(i64::from(query.page) * i64::from(query.page_size)));
@@ -336,6 +361,7 @@ pub fn search(db: &Db, query: DatabaseQuery) -> AppResult<DatabaseResults> {
             page: query.page,
             page_size: query.page_size,
             total_pages: total_count.div_ceil(query.page_size),
+            reading,
         })
     })
 }
@@ -391,9 +417,15 @@ fn exact_name(q: &str) -> Option<String> {
     (!inner.is_empty() && !inner.replace("\"\"", "").contains('"')).then_some(name)
 }
 
-fn order_by(sort: &[Sort<DatabaseSortField>], ranked: bool, in_set: bool) -> String {
+fn order_by(
+    sort: &[Sort<DatabaseSortField>],
+    ranked: bool,
+    in_set: bool,
+    ask_order: Option<&str>,
+) -> String {
     let mut keys = Vec::new();
     if sort.is_empty() {
+        keys.extend(ask_order.map(str::to_owned));
         keys.push(if ranked {
             "hits.rank".to_owned()
         } else if in_set {
@@ -442,13 +474,14 @@ fn rarity_list(text: Option<&str>) -> Vec<DatabaseRarity> {
     list
 }
 
-fn empty(query: &DatabaseQuery) -> DatabaseResults {
+fn empty(query: &DatabaseQuery, reading: Option<SearchReading>) -> DatabaseResults {
     DatabaseResults {
         items: Vec::new(),
         total_count: 0,
         page: query.page,
         page_size: query.page_size,
         total_pages: 0,
+        reading,
     }
 }
 
@@ -468,6 +501,7 @@ pub fn autocomplete(
         db,
         DatabaseQuery {
             q: Some(q.to_owned()),
+            ask: None,
             lang,
             page: 0,
             page_size: limit,
