@@ -5878,7 +5878,7 @@ dependencies = [
 
 [[package]]
 name = "ygo"
-version = "1.5.8"
+version = "1.6.0"
 dependencies = [
  "log",
  "serde",
@@ -5901,7 +5901,7 @@ dependencies = [
 
 [[package]]
 name = "ygo-cli"
-version = "1.5.8"
+version = "1.6.0"
 dependencies = [
  "regex",
  "serde",
@@ -5911,7 +5911,7 @@ dependencies = [
 
 [[package]]
 name = "ygo-core"
-version = "1.5.8"
+version = "1.6.0"
 dependencies = [
  "lopdf",
  "r2d2",
