@@ -1,5 +1,6 @@
 /**
- * A stand-in for the Database's upstream (YGOPRODeck, YAML Yugi, artwork) for the smoke tests:
+ * A stand-in for the Database's upstream (YGOPRODeck, YAML Yugi, artwork, Konami's deck sheet)
+ * for the smoke tests:
  * the real application imports from it through `YGO_UPSTREAM_BASE`, laid out like
  * crates/ygo-core/src/Database/tests.rs. No test ever reaches the real services.
  */
@@ -38,7 +39,35 @@ const PIXEL = Buffer.from(
   "base64",
 );
 
+/**
+ * A stand-in for Konami's French deck sheet: one A4 page without form fields, bearing the labels
+ * the core recognises the sheet by (crates/ygo-core/src/decks/sheet). Built with its cross-reference
+ * table, as a real PDF.
+ */
+function frenchSheet(): Buffer {
+  const content = "BT /F1 10 Tf 20 20 Td (Cartes Monstre COSSY ID Side Deck) Tj ET";
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.2 841.68] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+  ];
+  let pdf = "%PDF-1.7\n";
+  const offsets = objects.map((body, i) => {
+    const offset = pdf.length;
+    pdf += `${i + 1} 0 obj\n${body}\nendobj\n`;
+    return offset;
+  });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  pdf += offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("");
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(pdf, "latin1");
+}
+
 const ROUTES: Record<string, [number, string, string | Buffer]> = {
+  "/sheets/YGO_Constructed_Decklist_FR.pdf": [200, "application/pdf", frenchSheet()],
   "/cardsets": [
     200,
     "application/json",

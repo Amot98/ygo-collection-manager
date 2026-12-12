@@ -1,9 +1,12 @@
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { $, browser, expect } from "@wdio/globals";
 import { invoke } from "../ipc.ts";
 
 /**
  * Decks through the real core: the Genesys import, a deck saved and summarised (migration V5),
- * the structural refusal, then the Decks space showing it.
+ * the structural refusal, then the Decks space showing it, and its tournament deck sheet.
  */
 type Job = { id: string; status: string; error: string | null };
 
@@ -39,9 +42,10 @@ describe("decks through the real core", () => {
       deck: { name: "Magiciens", main: [DARK_MAGICIAN, DARK_MAGICIAN, BLUE_EYES], extra: [], side: [] },
     });
     expect(deck.main).toEqual([DARK_MAGICIAN, DARK_MAGICIAN, BLUE_EYES]);
-    const [summary] = await invoke<{ name: string; issues: { kind: string }[]; genesysPoints: number | null }[]>(
-      "list_decks",
-    );
+    const [summary] =
+      await invoke<{ name: string; issues: { kind: string }[]; genesysPoints: number | null }[]>(
+        "list_decks",
+      );
     expect(summary).toMatchObject({ name: "Magiciens", genesysPoints: 0 });
     expect(summary?.issues.map((i) => i.kind)).toEqual(["mainTooSmall"]);
     const cards = await invoke<{ card: { name: string } }[]>("get_deck_cards", {
@@ -60,5 +64,44 @@ describe("decks through the real core", () => {
     await $("a=Magiciens").click();
     await expect($("h1=Magiciens")).toBeDisplayed();
     await expect($("section[aria-label='Main deck']")).toBeDisplayed();
+  });
+
+  it("fills the tournament deck sheet from the deck: downloaded once, kept, written in French", async () => {
+    // The dialog, up to the native save dialog WebDriver cannot answer.
+    await $("button=Exporter").click();
+    await $("button[role='radio']*=Feuille de tournoi").click();
+    await expect($("label=COSSY ID")).toBeDisplayed();
+    await expect($("button=Créer le PDF")).toBeDisplayed();
+    await browser.keys("Escape");
+
+    // The command the button sends once a path is chosen.
+    const file = join(mkdtempSync(join(tmpdir(), "ygo-app-sheet-")), "magiciens.pdf");
+    const sheet = {
+      language: "fr",
+      player: { firstName: "Yugi", lastName: "Muto", playerId: "0123456789", country: "France" },
+      main: [DARK_MAGICIAN, DARK_MAGICIAN, BLUE_EYES],
+      extra: [],
+      side: [],
+    };
+    await invoke("write_deck_sheet", { sheet, path: file });
+    const pdf = readFileSync(file).toString("latin1");
+    expect(pdf.startsWith("%PDF")).toBe(true);
+    const hex = (text: string) => `<${Buffer.from(text, "latin1").toString("hex").toUpperCase()}> Tj`;
+    expect(pdf).toContain(hex("Magicien Sombre"));
+    expect(pdf).toContain(hex("Blue-Eyes White Dragon"));
+    expect(pdf).toContain(hex("Yugi"));
+
+    const { dataDir } = await invoke<{ dataDir: string }>("get_app_info");
+    expect(existsSync(join(dataDir, "sheets", "YGO_Constructed_Decklist_FR.pdf"))).toBe(true);
+
+    await expect(
+      invoke("write_deck_sheet", {
+        sheet: { ...sheet, player: { ...sheet.player, playerId: "12AB" } },
+        path: file,
+      }),
+    ).rejects.toThrow(/VALIDATION/);
+    await expect(
+      invoke("write_deck_sheet", { sheet: { ...sheet, language: "en" }, path: file }),
+    ).rejects.toThrow(/UPSTREAM_UNAVAILABLE/);
   });
 });
