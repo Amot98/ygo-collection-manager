@@ -13,6 +13,8 @@ A value lives in about ten places, Rust and TypeScript. `6cea5be` (Overframe) an
 - [ ] `crates/ygo-core/src/vocabulary.rs` — the constant, its order, its upstream aliases.
       Order matters: rarity, language and condition sort by vocabulary order, not alphabetically.
 - [ ] `crates/ygo-core/src/collection/search.rs` — sort order / filter mapping.
+- [ ] `crates/ygo-core/src/search_reading/lexicon.rs` — a French and an English word (and its code)
+      for the search assistant; `the_lexicon_covers_the_vocabulary_in_both_languages` fails until then.
 - [ ] `crates/ygo-core/src/prices/rarity.rs` — Cardmarket product rarity.
 - [ ] `crates/ygo-core/src/database/store.rs` + `database/tests.rs` — when the import must read it
       (an upstream label), with a canned-file test.

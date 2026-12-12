@@ -1,0 +1,415 @@
+[
+  {
+    "text": "dragon lumière niveau 8",
+    "space": "DATABASE",
+    "parts": [
+      { "text": "dragon", "filter": { "kind": "cardType", "value": ["DRAGON"] } },
+      { "text": "lumière", "filter": { "kind": "attribute", "value": ["LIGHT"] } },
+      { "text": "niveau 8", "filter": { "kind": "level", "value": { "min": 8, "max": 8 } }, "onlyFilter": true }
+    ],
+    "name": null,
+    "together": true
+  },
+  {
+    "text": "prix > 5 NM",
+    "parts": [
+      { "text": "prix > 5", "filter": { "kind": "price", "value": { "min": 501, "max": null } }, "onlyFilter": true },
+      { "text": "NM", "filter": { "kind": "condition", "value": ["NM"] } }
+    ],
+    "name": null,
+    "together": true
+  },
+  {
+    "text": "prix > 5 NM",
+    "space": "DATABASE",
+    "parts": [
+      { "text": "prix > 5", "filter": { "kind": "price", "value": { "min": 501, "max": null } }, "onlyFilter": true }
+    ],
+    "elsewhere": ["NM"],
+    "name": null,
+    "together": false
+  },
+  {
+    "text": "ultra rare LOB",
+    "sets": ["LOB"],
+    "parts": [
+      { "text": "ultra rare", "filter": { "kind": "rarity", "value": ["ULTRA_RARE"] } },
+      { "text": "LOB", "filter": { "kind": "set", "value": ["LOB"] } }
+    ],
+    "name": null,
+    "together": true
+  },
+  {
+    "text": "ultra rare LOB",
+    "space": "DATABASE",
+    "sets": ["LOB"],
+    "parts": [
+      { "text": "ultra rare", "filter": { "kind": "rarity", "value": ["ULTRA_RARE"] } },
+      { "text": "LOB", "filter": { "kind": "set", "value": ["LOB"] }, "onlyFilter": true }
+    ],
+    "together": true
+  },
+  {
+    "text": "doubles en français",
+    "parts": [
+      { "text": "doubles", "filter": { "kind": "quantity", "value": { "min": 2, "max": null } } },
+      { "text": "en français", "filter": { "kind": "language", "value": ["FR"] } }
+    ],
+    "name": null,
+    "together": true
+  },
+  {
+    "text": "doubles en français",
+    "space": "DATABASE",
+    "parts": [{ "text": "doubles", "filter": { "kind": "quantity", "value": { "min": 2, "max": null } } }],
+    "elsewhere": ["en français"],
+    "together": true
+  },
+  {
+    "text": "magie rapide interdite",
+    "space": "DATABASE",
+    "parts": [
+      { "text": "magie", "filter": { "kind": "frame", "value": ["SPELL"] } },
+      { "text": "rapide", "filter": { "kind": "cardType", "value": ["QUICK_PLAY"] } },
+      { "text": "interdite", "filter": { "kind": "limit", "value": [0] } }
+    ],
+    "name": null,
+    "together": true
+  },
+  {
+    "text": "atk ≥ 2500 syntoniseur",
+    "space": "DATABASE",
+    "parts": [
+      { "text": "atk ≥ 2500", "filter": { "kind": "atk", "value": { "min": 2500, "max": null } }, "onlyFilter": true },
+      { "text": "syntoniseur", "filter": { "kind": "subtype", "value": ["TUNER"] } }
+    ],
+    "name": null,
+    "together": true
+  },
+  {
+    "text": "Dark Hole",
+    "space": "DATABASE",
+    "parts": [{ "text": "Dark", "filter": { "kind": "attribute", "value": ["DARK"] } }],
+    "name": "Hole",
+    "together": false
+  },
+  {
+    "text": "Monster Reborn NM",
+    "parts": [
+      {
+        "text": "Monster",
+        "filter": { "kind": "frame", "value": ["NORMAL", "EFFECT", "RITUAL", "FUSION", "SYNCHRO", "XYZ", "LINK", "PENDULUM"] }
+      },
+      { "text": "NM", "filter": { "kind": "condition", "value": ["NM"] } }
+    ],
+    "name": "Reborn",
+    "together": false
+  },
+  { "text": "Cyber Dragon", "parts": [{ "text": "Dragon", "filter": { "kind": "cardType", "value": ["DRAGON"] } }], "name": "Cyber" },
+  {
+    "text": "Dragon Blanc aux Yeux Bleus",
+    "parts": [{ "text": "Dragon", "filter": { "kind": "cardType", "value": ["DRAGON"] } }],
+    "name": "Blanc Yeux Bleus",
+    "together": false
+  },
+  {
+    "text": "Blue-Eyes White Dragon",
+    "parts": [{ "text": "Dragon", "filter": { "kind": "cardType", "value": ["DRAGON"] } }],
+    "name": "Blue-Eyes White"
+  },
+  {
+    "text": "les dragons lumière",
+    "parts": [
+      { "text": "dragons", "filter": { "kind": "cardType", "value": ["DRAGON"] } },
+      { "text": "lumière", "filter": { "kind": "attribute", "value": ["LIGHT"] } }
+    ],
+    "name": null,
+    "together": true
+  },
+  { "text": "drag", "parts": [], "name": "drag", "together": false },
+  {
+    "text": "dragon lumi",
+    "parts": [{ "text": "dragon", "filter": { "kind": "cardType", "value": ["DRAGON"] } }],
+    "name": "lumi",
+    "together": false
+  },
+  { "text": "LUMIERE", "parts": [{ "text": "LUMIERE", "filter": { "kind": "attribute", "value": ["LIGHT"] } }] },
+  {
+    "text": "lumière OR ténèbres",
+    "parts": [{ "text": "lumière OR ténèbres", "filter": { "kind": "attribute", "value": ["LIGHT", "DARK"] } }],
+    "name": null,
+    "together": true
+  },
+  {
+    "text": "magie | piège contre",
+    "parts": [
+      { "text": "magie | piège", "filter": { "kind": "frame", "value": ["SPELL", "TRAP"] } },
+      { "text": "contre", "filter": { "kind": "cardType", "value": ["COUNTER"] } }
+    ],
+    "together": true
+  },
+  { "text": "dragon OR kuriboh", "parts": [], "name": "dragon OR kuriboh" },
+  { "text": "\"dark\" hole", "parts": [], "name": "\"dark\" hole", "together": false },
+  { "text": "-dark hole", "parts": [], "name": "-dark hole" },
+  {
+    "text": "dragon -blanc",
+    "parts": [{ "text": "dragon", "filter": { "kind": "cardType", "value": ["DRAGON"] } }],
+    "name": "-blanc",
+    "together": true
+  },
+  {
+    "text": "magie normale",
+    "parts": [
+      { "text": "magie", "filter": { "kind": "frame", "value": ["SPELL"] } },
+      { "text": "normale", "filter": { "kind": "cardType", "value": ["NORMAL"] } }
+    ]
+  },
+  { "text": "normal", "parts": [{ "text": "normal", "filter": { "kind": "frame", "value": ["NORMAL"] } }] },
+  {
+    "text": "piège continu",
+    "parts": [
+      { "text": "piège", "filter": { "kind": "frame", "value": ["TRAP"] } },
+      { "text": "continu", "filter": { "kind": "cardType", "value": ["CONTINUOUS"] } }
+    ]
+  },
+  {
+    "text": "magie rituelle",
+    "parts": [
+      { "text": "magie", "filter": { "kind": "frame", "value": ["SPELL"] } },
+      { "text": "rituelle", "filter": { "kind": "cardType", "value": ["RITUAL"] } }
+    ]
+  },
+  { "text": "rituel", "parts": [{ "text": "rituel", "filter": { "kind": "frame", "value": ["RITUAL"] } }] },
+  {
+    "text": "monstre effet",
+    "parts": [{ "text": "effet", "filter": { "kind": "frame", "value": ["EFFECT"] } }],
+    "name": null,
+    "together": true
+  },
+  { "text": "pendule", "parts": [{ "text": "pendule", "filter": { "kind": "pendulum" } }] },
+  { "text": "lien", "parts": [{ "text": "lien", "filter": { "kind": "frame", "value": ["LINK"] } }] },
+  {
+    "text": "lien 2",
+    "parts": [{ "text": "lien 2", "filter": { "kind": "linkRating", "value": { "min": 2, "max": 2 } }, "onlyFilter": true }]
+  },
+  {
+    "text": "LINK-3",
+    "parts": [{ "text": "LINK-3", "filter": { "kind": "linkRating", "value": { "min": 3, "max": 3 } }, "onlyFilter": true }]
+  },
+  {
+    "text": "rang 4",
+    "parts": [{ "text": "rang 4", "filter": { "kind": "rank", "value": { "min": 4, "max": 4 } }, "onlyFilter": true }]
+  },
+  {
+    "text": "niveau 7+",
+    "parts": [{ "text": "niveau 7+", "filter": { "kind": "level", "value": { "min": 7, "max": null } }, "onlyFilter": true }]
+  },
+  {
+    "text": "niveau 4 à 6",
+    "parts": [{ "text": "niveau 4 à 6", "filter": { "kind": "level", "value": { "min": 4, "max": 6 } }, "onlyFilter": true }]
+  },
+  {
+    "text": "8 étoiles",
+    "parts": [{ "text": "8 étoiles", "filter": { "kind": "level", "value": { "min": 8, "max": 8 } }, "onlyFilter": true }]
+  },
+  {
+    "text": "lv8",
+    "parts": [{ "text": "lv8", "filter": { "kind": "level", "value": { "min": 8, "max": 8 } }, "onlyFilter": true }]
+  },
+  {
+    "text": "2500 atk",
+    "parts": [{ "text": "2500 atk", "filter": { "kind": "atk", "value": { "min": 2500, "max": 2500 } }, "onlyFilter": true }]
+  },
+  {
+    "text": "atk 2000-2500",
+    "parts": [{ "text": "atk 2000-2500", "filter": { "kind": "atk", "value": { "min": 2000, "max": 2500 } }, "onlyFilter": true }]
+  },
+  {
+    "text": "def<=1000",
+    "parts": [{ "text": "def<=1000", "filter": { "kind": "def", "value": { "min": null, "max": 1000 } }, "onlyFilter": true }]
+  },
+  {
+    "text": "attaque au moins 3000",
+    "parts": [
+      { "text": "attaque au moins 3000", "filter": { "kind": "atk", "value": { "min": 3000, "max": null } }, "onlyFilter": true }
+    ]
+  },
+  {
+    "text": "entre 5 et 10 €",
+    "parts": [
+      { "text": "entre 5 et 10 €", "filter": { "kind": "price", "value": { "min": 500, "max": 1000 } }, "onlyFilter": true }
+    ]
+  },
+  {
+    "text": "plus de 5 €",
+    "parts": [{ "text": "plus de 5 €", "filter": { "kind": "price", "value": { "min": 501, "max": null } }, "onlyFilter": true }]
+  },
+  {
+    "text": "moins de 0,50€",
+    "parts": [{ "text": "moins de 0,50€", "filter": { "kind": "price", "value": { "min": null, "max": 49 } }, "onlyFilter": true }]
+  },
+  {
+    "text": "5€+",
+    "parts": [{ "text": "5€+", "filter": { "kind": "price", "value": { "min": 500, "max": null } }, "onlyFilter": true }]
+  },
+  {
+    "text": "under 2 euros",
+    "parts": [{ "text": "under 2 euros", "filter": { "kind": "price", "value": { "min": null, "max": 199 } }, "onlyFilter": true }]
+  },
+  {
+    "text": "cote > 10",
+    "parts": [{ "text": "cote > 10", "filter": { "kind": "market", "value": { "min": 1001, "max": null } }, "onlyFilter": true }]
+  },
+  {
+    "text": "prix du marché > 10",
+    "space": "DATABASE",
+    "parts": [
+      { "text": "prix du marché > 10", "filter": { "kind": "price", "value": { "min": 1001, "max": null } }, "onlyFilter": true }
+    ]
+  },
+  {
+    "text": "x3",
+    "parts": [{ "text": "x3", "filter": { "kind": "quantity", "value": { "min": 3, "max": 3 } }, "onlyFilter": true }]
+  },
+  {
+    "text": "plus de 2 exemplaires",
+    "parts": [
+      { "text": "plus de 2 exemplaires", "filter": { "kind": "quantity", "value": { "min": 3, "max": null } }, "onlyFilter": true }
+    ]
+  },
+  {
+    "text": "niveau 2,5",
+    "parts": [],
+    "name": "2,5",
+    "together": false
+  },
+  { "text": "> 5", "parts": [], "name": null, "unread": ["> 5"] },
+  { "text": "Number 39: Utopia", "parts": [], "name": "Number 39: Utopia" },
+  {
+    "text": "Horus the Black Flame Dragon LV8",
+    "parts": [
+      { "text": "Dragon", "filter": { "kind": "cardType", "value": ["DRAGON"] } },
+      { "text": "LV8", "filter": { "kind": "level", "value": { "min": 8, "max": 8 } }, "onlyFilter": true }
+    ],
+    "name": "Horus Black Flame",
+    "together": false
+  },
+  { "text": "pas interdite", "parts": [], "name": null, "unread": ["pas interdite"] },
+  {
+    "text": "magie sans syntoniseur",
+    "parts": [{ "text": "magie", "filter": { "kind": "frame", "value": ["SPELL"] } }],
+    "unread": ["sans syntoniseur"],
+    "together": true
+  },
+  {
+    "text": "pas possédées",
+    "space": "DATABASE",
+    "parts": [{ "text": "pas possédées", "filter": { "kind": "ownership", "value": "missing" } }]
+  },
+  {
+    "text": "manquantes LOB",
+    "space": "DATABASE",
+    "sets": ["LOB"],
+    "parts": [
+      { "text": "manquantes", "filter": { "kind": "ownership", "value": "missing" } },
+      { "text": "LOB", "filter": { "kind": "set", "value": ["LOB"] }, "onlyFilter": true }
+    ]
+  },
+  { "text": "possédées", "parts": [], "elsewhere": ["possédées"] },
+  {
+    "text": "type dragon",
+    "parts": [{ "text": "type dragon", "filter": { "kind": "cardType", "value": ["DRAGON"] }, "onlyFilter": true }],
+    "together": false
+  },
+  {
+    "text": "attribut ténèbres",
+    "parts": [{ "text": "attribut ténèbres", "filter": { "kind": "attribute", "value": ["DARK"] }, "onlyFilter": true }]
+  },
+  {
+    "text": "état nm",
+    "parts": [{ "text": "état nm", "filter": { "kind": "condition", "value": ["NM"] }, "onlyFilter": true }]
+  },
+  {
+    "text": "langue fr",
+    "parts": [{ "text": "langue fr", "filter": { "kind": "language", "value": ["FR"] }, "onlyFilter": true }]
+  },
+  {
+    "text": "set lob",
+    "sets": ["LOB"],
+    "parts": [{ "text": "set lob", "filter": { "kind": "set", "value": ["LOB"] }, "onlyFilter": true }]
+  },
+  { "text": "Type Zero Magic Crusher", "parts": [], "name": "Zero Magic Crusher" },
+  { "text": "nm fr", "parts": [], "name": "nm fr" },
+  {
+    "text": "NM FR",
+    "parts": [
+      { "text": "NM", "filter": { "kind": "condition", "value": ["NM"] } },
+      { "text": "FR", "filter": { "kind": "language", "value": ["FR"] } }
+    ]
+  },
+  { "text": "ScR", "parts": [{ "text": "ScR", "filter": { "kind": "rarity", "value": ["SECRET_RARE"] } }] },
+  { "text": "SCR", "parts": [{ "text": "SCR", "filter": { "kind": "rarity", "value": ["SECRET_RARE"] } }] },
+  { "text": "scr", "parts": [], "name": "scr" },
+  {
+    "text": "Collector's Rare",
+    "parts": [{ "text": "Collector's Rare", "filter": { "kind": "rarity", "value": ["COLLECTOR_RARE"] } }]
+  },
+  {
+    "text": "gold secret rare",
+    "parts": [{ "text": "gold secret rare", "filter": { "kind": "rarity", "value": ["GOLD_SECRET_RARE"] } }]
+  },
+  { "text": "light", "parts": [{ "text": "light", "filter": { "kind": "attribute", "value": ["LIGHT"] } }] },
+  { "text": "light played", "parts": [{ "text": "light played", "filter": { "kind": "condition", "value": ["LP"] } }] },
+  { "text": "illimitée", "parts": [{ "text": "illimitée", "filter": { "kind": "limit", "value": [3] } }] },
+  { "text": "semi-limitées", "parts": [{ "text": "semi-limitées", "filter": { "kind": "limit", "value": [2] } }] },
+  { "text": "édition illimitée", "parts": [{ "text": "édition illimitée", "filter": { "kind": "edition", "value": "UNLIMITED" } }] },
+  { "text": "1re édition", "parts": [{ "text": "1re édition", "filter": { "kind": "edition", "value": "FIRST" } }] },
+  { "text": "1st", "parts": [{ "text": "1st", "filter": { "kind": "edition", "value": "FIRST" } }] },
+  {
+    "text": "Bête-Guerrier",
+    "parts": [{ "text": "Bête-Guerrier", "filter": { "kind": "cardType", "value": ["BEAST_WARRIOR"] } }]
+  },
+  { "text": "bêtes ailées", "parts": [{ "text": "bêtes ailées", "filter": { "kind": "cardType", "value": ["WINGED_BEAST"] } }] },
+  { "text": "quick-play spell", "parts": [
+    { "text": "quick-play", "filter": { "kind": "cardType", "value": ["QUICK_PLAY"] } },
+    { "text": "spell", "filter": { "kind": "frame", "value": ["SPELL"] } }
+  ] },
+  {
+    "text": "POT DE CUPIDITÉ",
+    "parts": [{ "text": "DE", "filter": { "kind": "language", "value": ["DE"] } }],
+    "name": "POT CUPIDITÉ",
+    "together": false
+  },
+  { "text": "Good Goblin Housekeeping", "space": "DATABASE", "parts": [], "name": "Good Goblin Housekeeping" },
+  {
+    "text": "Good Goblin Housekeeping",
+    "parts": [{ "text": "Good", "filter": { "kind": "condition", "value": ["GD"] } }],
+    "name": "Goblin Housekeeping"
+  },
+  {
+    "text": "dark magician NM",
+    "space": "DATABASE",
+    "parts": [{ "text": "dark", "filter": { "kind": "attribute", "value": ["DARK"] } }],
+    "elsewhere": ["NM"],
+    "name": "magician"
+  },
+  {
+    "text": "LOB MRD",
+    "space": "DATABASE",
+    "sets": ["LOB", "MRD"],
+    "parts": [{ "text": "LOB", "filter": { "kind": "set", "value": ["LOB"] }, "onlyFilter": true }],
+    "unread": ["MRD"],
+    "name": null
+  },
+  {
+    "text": "LOB MRD",
+    "sets": ["LOB", "MRD"],
+    "parts": [
+      { "text": "LOB", "filter": { "kind": "set", "value": ["LOB"] } },
+      { "text": "MRD", "filter": { "kind": "set", "value": ["MRD"] } }
+    ]
+  },
+  { "text": "HERO", "sets": ["LOB"], "parts": [], "name": "HERO" },
+  { "text": "46986414", "parts": [], "name": "46986414" },
+  { "text": "", "parts": [], "name": null, "together": false }
+]

@@ -17,6 +17,7 @@ pub mod imports;
 pub mod prices;
 pub mod recognize;
 pub mod scan;
+pub mod search_reading;
 mod search_syntax;
 pub mod settings;
 pub mod settings_file;

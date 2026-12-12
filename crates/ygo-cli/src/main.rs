@@ -18,8 +18,8 @@ use serde::de::DeserializeOwned;
 use ygo_core::collection::{breakdown, cards, completion, csv, saved_filters, search, value};
 use ygo_core::database::{import as database_import, search as database};
 use ygo_core::prices::{download as price_download, import as price_import, query as prices};
-use ygo_core::vocabulary::ImportStatus;
-use ygo_core::{AppError, Core, Home, decks, history, wants};
+use ygo_core::vocabulary::{FilterScope, ImportStatus};
+use ygo_core::{AppError, Core, Home, decks, history, search_reading, wants};
 
 const USAGE: &str = "usage: ygo-cli <command> [args]
   summary
@@ -43,7 +43,8 @@ const USAGE: &str = "usage: ygo-cli <command> [args]
   price-moves <en|fr|de|it|es|pt>                  (the collection's moves between the two latest snapshots)
   recognize <image|folder>...                      (reads card photos with Windows' OCR; writes nothing)
   scan-dir <folder|off>    scan-check   (one look at the scan folder, then its inbox)   scan-inbox
-  decks | deck <id>        wants <en|fr|de|it|es|pt>   add-wants <WantInput[] json>";
+  decks | deck <id>        wants <en|fr|de|it|es|pt>   add-wants <WantInput[] json>
+  read-search <text> [collection|database]          (what the search assistant understands; writes nothing)";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -121,6 +122,14 @@ fn run(core: &Core, command: &str, args: &[String]) -> Outcome {
         "redo" => out(history::redo(db)),
         "rewind" => out(history::rewind_to(db, &arg(0)?)),
         "revert" => out(history::revert(db, &arg(0)?)),
+        "read-search" => {
+            let space = match args.get(1).map(String::as_str) {
+                None | Some("collection") => FilterScope::COLLECTION,
+                Some("database") => FilterScope::DATABASE,
+                Some(other) => return Err(format!("read-search: unknown space {other}")),
+            };
+            out(search_reading::read_search(db, &arg(0)?, space))
+        }
         "filters" => out(saved_filters::list(db, json(&format!("\"{}\"", arg(0)?))?)),
         "save-filter" => out(saved_filters::save(db, json(&arg(0)?)?)),
         "delete-filter" => out(saved_filters::delete(db, &arg(0)?)),
