@@ -94,6 +94,43 @@ test.describe("Liste de souhaits", () => {
     await expect(again.getByText(/déjà dans votre liste avec la même impression/)).toBeVisible();
   });
 
+  test("several wants selected, edited together, then removed and restored", async ({ page }) => {
+    await openApp(page, { path: "/wants" });
+    const ash = page.getByRole("row").filter({ hasText: "Cendres de Fleur et Joyeux Printemps" });
+    const magician = page.getByRole("row").filter({ hasText: "Magicien Sombre" });
+    await page.getByRole("checkbox", { name: "Sélectionner Cendres de Fleur et Joyeux Printemps" }).check();
+    await page.getByRole("checkbox", { name: "Sélectionner Magicien Sombre" }).check();
+    const bar = page.getByRole("region", { name: "2 souhaits sélectionnés" });
+    await expect(bar).toContainText("4 cartes voulues");
+    await expectAccessible(page, "wishlist selection");
+
+    await bar.getByRole("button", { name: "Modifier en masse" }).click();
+    const edit = page.getByRole("dialog", { name: "Modifier 2 souhaits" });
+    await edit.getByRole("textbox", { name: "Quantité" }).fill("2");
+    await edit.getByRole("textbox", { name: "Prix maximum (€)" }).fill("12,50");
+    await expectAccessible(page, "wishlist bulk edit");
+    await edit.getByRole("button", { name: "Appliquer à 2 souhaits" }).click();
+    await expect(edit).toBeHidden();
+    await expect(page.getByText("2 souhaits modifiés")).toBeVisible();
+    await expect(ash).toContainText("×2");
+    await expect(ash).toContainText(/12,50\s€/);
+    await expect(magician).toContainText(/12,50\s€/);
+
+    await bar.getByRole("button", { name: "Retirer" }).click();
+    const confirm = page.getByRole("alertdialog", { name: "Retirer 2 souhaits de la liste ?" });
+    await confirm.getByRole("button", { name: "Retirer" }).click();
+    await expect(page.getByText("2 souhaits retirés de votre liste")).toBeVisible();
+    await expect(bar).toBeHidden();
+    await expect(magician).toHaveCount(0);
+    await page
+      .locator("[data-sonner-toast]")
+      .filter({ hasText: "2 souhaits retirés de votre liste" })
+      .getByRole("button", { name: "Annuler" })
+      .click();
+    await expect(page.getByText("2 souhaits rétablis")).toBeVisible();
+    await expect(magician).toContainText(/12,50\s€/);
+  });
+
   test("copies the list in Cardmarket's Wants format", async ({ page, context, browserName }) => {
     // WebKit lets no test read the clipboard: the text itself is checked on Chromium (WebView2).
     test.skip(browserName === "webkit", "no clipboard permission in WebKit tests");

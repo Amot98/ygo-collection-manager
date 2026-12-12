@@ -998,6 +998,15 @@ export function useUpdateWant(options?: Silent) {
   );
 }
 
+/** Changes several wants, one after the other, the list refreshed once at the end. */
+export function useUpdateWants() {
+  const core = useCore();
+  return useWantMutation(async (changes: { id: string; want: WantInput }[]) => {
+    for (const { id, want } of changes) await core.updateWant(id, want);
+    return changes.length;
+  });
+}
+
 /** Deletes wants; resolves to what was deleted, for « Annuler ». */
 export function useDeleteWants() {
   const core = useCore();

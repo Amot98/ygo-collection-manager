@@ -1,4 +1,14 @@
-import { ClipboardCopy, Coins, ExternalLink, Heart, Pencil, Plus, Trash2, TrendingDown } from "lucide-react";
+import {
+  ClipboardCopy,
+  Coins,
+  ExternalLink,
+  Heart,
+  Pencil,
+  Plus,
+  Trash2,
+  TrendingDown,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Want_Serialize as Want, WantInput_Deserialize as WantInput } from "@/bindings";
@@ -11,11 +21,13 @@ import { PriceTrend } from "@/components/domain/price";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { useUiState } from "@/components/layout/UiState";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
 import { Skeleton } from "@/components/ui/misc";
 import { SegmentedGroup } from "@/components/ui/toggle-group";
 import { cardmarketProductUrl, cardmarketUrl } from "@/domain/vocabulary";
 import { cardmarketWants, exportLosesDetails } from "@/features/wants/cardmarket";
+import { WantBulkDeleteDialog, WantBulkEditDialog } from "@/features/wants/WantBulkDialogs";
 import { openExternal } from "@/lib/external";
 import { useFormat } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -29,6 +41,8 @@ export function WantsPage() {
   const wants = useWants(lang);
   const { openWantForm } = useUiState();
   const [show, setShow] = useState<Show>("all");
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);
   const list = wants.data ?? [];
 
   const addButton = (
@@ -56,6 +70,22 @@ export function WantsPage() {
       )
       .catch(() => notifyFailure(t("errors.INTERNAL")));
   const shown = show === "below" ? list.filter((w) => w.below) : list;
+  // Only the wants on screen are acted on: a filter or a deletion elsewhere drops the others.
+  const selectedWants = shown.filter((w) => selected.has(w.id));
+  const select = (ids: string[], checked: boolean) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      for (const id of ids) {
+        if (checked) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  const selectAll = (checked: boolean) =>
+    select(
+      shown.map((w) => w.id),
+      checked,
+    );
 
   return (
     <div className="flex flex-col gap-4">
@@ -69,26 +99,48 @@ export function WantsPage() {
       </div>
       {wants.isError && <p className="text-body text-error">{t("wants.loadError")}</p>}
       {wants.isPending ? <Skeleton className="h-24 rounded-md" /> : <WantStats wants={list} />}
-      <div className="flex items-center gap-3">
-        <span className="text-caption font-semibold text-fg-secondary">{t("wants.filter")}</span>
-        <SegmentedGroup<Show>
-          label={t("wants.filter")}
-          size="sm"
-          value={show}
-          onValueChange={setShow}
-          options={[
-            { value: "all", label: t("wants.filterAll") },
-            { value: "below", label: t("wants.filterBelow") },
-          ]}
+      {selectedWants.length > 0 ? (
+        <SelectionBar
+          wants={selectedWants}
+          shown={shown.length}
+          onToggle={selectAll}
+          onEdit={() => setDialog("edit")}
+          onDelete={() => setDialog("delete")}
+          onClear={() => setSelected(new Set())}
         />
-      </div>
+      ) : (
+        <div className="flex items-center gap-3">
+          <span className="text-caption font-semibold text-fg-secondary">{t("wants.filter")}</span>
+          <SegmentedGroup<Show>
+            label={t("wants.filter")}
+            size="sm"
+            value={show}
+            onValueChange={setShow}
+            options={[
+              { value: "all", label: t("wants.filterAll") },
+              { value: "below", label: t("wants.filterBelow") },
+            ]}
+          />
+        </div>
+      )}
       {wants.isPending ? (
         <Skeleton className="h-64 rounded-md" />
       ) : shown.length === 0 ? (
         <p className="text-body text-fg-secondary">{t("wants.noneBelow")}</p>
       ) : (
-        <WantTable wants={shown} />
+        <WantTable wants={shown} selected={selected} onSelect={select} onSelectAll={selectAll} />
       )}
+      <WantBulkEditDialog
+        wants={selectedWants}
+        open={dialog === "edit"}
+        onOpenChange={(open) => setDialog(open ? "edit" : null)}
+      />
+      <WantBulkDeleteDialog
+        wants={selectedWants}
+        open={dialog === "delete"}
+        onOpenChange={(open) => setDialog(open ? "delete" : null)}
+        onDeleted={() => setSelected(new Set())}
+      />
     </div>
   );
 }
@@ -127,7 +179,69 @@ function WantStats({ wants }: { wants: Want[] }) {
   );
 }
 
-function WantTable({ wants }: { wants: Want[] }) {
+/** Replaces the filter while wants are selected. */
+function SelectionBar({
+  wants,
+  shown,
+  onToggle,
+  onEdit,
+  onDelete,
+  onClear,
+}: {
+  wants: Want[];
+  shown: number;
+  onToggle: (checked: boolean) => void;
+  onEdit: () => void;
+  onDelete: () => void;
+  onClear: () => void;
+}) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  const state = wants.length === shown ? true : "indeterminate";
+  const copies = wants.reduce((sum, w) => sum + w.quantity, 0);
+  return (
+    <div
+      role="region"
+      aria-label={t("wants.selection.summary", { count: wants.length })}
+      className="flex flex-wrap items-center gap-3 rounded-md border border-primary bg-primary/15 px-4 py-2"
+    >
+      <Checkbox
+        aria-label={t("wants.selection.toggleAll")}
+        checked={state}
+        onCheckedChange={(checked) => onToggle(checked === true)}
+      />
+      <span className="text-body-strong">{t("wants.selection.summary", { count: wants.length })}</span>
+      <span className="text-caption text-fg-secondary tabular-nums">
+        {t("wants.selection.details", { count: copies, copies: format.number(copies) })}
+      </span>
+      <div className="ml-auto flex items-center gap-2">
+        <Button variant="tonal" onClick={onEdit}>
+          <Pencil aria-hidden className="size-4" />
+          {t("selection.bulkEdit")}
+        </Button>
+        <Button variant="danger" onClick={onDelete}>
+          <Trash2 aria-hidden className="size-4" />
+          {t("wants.selection.delete")}
+        </Button>
+        <Button variant="text" onClick={onClear} aria-label={t("selection.clear")}>
+          <X aria-hidden className="size-4" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function WantTable({
+  wants,
+  selected,
+  onSelect,
+  onSelectAll,
+}: {
+  wants: Want[];
+  selected: ReadonlySet<string>;
+  onSelect: (ids: string[], checked: boolean) => void;
+  onSelectAll: (checked: boolean) => void;
+}) {
   const { t } = useTranslation();
   const format = useFormat();
   const { openWantForm } = useUiState();
@@ -151,10 +265,14 @@ function WantTable({ wants }: { wants: Want[] }) {
       )
       .catch(() => undefined);
 
+  const count = wants.filter((w) => selected.has(w.id)).length;
+  const allState = count === 0 ? false : count === wants.length ? true : "indeterminate";
+
   return (
     <div className="overflow-x-auto rounded-md border border-border bg-paper">
       <table className="w-full table-fixed border-collapse">
         <colgroup>
+          <col className="w-col-check" />
           <col />
           <col className="w-56" />
           <col className="w-24" />
@@ -164,6 +282,13 @@ function WantTable({ wants }: { wants: Want[] }) {
         </colgroup>
         <thead className="border-b border-border text-left text-caption text-fg-secondary">
           <tr>
+            <th scope="col" className="px-3 py-2">
+              <Checkbox
+                aria-label={t("wants.table.selectAll")}
+                checked={allState}
+                onCheckedChange={(checked) => onSelectAll(checked === true)}
+              />
+            </th>
             <th scope="col" className="px-3 py-2 font-semibold">
               {t("wants.table.card")}
             </th>
@@ -186,7 +311,21 @@ function WantTable({ wants }: { wants: Want[] }) {
         </thead>
         <tbody>
           {wants.map((want) => (
-            <tr key={want.id} className="h-row border-b border-border last:border-b-0">
+            <tr
+              key={want.id}
+              aria-selected={selected.has(want.id)}
+              className={cn(
+                "h-row border-b border-border last:border-b-0",
+                selected.has(want.id) && "bg-primary/12",
+              )}
+            >
+              <td className="px-3">
+                <Checkbox
+                  aria-label={t("wants.table.selectRow", { name: want.name })}
+                  checked={selected.has(want.id)}
+                  onCheckedChange={(checked) => onSelect([want.id], checked === true)}
+                />
+              </td>
               <td className="px-3 py-1.5">
                 <div className="flex items-center gap-3">
                   <CardThumb passcode={want.passcode} name={want.name} frame={want.frame} zoom />

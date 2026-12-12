@@ -352,7 +352,12 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   impression », rareté ou « toute rareté »), quantité et exemplaires possédés de la cible, prix
   maximum avec l'état (« Passée sous votre seuil » en or, « Sous votre seuil » en vert, « Pas encore
   atteint »), prix du marché (or) avec sa variation depuis la mise à jour précédente, puis
-  Cardmarket, Modifier, Retirer (toast « Annuler »). Vide : « Votre liste de souhaits est vide ».
+  Cardmarket, Modifier, Retirer (toast « Annuler »). Une case à cocher par ligne (et dans l'en-tête,
+  pour les souhaits affichés) : la même barre de sélection que la collection remplace « Afficher »
+  (« n souhaits sélectionnés », cartes voulues, « Modifier en masse », « Retirer », ✕) ; la
+  modification en masse change la quantité et le prix maximum (« Inchangé / Remplacer / Aucun »),
+  la carte, le set et la rareté restant souhait par souhait ; retirer confirme en listant les
+  souhaits, et les deux toasts offrent « Annuler ». Vide : « Votre liste de souhaits est vide ».
   Le formulaire (dialogue) : carte (autocomplétion de la Database), set (suggestions de la carte,
   vide = toutes), rareté (« Toute rareté » ou celles de la carte), quantité, prix maximum (vide =
   aucun) ; une cible déjà voulue porte la quantité au plus grand (« Déjà dans votre liste… »), et en
