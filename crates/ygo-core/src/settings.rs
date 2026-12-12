@@ -5,6 +5,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+use crate::decks::sheet::DeckSheetPlayer;
 use crate::error::{AppError, AppResult, FieldError};
 use crate::storage::Db;
 use crate::themes::{self, DEFAULT_THEME};
@@ -107,6 +108,10 @@ pub struct Settings {
     /// updates to be announced ([`crate::prices::moves`]). 10 unless chosen otherwise.
     #[serde(default = "price_alert_percent")]
     pub price_alert_percent: u32,
+    /// The player written on tournament deck sheets, remembered from the last one filled
+    /// ([`crate::decks::sheet`]). Of this computer only: not in the exported settings file.
+    #[serde(default)]
+    pub deck_sheet_player: Option<DeckSheetPlayer>,
 }
 
 fn enabled() -> bool {
@@ -147,6 +152,7 @@ impl Default for Settings {
             stats_charts: StatsCharts::default(),
             genesys_cap: GENESYS_CAP,
             price_alert_percent: PRICE_ALERT_PERCENT,
+            deck_sheet_player: None,
         }
     }
 }
@@ -197,6 +203,11 @@ pub struct SettingsPatch {
     pub genesys_cap: Option<u32>,
     /// 1–1 000.
     pub price_alert_percent: Option<u32>,
+    /// The player to write on the next deck sheet; `null` forgets it. Not checked here: the
+    /// sheet refuses what it cannot write.
+    #[serde(default, with = "double_option")]
+    #[specta(optional, type = Option<DeckSheetPlayer>)]
+    pub deck_sheet_player: Option<Option<DeckSheetPlayer>>,
 }
 
 const KEY: &str = "preferences";
@@ -282,6 +293,9 @@ pub fn update(db: &Db, patch: SettingsPatch) -> AppResult<Settings> {
         }
         if let Some(value) = patch.price_alert_percent {
             settings.price_alert_percent = value;
+        }
+        if let Some(value) = patch.deck_sheet_player {
+            settings.deck_sheet_player = value;
         }
         write(tx, &settings)?;
         Ok(settings)

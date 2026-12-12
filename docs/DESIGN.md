@@ -339,7 +339,12 @@ Ordre constant des métadonnées d'un exemplaire : **rareté · langue · état 
   d'une liste texte (« 3 Nom », « Nom x3 », sections) ; aperçu `Main n · Extra n · Side n`, cartes
   introuvables listées (un passcode mène à l'import de cette carte), « Importer sans les n
   cartes » ; l'import crée un nouveau deck et l'ouvre. Export en `.ydk`, `ydke://`, liste texte ou
-  liste d'achat CSV (les manquantes, avec les prix), Side inclus ou non, Copier ou Télécharger.
+  liste d'achat CSV (les manquantes, avec les prix), Side inclus ou non, Copier ou Télécharger ; ou
+  « Feuille de tournoi (PDF) » : la feuille de Konami (française ou anglaise, les noms des cartes
+  dans sa langue), le joueur (prénom, nom, COSSY ID, et le pays sur la française — retenu pour la
+  prochaine feuille), l'événement et la date sur l'anglaise, « Créer le PDF » ; ce qui ne tient pas
+  sur la feuille (plus de lignes de monstres qu'elle n'en a…) est dit sous les champs, rien n'est
+  coupé.
 - **Liste de souhaits** (`/wants`, pied de la barre latérale ; l'action principale devient « Ajouter
   un souhait ») : « Copier pour Cardmarket », « Ajouter un souhait » ; trois stats — cartes voulues,
   coût au prix du marché (en or), « Sous votre seuil » (« dont n depuis la dernière mise à jour des

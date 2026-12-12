@@ -1,11 +1,13 @@
-//! Decks: list, read, create, save, duplicate, delete, and the cards the deck builder shows.
+//! Decks: list, read, create, save, duplicate, delete, the cards the deck builder shows, the
+//! files a deck is imported from or exported to, and the tournament deck sheet.
 
 use std::path::PathBuf;
 
-use tauri::State;
-use ygo_core::Core;
+use tauri::{AppHandle, Manager, State};
+use ygo_core::decks::sheet::DeckSheetInput;
 use ygo_core::decks::{self, Deck, DeckCard, DeckInput, DeckSummary};
 use ygo_core::settings::CardLanguage;
+use ygo_core::{AppError, Core};
 
 use super::CommandResult;
 
@@ -80,4 +82,21 @@ pub async fn read_deck_file(path: String) -> CommandResult<String> {
 #[specta::specta]
 pub async fn write_deck_file(path: String, text: String) -> CommandResult<()> {
     decks::files::write(&PathBuf::from(path), &text)
+}
+
+/// Fills Konami's tournament deck sheet with a deck and writes the PDF where the native dialog
+/// said. The sheet is downloaded the first time, off the async runtime's threads.
+#[tauri::command]
+#[specta::specta]
+pub async fn write_deck_sheet(
+    app: AppHandle,
+    sheet: DeckSheetInput,
+    path: String,
+) -> CommandResult<()> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<Core>()
+            .write_deck_sheet(sheet, &PathBuf::from(path))
+    })
+    .await
+    .map_err(|error| AppError::internal(format!("deck sheet stopped: {error}")))?
 }

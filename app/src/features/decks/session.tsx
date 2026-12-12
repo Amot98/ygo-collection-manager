@@ -20,7 +20,7 @@ export type OpenDeck = {
 
 /** What « Exporter » exports: a saved deck, or the editor's working copy. */
 export type ExportTarget = ({ id: string } | { name: string; lists: DeckLists }) & { format?: ExportFormat };
-export type ExportFormat = "ydk" | "ydke" | "text" | "csv";
+export type ExportFormat = "ydk" | "ydke" | "text" | "csv" | "sheet";
 
 type Session = {
   openDeck: OpenDeck | null;

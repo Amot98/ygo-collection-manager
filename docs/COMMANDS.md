@@ -15,7 +15,7 @@ champs sont en `camelCase` côté TypeScript.
   `NOTHING_TO_REDO`, `IMPORT_RUNNING`, `IMPORT_NOT_CANCELLABLE`, `CSV_EMPTY`, `CSV_MISSING_COLUMNS`,
   `CSV_INVALID_ROWS`, `CSV_ENCODING`, `PRICE_FILE_WRONG_KIND`, `PRICE_FILE_UNREADABLE`, `SETTINGS_FILE_INVALID`, `CORRECTIONS_FILE_INVALID`,
   `UPSTREAM_UNAVAILABLE`, `UPSTREAM_NOT_FOUND`, `FILE_IO`, `DATABASE_TOO_NEW`, `UPDATE_FAILED`,
-  `PHOTO_UNREADABLE`, `OCR_UNAVAILABLE`, `INTERNAL`. Ajouter un code casse le test i18n du front tant qu'il n'est pas traduit.
+  `PHOTO_UNREADABLE`, `OCR_UNAVAILABLE`, `DECK_SHEET_UNKNOWN`, `INTERNAL`. Ajouter un code casse le test i18n du front tant qu'il n'est pas traduit.
 - **Validation** : stricte, pagination et `limit` compris. Une entrée invalide est refusée en
   `VALIDATION`, jamais corrigée en silence. Une liste vide rend `[]`, une ressource unitaire absente
   `NOT_FOUND`.
@@ -42,8 +42,8 @@ champs sont en `camelCase` côté TypeScript.
 |---|---|---|
 | `get_app_info` | — | `{ version, dataDir, firstLaunch, integrityOk }` |
 | `open_data_dir` | — | — (ouvre `~/.ygo` dans l'explorateur) |
-| `get_settings` | — | `Settings { uiLanguage, cardLanguage, theme, mode, formPreset?, welcomeSeen, checkUpdates, backupDir?, scanDir?, statsCharts, genesysCap, priceAlertPercent }` (`genesysCap` : plafond de la vérification Genesys des decks, 100 par défaut ; `priceAlertPercent` : seuil des variations de prix signalées, 10 par défaut) — `statsCharts = { rarity, language, condition, set, archetype }`, chacun `"bars" \| "columns" \| "pie"` (`"bars"` quand absent) |
-| `update_settings` | `Partial<Settings>` | `Settings` ; `theme` doit être un thème fourni (`darkMagician`, `blueEyes`) ou l'id d'un thème personnalisé existant, sinon VALIDATION (`theme`, `unknown_value`) ; `backupDir` doit être un dossier existant (chemin absolu), sinon VALIDATION (`backupDir`, `not_a_directory`) ; `null` désactive la sauvegarde ; `scanDir` de même (`scanDir`, `not_a_directory`), `null` arrête la surveillance, un dossier choisi repart de ses photos suivantes (D22) ; `statsCharts` remplace les cinq graphiques d'un coup (une statistique omise redevient `"bars"`) ; `genesysCap` 0–10 000, sinon VALIDATION (`genesysCap`, `max`) ; `priceAlertPercent` 1–1 000, sinon VALIDATION (`priceAlertPercent`, `min` ou `max`) |
+| `get_settings` | — | `Settings { uiLanguage, cardLanguage, theme, mode, formPreset?, welcomeSeen, checkUpdates, backupDir?, scanDir?, statsCharts, genesysCap, priceAlertPercent, deckSheetPlayer? }` (`deckSheetPlayer` : le joueur de la dernière feuille de deck, `{ firstName, lastName, playerId, country }`, D25 ; `genesysCap` : plafond de la vérification Genesys des decks, 100 par défaut ; `priceAlertPercent` : seuil des variations de prix signalées, 10 par défaut) — `statsCharts = { rarity, language, condition, set, archetype }`, chacun `"bars" \| "columns" \| "pie"` (`"bars"` quand absent) |
+| `update_settings` | `Partial<Settings>` | `Settings` ; `theme` doit être un thème fourni (`darkMagician`, `blueEyes`) ou l'id d'un thème personnalisé existant, sinon VALIDATION (`theme`, `unknown_value`) ; `backupDir` doit être un dossier existant (chemin absolu), sinon VALIDATION (`backupDir`, `not_a_directory`) ; `null` désactive la sauvegarde ; `scanDir` de même (`scanDir`, `not_a_directory`), `null` arrête la surveillance, un dossier choisi repart de ses photos suivantes (D22) ; `statsCharts` remplace les cinq graphiques d'un coup (une statistique omise redevient `"bars"`) ; `genesysCap` 0–10 000, sinon VALIDATION (`genesysCap`, `max`) ; `priceAlertPercent` 1–1 000, sinon VALIDATION (`priceAlertPercent`, `min` ou `max`) ; `deckSheetPlayer: null` l'oublie |
 | `get_backup_status` | — | `BackupStatus { dir?, lastBackupAt?, rows?, failedAt? }` — la dernière réussite et le dernier échec **dans le dossier choisi** (tout à `null` si aucun) |
 | `backup_now` | — | `BackupStatus` ; écrit `ygo-collection.csv`, la copie du jour et `ygo-corrections.json` même sans changement ; VALIDATION (`backupDir`, `required`) sans dossier ; FILE_IO si le dossier est introuvable ou protégé (l'échec est aussi noté dans le statut) |
 | `export_settings` | `{ path }` | `{ themes, savedFilters }` ; écrit un JSON `{ format: "ygo-settings", version: 1, appVersion, exportedAt, preferences: { uiLanguage, cardLanguage, mode, theme, checkUpdates, backupDir, statsCharts, genesysCap, priceAlertPercent }, themes: ThemeLibrary, savedFilters: [{ scope, name, state, createdAt }] }` (`backupDir: null` : sauvegarde désactivée ; `state` en JSON, pas en texte) ; FILE_IO |
@@ -163,9 +163,14 @@ qu'ignoré. `ownership` compte les exemplaires du set avec `set`, de toutes les 
 | `delete_deck` | `{ id }` | — ; « Annuler » recrée le deck par `create_deck` (nouvel id) | NOT_FOUND |
 | `read_deck_file` | `path` | le texte du fichier (`.ydk`, liste) ; 1 Mo au plus, sinon VALIDATION (`path`, `too_large`) ; FILE_IO (absent, pas en UTF-8) | VALIDATION, FILE_IO |
 | `write_deck_file` | `{ path, text }` | — ; écrit un export | VALIDATION, FILE_IO |
+| `write_deck_sheet` 🌐 | `{ sheet: DeckSheetInput, path }` | — ; écrit la feuille de deck de Konami remplie (D25), téléchargée la première fois dans `sheets/`. Refusé avant tout téléchargement : VALIDATION `player.firstName`/`player.lastName`/`player.country`/`event` `too_long` (64), `player.playerId` `invalid` (chiffres, 10 au plus), `date` `invalid`, `main`/`extra`/`side` `too_many`, `main[i]`… `unknown_card`, `monsters`/`spells`/`traps`/`extra`/`side` `too_many_lines` (`value` : les lignes de la feuille) | VALIDATION, UPSTREAM_UNAVAILABLE (feuille pas encore téléchargée, réseau absent), DECK_SHEET_UNKNOWN (Konami a changé sa feuille), FILE_IO |
 | `get_deck_cards` 🌐 | `passcodes (≤ 500), lang` | `DeckCard[] { card: Card, owned, priceCents? }`, chacun une fois, dans l'ordre demandé ; inconnus omis. `owned` : toutes impressions ; `priceCents` : tendance la plus basse | VALIDATION |
 
 ```ts
+type DeckSheetInput = { language: "fr" | "en" /* la feuille, et la langue des noms */;
+  player: { firstName; lastName; playerId; country /* chacun peut être vide */ };
+  event?: string /* feuille anglaise */; date?: "YYYY-MM-DD" | null /* feuille anglaise */;
+  main: number[]; extra: number[]; side: number[] }
 type DeckInput = { name /* 1–64 après trim, doublons permis */; cover?: number /* une carte du deck */;
   main: number[]; extra: number[]; side: number[];
   handGroups?: HandGroup[] /* 4 au plus ; absent : aucun ; VALIDATION handGroups too_many */ }

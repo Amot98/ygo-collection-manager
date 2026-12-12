@@ -126,6 +126,24 @@ impl Core {
         self.artwork.get(http, &self.home.images_dir(), passcode)
     }
 
+    /// Fills Konami's deck sheet with a deck and writes it to `path`
+    /// ([`decks::sheet`]). **Blocking**: the sheet is downloaded the first time.
+    pub fn write_deck_sheet(
+        &self,
+        input: decks::sheet::DeckSheetInput,
+        path: &std::path::Path,
+    ) -> AppResult<()> {
+        decks::sheet::write(&self.db, input, path, |language| {
+            decks::sheet::template(&self.home.sheets_dir(), language, |file| {
+                self.http
+                    .get_or_init(|| Http::new(self.upstream.clone()).map(Arc::new))
+                    .as_ref()
+                    .map_err(Clone::clone)?
+                    .deck_sheet(file)
+            })
+        })
+    }
+
     pub fn home(&self) -> &Home {
         &self.home
     }

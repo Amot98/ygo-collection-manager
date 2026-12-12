@@ -127,6 +127,11 @@ export const commands = {
 	/**  Writes an exported deck where the native dialog said. */
 	writeDeckFile: (path: string, text: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("write_deck_file", { path, text }, options),
 	/**
+	 *  Fills Konami's tournament deck sheet with a deck and writes the PDF where the native dialog
+	 *  said. The sheet is downloaded the first time, off the async runtime's threads.
+	 */
+	writeDeckSheet: (sheet: DeckSheetInput_Deserialize, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("write_deck_sheet", { sheet, path }, options),
+	/**
 	 *  What a chosen file is, so each of the three slots can say at once whether it holds the right
 	 *  one. `path` comes from the native file dialog.
 	 */
@@ -1048,6 +1053,54 @@ export type DeckOwned = {
 	total: number,
 };
 
+/**  What the window sends to fill a sheet. */
+export type DeckSheetInput = DeckSheetInput_Serialize | DeckSheetInput_Deserialize;
+
+/**  What the window sends to fill a sheet. */
+export type DeckSheetInput_Deserialize = {
+	language: DeckSheetLanguage,
+	player: DeckSheetPlayer,
+	/**  0–64 characters. Asked by the English sheet only. */
+	event?: string,
+	/**  `YYYY-MM-DD`; absent: left blank. Asked by the English sheet only. */
+	date?: string | null,
+	/**  Passcodes, one per copy, as a deck holds them. */
+	main: number[],
+	extra: number[],
+	side: number[],
+};
+
+/**  What the window sends to fill a sheet. */
+export type DeckSheetInput_Serialize = {
+	language: DeckSheetLanguage,
+	player: DeckSheetPlayer,
+	/**  0–64 characters. Asked by the English sheet only. */
+	event?: string,
+	/**  `YYYY-MM-DD`; absent: left blank. Asked by the English sheet only. */
+	date?: string | null,
+	/**  Passcodes, one per copy, as a deck holds them. */
+	main: number[],
+	extra: number[],
+	side: number[],
+};
+
+/**  The language of the sheet, which is also the language its card names are written in. */
+export type DeckSheetLanguage = "fr" | "en";
+
+/**
+ *  Who plays the deck, as the sheet asks it. Every field may be empty: the player writes it by
+ *  hand then.
+ */
+export type DeckSheetPlayer = {
+	/**  0–64 characters each. */
+	firstName: string,
+	lastName: string,
+	/**  The Konami player id (COSSY ID): digits only, 10 at most. */
+	playerId: string,
+	/**  0–64 characters. Asked by the French sheet only. */
+	country: string,
+};
+
 /**  A deck as the list and the home screen show it, worked out by the core. */
 export type DeckSummary = DeckSummary_Serialize | DeckSummary_Deserialize;
 
@@ -1136,7 +1189,9 @@ export type ErrorCode = "VALIDATION" | "NOT_FOUND" | "CONFLICT_PRINTING" | "STAL
 /**  A photo that could not be opened as an image. */
 "PHOTO_UNREADABLE" | 
 /**  This system has no OCR to read photos with. */
-"OCR_UNAVAILABLE" | "INTERNAL";
+"OCR_UNAVAILABLE" | 
+/**  The deck sheet Konami publishes is not the one this version knows how to fill. */
+"DECK_SHEET_UNKNOWN" | "INTERNAL";
 
 export type ExportOutcome = {
 	rows: number,
@@ -1842,6 +1897,11 @@ export type SettingsPatch_Deserialize = {
 	genesysCap?: number | null,
 	/**  1–1 000. */
 	priceAlertPercent?: number | null,
+	/**
+	 *  The player to write on the next deck sheet; `null` forgets it. Not checked here: the
+	 *  sheet refuses what it cannot write.
+	 */
+	deckSheetPlayer?: DeckSheetPlayer | null,
 };
 
 /**  A partial update: absent fields are left alone. `formPreset: null` clears the preset. */
@@ -1867,6 +1927,11 @@ export type SettingsPatch_Serialize = {
 	genesysCap: number | null,
 	/**  1–1 000. */
 	priceAlertPercent: number | null,
+	/**
+	 *  The player to write on the next deck sheet; `null` forgets it. Not checked here: the
+	 *  sheet refuses what it cannot write.
+	 */
+	deckSheetPlayer?: DeckSheetPlayer | null,
 };
 
 export type Settings_Deserialize = {
@@ -1902,6 +1967,11 @@ export type Settings_Deserialize = {
 	 *  updates to be announced ([`crate::prices::moves`]). 10 unless chosen otherwise.
 	 */
 	priceAlertPercent?: number,
+	/**
+	 *  The player written on tournament deck sheets, remembered from the last one filled
+	 *  ([`crate::decks::sheet`]). Of this computer only: not in the exported settings file.
+	 */
+	deckSheetPlayer?: DeckSheetPlayer | null,
 };
 
 export type Settings_Serialize = {
@@ -1937,6 +2007,11 @@ export type Settings_Serialize = {
 	 *  updates to be announced ([`crate::prices::moves`]). 10 unless chosen otherwise.
 	 */
 	priceAlertPercent: number,
+	/**
+	 *  The player written on tournament deck sheets, remembered from the last one filled
+	 *  ([`crate::decks::sheet`]). Of this computer only: not in the exported settings file.
+	 */
+	deckSheetPlayer: DeckSheetPlayer | null,
 };
 
 export type Sort<F> = {

@@ -51,6 +51,7 @@ describe("interface strings", () => {
       UPDATE_FAILED: true,
       PHOTO_UNREADABLE: true,
       OCR_UNAVAILABLE: true,
+      DECK_SHEET_UNKNOWN: true,
       INTERNAL: true,
     };
     expect(Object.keys(fr.errors).sort()).toEqual(Object.keys(all).sort());

@@ -28,6 +28,8 @@ pub struct Upstream {
     /// Cardmarket's public catalogue: `/priceGuide/price_guide_3.json` and
     /// `/productList/products_{singles,nonsingles}_3.json` are appended (3 is Yu-Gi-Oh!).
     pub prices_url: String,
+    /// Konami's European deck sheets: the PDF's file name is appended.
+    pub deck_sheets_url: String,
 }
 
 impl Default for Upstream {
@@ -40,6 +42,7 @@ impl Default for Upstream {
             translations_url: "https://dawnbrandbots.github.io/yaml-yugi/cards.json".into(),
             images_url: "https://images.ygoprodeck.com/images/cards/".into(),
             prices_url: "https://downloads.s3.cardmarket.com/productCatalog".into(),
+            deck_sheets_url: "https://www.yugioh-card.com/eu/wp-content/uploads/2022/07/".into(),
         }
     }
 }
@@ -54,6 +57,8 @@ const MAX_BULK_BYTES: u64 = 512 * 1024 * 1024;
 const MAX_DOWNLOAD_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_SMALL_BYTES: u64 = 16 * 1024 * 1024;
 pub const MAX_IMAGE_BYTES: u64 = 5 * 1024 * 1024;
+/// A deck sheet (about 150 KB today).
+const MAX_SHEET_BYTES: u64 = 8 * 1024 * 1024;
 const TRANSLATION_ATTEMPTS: u32 = 3;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -269,6 +274,17 @@ impl Http {
         Capped::new(response, MAX_IMAGE_BYTES)
             .read_to_end(&mut bytes)
             .map_err(|e| format!("Artwork of {passcode} unreadable: {e}"))?;
+        Ok(bytes)
+    }
+
+    /// A deck sheet Konami publishes, at most [`MAX_SHEET_BYTES`].
+    pub fn deck_sheet(&self, file: &str) -> UpstreamResult<Vec<u8>> {
+        let url = format!("{}{file}", self.upstream.deck_sheets_url);
+        let response = ok(self.get(&url, &[], SMALL_TIMEOUT)?)?;
+        let mut bytes = Vec::new();
+        Capped::new(response, MAX_SHEET_BYTES)
+            .read_to_end(&mut bytes)
+            .map_err(|e| format!("Deck sheet {file} unreadable: {e}"))?;
         Ok(bytes)
     }
 

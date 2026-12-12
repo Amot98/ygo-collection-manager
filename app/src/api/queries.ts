@@ -25,6 +25,7 @@ import type {
   CustomTheme_Serialize as CustomTheme,
   Deck_Serialize as Deck,
   DeckInput_Deserialize as DeckInput,
+  DeckSheetInput_Deserialize as DeckSheetInput,
   FilterScope,
   ImportJob_Serialize as ImportJob,
   ImportMode,
@@ -118,7 +119,8 @@ export function useUpdateSettings() {
     onSuccess: (settings, patch) => {
       queryClient.setQueryData(queryKeys.settings, settings);
       // The price alert threshold decides which moves the core lists.
-      if (patch.priceAlertPercent != null) void queryClient.invalidateQueries({ queryKey: ["prices", "moves"] });
+      if (patch.priceAlertPercent != null)
+        void queryClient.invalidateQueries({ queryKey: ["prices", "moves"] });
     },
     onError: notifyError,
   });
@@ -925,6 +927,18 @@ export function useWriteDeckFile() {
 }
 
 /**
+ * Fills Konami's tournament deck sheet and writes the PDF (downloaded the first time). Silent:
+ * the export dialog words what does not fit the sheet next to the fields.
+ */
+export function useWriteDeckSheet() {
+  const core = useCore();
+  return useMutation({
+    mutationFn: ({ sheet, path }: { sheet: DeckSheetInput; path: string }) =>
+      core.writeDeckSheet(sheet, path),
+  });
+}
+
+/**
  * Finds the passcode behind each card name of a text list: an exact name in the card language,
  * then in English, then the best match of a search. `null`: not found.
  */
@@ -978,7 +992,10 @@ export function useAddWants(options?: Silent) {
 
 export function useUpdateWant(options?: Silent) {
   const core = useCore();
-  return useWantMutation(({ id, want }: { id: string; want: WantInput }) => core.updateWant(id, want), options);
+  return useWantMutation(
+    ({ id, want }: { id: string; want: WantInput }) => core.updateWant(id, want),
+    options,
+  );
 }
 
 /** Deletes wants; resolves to what was deleted, for « Annuler ». */
@@ -1019,7 +1036,8 @@ export function usePriceAlerts(lang: CardLanguage, announce: (alert: PriceAlert)
             staleTime: 0,
           }),
         ]).then(([wants, moves]) => {
-          const newlyBelow = wants.status === "fulfilled" ? wants.value.filter((w) => w.newlyBelow).length : 0;
+          const newlyBelow =
+            wants.status === "fulfilled" ? wants.value.filter((w) => w.newlyBelow).length : 0;
           const moved = moves.status === "fulfilled" && moves.value.moves.length > 0 ? moves.value : null;
           if (active && (newlyBelow > 0 || moved)) announce({ newlyBelow, moves: moved });
         });

@@ -105,6 +105,7 @@ export const DEFAULT_SETTINGS: Settings = {
   statsCharts: DEFAULT_STATS_CHARTS,
   genesysCap: 100,
   priceAlertPercent: 10,
+  deckSheetPlayer: null,
 };
 
 export type FakeCore = CoreApi & {
@@ -383,7 +384,7 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
         const next = { ...settings };
         for (const [key, value] of Object.entries(patch) as [keyof Settings, unknown][]) {
           if (value === undefined) continue;
-          if (value === null && key !== "formPreset" && key !== "backupDir" && key !== "scanDir") continue;
+          if (value === null && key !== "formPreset" && key !== "backupDir" && key !== "scanDir" && key !== "deckSheetPlayer") continue;
           if (key === "scanDir" && value !== null && value !== settings.scanDir) scan.reset();
           (next as Record<string, unknown>)[key] =
             key === "statsCharts" ? { ...DEFAULT_STATS_CHARTS, ...(value as object) } : value;
@@ -479,6 +480,7 @@ export function createFakeCore(options: FakeCoreOptions = {}): FakeCore {
     getDeckCards: (passcodes, lang) => call(() => database.deckCards(passcodes, lang)),
     readDeckFile: (path) => call(() => decks.readFile(path)),
     writeDeckFile: (path, text) => call(() => decks.writeFile(path, text)),
+    writeDeckSheet: (sheet, path) => call(() => decks.writeSheet(sheet, path)),
 
     listWants: (lang) => call(() => wants.list(lang)),
     addWants: (input) => call(() => wants.add(input, now()), write),

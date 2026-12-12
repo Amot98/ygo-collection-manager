@@ -67,6 +67,13 @@ impl Server {
             .insert(target.to_owned(), Box::new(move || (status, body.clone())));
     }
 
+    pub(crate) fn route_bytes(&self, target: &str, status: u16, body: Vec<u8>) {
+        self.routes
+            .lock()
+            .unwrap()
+            .insert(target.to_owned(), Box::new(move || (status, body.clone())));
+    }
+
     pub(crate) fn slow(&self, target: &str, delay: Duration, body: &str) {
         let body = body.as_bytes().to_vec();
         self.routes.lock().unwrap().insert(

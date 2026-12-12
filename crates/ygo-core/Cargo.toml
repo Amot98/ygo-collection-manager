@@ -21,6 +21,7 @@ unicode-normalization.workspace = true
 specta.workspace = true
 reqwest.workspace = true
 regex.workspace = true
+lopdf.workspace = true
 
 # Reading card photos with the OCR built into Windows: nothing to bundle, nothing online.
 [target.'cfg(windows)'.dependencies]

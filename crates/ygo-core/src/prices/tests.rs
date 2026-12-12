@@ -723,6 +723,7 @@ fn catalogue(dir: &Path, tag: &str) -> (Server, Core) {
         translations_url: format!("{base}/translations/all.json"),
         images_url: format!("{base}/img/"),
         prices_url: format!("{base}/cardmarket/"),
+        deck_sheets_url: format!("{base}/sheets/"),
     };
     let core = Core::open_with(Home::at(dir.join("home")).unwrap(), upstream).unwrap();
     database(&core);

@@ -36,6 +36,8 @@ pub enum ErrorCode {
     PhotoUnreadable,
     /// This system has no OCR to read photos with.
     OcrUnavailable,
+    /// The deck sheet Konami publishes is not the one this version knows how to fill.
+    DeckSheetUnknown,
     Internal,
 }
 

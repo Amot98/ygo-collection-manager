@@ -73,7 +73,8 @@ GitHub release. Installed copies read `latest.json` from the URL in `src-tauri/t
 ## Everything the user owns lives in one directory
 
 `~/.ygo` (`YGO_HOME` to point elsewhere): `ygo.sqlite` (the only source of truth), `images/`
-(artwork cache, `{passcode}.jpg`), `logs/ygo-desktop.log`. Uninstalling leaves the
+(artwork cache, `{passcode}.jpg`), `sheets/` (Konami's deck sheets, downloaded the first time one
+is filled), `logs/ygo-desktop.log`. Uninstalling leaves the
 folder alone. Never write application data next to the executable: the installation directory is
 replaced by every update.
 Any other file or folder found there is left alone. The one folder read outside it is the scan

@@ -50,6 +50,8 @@ tauri-plugin-single-instance = "2.5"
 tauri-plugin-window-state = "2.5"
 tauri-plugin-updater = "2"
 
+lopdf = { version = "0.48", default-features = false }
+
 tempfile = "3"
 
 [profile.release]

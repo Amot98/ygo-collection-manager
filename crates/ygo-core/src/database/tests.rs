@@ -30,6 +30,7 @@ fn upstream_of(server: &Server) -> Upstream {
         translations_url: format!("{base}/translations/all.json"),
         images_url: format!("{base}/img/"),
         prices_url: format!("{base}/cardmarket"),
+        deck_sheets_url: format!("{base}/sheets/"),
     }
 }
 

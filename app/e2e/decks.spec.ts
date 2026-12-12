@@ -482,6 +482,34 @@ test.describe("Decks", () => {
     await expect(page.getByRole("region", { name: "Main deck" }).getByRole("listitem")).toHaveCount(40);
   });
 
+  test("the tournament deck sheet: refused id, PDF created, player remembered", async ({ page }) => {
+    await openApp(page, { path: `/decks/${DARK_MAGICIAN}` });
+    await page.getByRole("button", { name: "Exporter" }).click();
+    const exporting = page.getByRole("dialog", { name: /Exporter/ });
+    await exporting.getByRole("radio", { name: /Feuille de tournoi/ }).click();
+    await expect(exporting.getByRole("button", { name: "Copier" })).toHaveCount(0);
+    await exporting.getByRole("textbox", { name: "Prénom" }).fill("Yugi");
+    await exporting.getByRole("textbox", { name: "Nom", exact: true }).fill("Muto");
+    await exporting.getByRole("textbox", { name: "Pays" }).fill("France");
+    await exporting.getByRole("textbox", { name: "COSSY ID" }).fill("12AB");
+    await expectAccessible(page, "deck sheet");
+
+    answerFileDialog(page, "C:/Decks/heritage.pdf");
+    await exporting.getByRole("button", { name: "Créer le PDF" }).click();
+    await expect(exporting.getByText("Des chiffres seulement, 10 au plus.")).toBeVisible();
+
+    await exporting.getByRole("textbox", { name: "COSSY ID" }).fill("0123456789");
+    answerFileDialog(page, "C:/Decks/heritage.pdf");
+    await exporting.getByRole("button", { name: "Créer le PDF" }).click();
+    await expect(page.getByText("Feuille de deck créée")).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Exporter" }).click();
+    await page.getByRole("dialog", { name: /Exporter/ }).getByRole("radio", { name: /Feuille de tournoi/ }).click();
+    await expect(page.getByRole("textbox", { name: "COSSY ID" })).toHaveValue("0123456789");
+    await expect(page.getByRole("textbox", { name: "Prénom" })).toHaveValue("Yugi");
+  });
+
   test("a .ydk file is imported", async ({ page }) => {
     await openApp(page, { path: "/decks" });
     await page.getByRole("button", { name: "Importer un deck" }).click();

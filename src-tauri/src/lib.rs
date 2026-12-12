@@ -90,6 +90,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             decks::get_deck_cards,
             decks::read_deck_file,
             decks::write_deck_file,
+            decks::write_deck_sheet,
             prices::inspect_price_file,
             prices::import_prices,
             prices::download_prices,
@@ -217,6 +218,7 @@ fn upstream() -> Upstream {
                 translations_url: format!("{base}/translations/all.json"),
                 images_url: format!("{base}/img/"),
                 prices_url: format!("{base}/cardmarket"),
+                deck_sheets_url: format!("{base}/sheets/"),
             }
         }
         _ => Upstream::default(),

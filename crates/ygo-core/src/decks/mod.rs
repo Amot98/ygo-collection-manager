@@ -7,6 +7,7 @@
 
 pub mod files;
 pub mod rules;
+pub mod sheet;
 
 #[cfg(test)]
 mod tests;

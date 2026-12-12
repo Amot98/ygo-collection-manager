@@ -1,8 +1,8 @@
 //! Where the user's data lives.
 //!
 //! `~/.ygo` by default, `YGO_HOME` to point anywhere else (development, verification scripts —
-//! never aim an experiment at the real folder). Artwork is `images/{passcode}.jpg`; any other
-//! folder found there is left alone.
+//! never aim an experiment at the real folder). Artwork is `images/{passcode}.jpg`, Konami's deck
+//! sheets `sheets/*.pdf`; any other folder found there is left alone.
 
 use std::path::{Path, PathBuf};
 
@@ -50,6 +50,11 @@ impl Home {
 
     pub fn images_dir(&self) -> PathBuf {
         self.root.join("images")
+    }
+
+    /// Konami's deck sheets, downloaded the first time one is filled (created then).
+    pub fn sheets_dir(&self) -> PathBuf {
+        self.root.join("sheets")
     }
 
     pub fn logs_dir(&self) -> PathBuf {

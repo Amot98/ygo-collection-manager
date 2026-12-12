@@ -13,7 +13,7 @@ is the boundary that lets every rule here run in `cargo test`, and `ygo-cli` reu
 | `collection/` | rows (`cards.rs`: add with merge, update with optimistic version, bulk, delete), search (`search.rs`: FTS5 + filters + multi-key sort + pagination + totals), CSV both ways (`csv.rs`), saved filters |
 | `history/` | the state-based journal: every change stores the rows before and after; undo, redo, rewind, revert; 100 changes kept |
 | `database/` | the import pipeline `SETS → CARDS → TRANSLATIONS → IMAGES` (+ `BANLIST`, + `GENESYS` points) from `upstream.rs`, search in every card language, sets, archetypes |
-| `decks/` | decks (saved outside the journal), their summaries, and the game's deck rules (`rules.rs`, mirrored by the front's `features/decks/rules.ts`) |
+| `decks/` | decks (saved outside the journal), their summaries, the game's deck rules (`rules.rs`, mirrored by the front's `features/decks/rules.ts`), and Konami's tournament deck sheet filled as a PDF (`sheet/`, D25: downloaded once into `sheets/`, form fields or measured boxes, `lopdf`) |
 | `wants/` | the wishlist (D23): one row per target, merged on add; priced from the latest snapshot, « below » and « newly below » the maximum worked out on read |
 | `prices/` | Cardmarket exports read in place (`files.rs`) or downloaded first (`download.rs`), the ported resolvers (`names.rs`, `resolvers.rs`), snapshots (12 kept), per-card and best prices (`query.rs`) |
 | `recognize/` | « Ajouter depuis une photo » (D21): the photo read by Windows' OCR (`ocr.rs`, behind `PhotoReader` so tests use canned lines) in passes with raised local contrast (`contrast.rs`); card codes, names, passcodes read from the text (`reading.rs`) and weighed against the Database. Writes nothing |

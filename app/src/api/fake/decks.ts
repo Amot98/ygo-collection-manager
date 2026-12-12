@@ -7,6 +7,7 @@ import type {
   CardLanguage,
   Deck_Serialize as Deck,
   DeckInput_Deserialize as DeckInput,
+  DeckSheetInput_Deserialize as DeckSheetInput,
   DeckSummary_Serialize as DeckSummary,
   HandGroup,
 } from "@/bindings";
@@ -24,6 +25,8 @@ import {
 } from "@/features/decks/rules";
 
 const NAME_MAX = 64;
+const SHEET_TEXT_MAX = 64;
+const SHEET_ID_MAX = 10;
 const HAND_GROUPS_MAX = 4;
 const HAND_GROUP_NAME_MAX = 40;
 const HAND_MIN_MAX = 3;
@@ -198,6 +201,77 @@ export class FakeDecks {
 
   writeFile(path: string, text: string): null {
     this.files.set(path, text);
+    return null;
+  }
+
+  /**
+   * The tournament deck sheet (`crates/ygo-core/src/decks/sheet`): refused as the core refuses
+   * it; the simulated PDF is the sheet's lines as text, `count name` under each section.
+   */
+  writeSheet(input: DeckSheetInput, path: string): null {
+    const fields: { path: string; code: string; value?: string }[] = [];
+    const texts: [string, string | undefined][] = [
+      ["player.firstName", input.player.firstName],
+      ["player.lastName", input.player.lastName],
+      ["player.country", input.player.country],
+      ["event", input.event],
+    ];
+    for (const [field, value] of texts)
+      if ([...(value ?? "").trim()].length > SHEET_TEXT_MAX)
+        fields.push({ path: field, code: "too_long", value: String(SHEET_TEXT_MAX) });
+    const id = input.player.playerId.trim();
+    if (id.length > SHEET_ID_MAX || !/^\d*$/.test(id))
+      fields.push({ path: "player.playerId", code: "invalid", value: String(SHEET_ID_MAX) });
+    const date = input.date?.trim();
+    if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date))
+      fields.push({ path: "date", code: "invalid", value: date });
+    for (const zone of ZONES)
+      if (input[zone].length > ZONE_MAX[zone])
+        fields.push({ path: zone, code: "too_many", value: String(ZONE_MAX[zone]) });
+    if (fields.length > 0)
+      throw new CoreError({ code: "VALIDATION", message: "The deck sheet cannot be filled", fields });
+
+    const cards = new Map(
+      this.database
+        .deckCards([...new Set([...input.main, ...input.extra, ...input.side])].slice(0, 500), input.language)
+        .map((c) => [c.card.passcode, c.card]),
+    );
+    const sections: Record<"monsters" | "spells" | "traps" | "extra" | "side", Map<string, number>> = {
+      monsters: new Map(),
+      spells: new Map(),
+      traps: new Map(),
+      extra: new Map(),
+      side: new Map(),
+    };
+    for (const zone of ZONES) {
+      input[zone].forEach((passcode, i) => {
+        const card = cards.get(passcode);
+        if (!card) {
+          fields.push({ path: `${zone}[${i}]`, code: "unknown_card", value: String(passcode) });
+          return;
+        }
+        const section =
+          zone !== "main"
+            ? sections[zone]
+            : card.frame === "SPELL"
+              ? sections.spells
+              : card.frame === "TRAP"
+                ? sections.traps
+                : sections.monsters;
+        section.set(card.name, (section.get(card.name) ?? 0) + 1);
+      });
+    }
+    const rows = input.language === "fr" ? 20 : 18;
+    for (const [name, lines] of Object.entries(sections)) {
+      const max = name === "extra" || name === "side" ? 15 : rows;
+      if (lines.size > max) fields.push({ path: name, code: "too_many_lines", value: String(max) });
+    }
+    if (fields.length > 0)
+      throw new CoreError({ code: "VALIDATION", message: "The deck does not fit the sheet", fields });
+    const text = Object.entries(sections)
+      .map(([name, lines]) => [`# ${name}`, ...[...lines].map(([card, n]) => `${n} ${card}`)].join("\n"))
+      .join("\n");
+    this.files.set(path, `%PDF deck sheet (${input.language})\n${text}\n`);
     return null;
   }
 
