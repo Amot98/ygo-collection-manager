@@ -168,7 +168,9 @@ mod tests {
     #[test]
     fn v15_keeps_the_hand_groups_as_at_least_and_lets_groups_share_a_card() {
         let mut connection = Connection::open_in_memory().unwrap();
-        connection.pragma_update(None, "foreign_keys", true).unwrap();
+        connection
+            .pragma_update(None, "foreign_keys", true)
+            .unwrap();
         Migrations::new(MIGRATIONS[..14].iter().map(|sql| M::up(sql)).collect())
             .to_latest(&mut connection)
             .unwrap();
@@ -183,7 +185,9 @@ mod tests {
         migrate(&mut connection).unwrap();
 
         let groups: Vec<(i64, String, String, i64)> = connection
-            .prepare("select position, name, bound, bound_count from deck_hand_groups order by position")
+            .prepare(
+                "select position, name, bound, bound_count from deck_hand_groups order by position",
+            )
             .unwrap()
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
             .unwrap()
@@ -198,11 +202,17 @@ mod tests {
         );
         // « Exactly » is a bound too, never of 0.
         connection
-            .execute("insert into deck_hand_groups values ('d', 2, '', 'EXACTLY', 1)", [])
+            .execute(
+                "insert into deck_hand_groups values ('d', 2, '', 'EXACTLY', 1)",
+                [],
+            )
             .unwrap();
         assert!(
             connection
-                .execute("insert into deck_hand_groups values ('d', 3, '', 'EXACTLY', 0)", [])
+                .execute(
+                    "insert into deck_hand_groups values ('d', 3, '', 'EXACTLY', 0)",
+                    []
+                )
                 .is_err()
         );
         connection
