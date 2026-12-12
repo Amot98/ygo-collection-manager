@@ -108,9 +108,25 @@ quantités et compteurs ; montants formatés par `Intl.NumberFormat` dans la lan
 - **Barre du haut** : recherche (bouton d'effacement, spinner pendant la requête, **Ctrl+K** pour
   y aller ; champ actif et vide → panneau « Astuces de recherche » dessous, un exemple par règle de
   la syntaxe, la règle du nom exact en plus dans la Database ; il disparaît dès la frappe, à
-  Échap ou quand le champ perd le focus, et décrit le champ pour les lecteurs d'écran) ; Annuler / Rétablir / Historique (désactivés sans historique, l'infobulle dit
+  Échap ou quand le champ perd le focus, et décrit le champ pour les lecteurs d'écran) ; dans la
+  collection, à côté, **Assistant** (D26 : bouton contour, teinté tant qu'une demande est en cours,
+  dont elle est l'infobulle) ; Annuler / Rétablir / Historique (désactivés sans historique, l'infobulle dit
   pourquoi) ; « N photos à valider » (dossier de numérisation, D22 : seulement quand des cartes
   attendent ou qu'une photo est en lecture, spinner alors) ; action principale « Ajouter une carte ».
+- **Assistant de recherche** (dialogue, D26) : une demande en langage courant, français ou anglais,
+  à part de la barre de recherche, qui cherche toujours un nom ; champ « Votre demande », exemples en
+  pastilles (un clic cherche l'exemple), rappel des règles (codes en majuscules, mot entre guillemets
+  = mot du nom), « Effacer la demande » quand une est en cours, Annuler, **Chercher** (Entrée). La
+  demande en cours (`ask` dans les paramètres de la route, donc dans les filtres enregistrés)
+  s'affiche au-dessus de la barre d'outils, dans un encadré à bordure primaire : « Assistant :
+  « … » », Modifier (rouvre le dialogue), Effacer la demande ; puis « Compris » et une pastille par
+  partie (« Attribut : Lumière », « Niveau : 8 », « Prix unitaire : ≥ 5,01 € »), avec « Chercher
+  « mot » dans les noms seulement » (le mot passe entre guillemets) quand la partie est un mot, et
+  « Retirer « … » de la demande » ; les mots laissés au nom (« Nom : hole »), les parties sans objet
+  ici en pointillés (« … : ne s'applique pas ici »), ce qui n'est pas compris (« Non compris : … »),
+  et « Les cartes dont le nom contient ces mots sont aussi montrées » quand c'est le cas. Les
+  corrections sont des textes écrits par le cœur. Elle restreint ce que la recherche et les filtres
+  trouvent, totaux, valeur, sets et statistiques compris ; l'état vide propose « Effacer la demande ».
 - **Photos à valider** (dialogue) : une ligne par photo, la plus ancienne d'abord — carte reconnue
   (vignette, nom, « par son code imprimé / son nom / son passcode », impression ou « set à
   choisir », langue, 1re édition, autres cartes possibles, nom du fichier) avec Ajouter et Ignorer ;
@@ -405,6 +421,8 @@ Chaque état a un scénario du cœur simulé (`?scenario=`), testé et capturé.
 - **Recherche** : publiée après une pause (800 ms sous trois caractères, 300 ms au-delà) ou sur
   Entrée ; porte sur l'espace courant ; syntaxe `OR` / `|`, `"mots dans l'ordre"`, `-exclu`
   (`ARCHITECTURE.md` §6).
+- **Assistant** : appliqué à « Chercher » (ou à un exemple), jamais pendant la frappe ; la barre de
+  recherche n'est jamais réécrite par lui.
 - **Filtres** : appliqués dès qu'ils changent ; compteur des filtres actifs ; tout l'état de
   l'écran (filtres, texte, tri, page, vue) est dans les paramètres de la route, donc dans les
   filtres enregistrés.

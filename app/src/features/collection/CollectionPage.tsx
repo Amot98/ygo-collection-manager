@@ -44,6 +44,8 @@ import { useCollectionNavigation } from "@/features/collection/navigation";
 import { CollectionGallery } from "@/features/collection/CollectionGallery";
 import { CollectionTable, type RowActions } from "@/features/collection/CollectionTable";
 import { FirstLaunch } from "@/features/welcome/FirstLaunch";
+import { AssistantReading } from "@/features/assistant/Assistant";
+import { COLLECTION_EXAMPLES } from "@/features/assistant/examples";
 import {
   COLLECTION_FILTER_KEYS,
   PAGE_SIZES,
@@ -132,10 +134,19 @@ export function CollectionPage() {
     <div className="flex flex-col gap-4">
       <StatsBand
         results={total}
-        narrowed={filterCount || search.q?.trim() ? results.data : null}
+        narrowed={filterCount || search.q?.trim() || query.ask ? results.data : null}
         valueScope={scope}
-        resultsHint={resultsHint(t, search.q, filterCount)}
+        resultsHint={resultsHint(t, search.q?.trim() || query.ask || undefined, filterCount)}
       />
+
+      {query.ask && (
+        <AssistantReading
+          ask={query.ask}
+          reading={results.data?.reading}
+          onAsk={(ask) => go((s) => ({ ...s, ask }))}
+          examples={COLLECTION_EXAMPLES}
+        />
+      )}
 
       {selected.size > 0 && !summarised ? (
         <SelectionBar
@@ -173,7 +184,7 @@ export function CollectionPage() {
         </EmptyState>
       )}
 
-      {results.data && isEmptyCollection && !query.q && filterCount === 0 && (
+      {results.data && isEmptyCollection && !query.q && !query.ask && filterCount === 0 && (
         <EmptyState
           tone="accent"
           icon={Library}
@@ -196,46 +207,57 @@ export function CollectionPage() {
         </EmptyState>
       )}
 
-      {results.data && rows.length === 0 && !(isEmptyCollection && !query.q && filterCount === 0) && (
-        <EmptyState
-          icon={SearchX}
-          title={t("states.noResult")}
-          actions={
-            <>
-              {filterCount > 0 && (
-                <Button
-                  variant="outlined"
-                  onClick={() => go((s) => withoutFilters(s, COLLECTION_FILTER_KEYS))}
-                >
-                  {t("states.removeFilters")}
-                </Button>
-              )}
-              {query.q && (
-                <Button variant="outlined" onClick={() => go((s) => ({ ...s, q: undefined }))}>
-                  {t("states.clearSearch")}
-                </Button>
-              )}
-              {query.q && (
-                <Button
-                  onClick={() => void navigate({ to: "/database", search: { q: query.q ?? undefined } })}
-                >
-                  {t("states.searchDatabase")}
-                </Button>
-              )}
-            </>
-          }
-        >
-          {query.q && <p>{t("states.noResultQuery", { q: query.q })}</p>}
-          {filterCount > 0 && <p>{t("states.noResultFilters", { count: filterCount })}</p>}
-        </EmptyState>
-      )}
+      {results.data &&
+        rows.length === 0 &&
+        !(isEmptyCollection && !query.q && !query.ask && filterCount === 0) && (
+          <EmptyState
+            icon={SearchX}
+            title={t("states.noResult")}
+            actions={
+              <>
+                {filterCount > 0 && (
+                  <Button
+                    variant="outlined"
+                    onClick={() => go((s) => withoutFilters(s, COLLECTION_FILTER_KEYS))}
+                  >
+                    {t("states.removeFilters")}
+                  </Button>
+                )}
+                {query.q && (
+                  <Button variant="outlined" onClick={() => go((s) => ({ ...s, q: undefined }))}>
+                    {t("states.clearSearch")}
+                  </Button>
+                )}
+                {query.ask && (
+                  <Button variant="outlined" onClick={() => go((s) => ({ ...s, ask: undefined }))}>
+                    {t("assistant.clear")}
+                  </Button>
+                )}
+                {query.q && (
+                  <Button
+                    onClick={() => void navigate({ to: "/database", search: { q: query.q ?? undefined } })}
+                  >
+                    {t("states.searchDatabase")}
+                  </Button>
+                )}
+              </>
+            }
+          >
+            {query.q && <p>{t("states.noResultQuery", { q: query.q })}</p>}
+            {query.ask && <p>{t("states.noResultAsk", { ask: query.ask })}</p>}
+            {filterCount > 0 && <p>{t("states.noResultFilters", { count: filterCount })}</p>}
+          </EmptyState>
+        )}
 
       {bySet && rows.length > 0 && (
-        <SetCompletionList sets={sets.data} filtered={filterCount > 0 || Boolean(query.q)} />
+        <SetCompletionList sets={sets.data} filtered={filterCount > 0 || Boolean(query.q || query.ask)} />
       )}
 
       {inStats && rows.length > 0 && (
-        <CollectionStats breakdown={breakdown.data} filtered={filterCount > 0 || Boolean(query.q)} />
+        <CollectionStats
+          breakdown={breakdown.data}
+          filtered={filterCount > 0 || Boolean(query.q || query.ask)}
+        />
       )}
 
       {!summarised &&

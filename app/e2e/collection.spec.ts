@@ -140,6 +140,46 @@ test.describe("Ma collection", () => {
     await expect(cards).toContainText("exemplaires dans la collection");
   });
 
+  test("the assistant reads a request apart from the search bar and says what it understood", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Assistant", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Assistant de recherche" });
+    await dialog.getByLabel("Votre demande").fill("dragon lumière niveau 8");
+    await dialog.getByLabel("Votre demande").press("Enter");
+    await expect(dialog).toBeHidden();
+    const reading = page.getByRole("region", { name: "Demande à l'assistant" });
+    await expect(reading).toContainText("Assistant : « dragon lumière niveau 8 »");
+    await expect(reading.getByText("Attribut : Lumière")).toBeVisible();
+    await expect(reading.getByText("Niveau : 8")).toBeVisible();
+    await expect(page.getByText("2 résultats")).toBeVisible();
+    // The search bar is left alone: it still searches a name.
+    await expect(page.getByRole("searchbox")).toHaveValue("");
+    await expectAccessible(page, "assistant reading");
+
+    await reading.getByRole("button", { name: "Retirer « niveau 8 » de la demande" }).click();
+    await expect(reading).toContainText("Assistant : « dragon lumière »");
+    await expect(page.getByText("3 résultats")).toBeVisible();
+    await reading.getByRole("button", { name: "Chercher « dragon » dans les noms seulement" }).click();
+    await expect(reading).toContainText('Assistant : « "dragon" lumière »');
+    await reading.getByRole("button", { name: "Effacer la demande" }).click();
+    await expect(reading).toBeHidden();
+    await expect(page.getByText("20 résultats")).toBeVisible();
+  });
+
+  test("an example of the assistant narrows what the search bar finds, and the other way round", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await page.getByRole("button", { name: "Assistant", exact: true }).click();
+    await page.getByRole("button", { name: "Chercher « doubles en français »" }).click();
+    await expect(page.getByText("2 résultats")).toBeVisible();
+    await page.getByRole("searchbox").fill("magicien");
+    await expect(page.getByText("1 résultat", { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Demande à l'assistant" })).toContainText("Quantité : ≥ 2");
+  });
+
   test("« Ajouter et continuer » keeps the printing and goes back to the name", async ({ page }) => {
     await openApp(page);
     await page.getByRole("button", { name: "Ajouter une carte" }).click();

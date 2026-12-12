@@ -31,6 +31,8 @@ const optionalNumber = z.number().nonnegative().optional();
 
 export const collectionSearchSchema = z.object({
   q: z.string().optional(),
+  /** The search assistant's request (D26), apart from `q`, which stays a name search. */
+  ask: z.string().optional(),
   page: z.number().int().nonnegative().optional(),
   size: z.number().int().positive().max(100).optional(),
   view: z.enum(["table", "gallery", "sets", "stats"]).optional(),
@@ -69,6 +71,7 @@ const cents = (euros: number | undefined) => (euros == null ? null : Math.round(
 export function toCollectionQuery(search: CollectionSearch): CollectionQuery {
   return {
     q: search.q?.trim() || null,
+    ask: search.ask?.trim() || null,
     page: search.page ?? 0,
     pageSize: search.size ?? DEFAULT_PAGE_SIZE,
     sort: search.sort ?? [],

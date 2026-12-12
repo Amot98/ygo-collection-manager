@@ -7,6 +7,8 @@ import { FLAG } from "@/components/domain/assets";
 import { FilterGroup, RangeField } from "@/components/domain/layout";
 import { SearchField } from "@/components/layout/SearchField";
 import { SearchSyntaxHint } from "@/components/layout/SearchSyntaxHint";
+import { AssistantButton } from "@/features/assistant/Assistant";
+import { COLLECTION_EXAMPLES } from "@/features/assistant/examples";
 import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
@@ -33,13 +35,20 @@ export function CollectionSearchField() {
   const results = useCollectionSearch(toCollectionQuery(search));
   const onSearch = useCallback((q: string) => go((s) => ({ ...s, q: q || undefined })), [go]);
   return (
-    <SearchField
-      value={search.q ?? ""}
-      onSearch={onSearch}
-      placeholder={t("topbar.searchCollection")}
-      busy={results.isFetching}
-      hint={<SearchSyntaxHint />}
-    />
+    <div className="flex w-full min-w-0 items-center gap-2">
+      <SearchField
+        value={search.q ?? ""}
+        onSearch={onSearch}
+        placeholder={t("topbar.searchCollection")}
+        busy={results.isFetching}
+        hint={<SearchSyntaxHint />}
+      />
+      <AssistantButton
+        value={search.ask}
+        onAsk={(ask) => go((s) => ({ ...s, ask }))}
+        examples={COLLECTION_EXAMPLES}
+      />
+    </div>
   );
 }
 

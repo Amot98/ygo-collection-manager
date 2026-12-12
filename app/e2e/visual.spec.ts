@@ -36,6 +36,25 @@ test.describe("screens look like they did", () => {
     ["Sombre", "dark"],
     ["Clair", "light"],
   ] as const) {
+    test(`search assistant, ${slug}`, async ({ page }) => {
+      await choose(page, mode, "Magicien Sombre");
+      await page.getByRole("link", { name: /^Collection \d/ }).click();
+      await page.getByRole("button", { name: "Assistant", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "Assistant de recherche" });
+      await dialog.getByLabel("Votre demande").fill("dragon lumière niveau 8");
+      await expect(page).toHaveScreenshot(`assistant-dialog-${slug}.png`);
+      await expectAccessible(page, `assistant dialog ${slug}`);
+      await dialog.getByLabel("Votre demande").press("Enter");
+      await expect(page.getByText("2 résultats")).toBeVisible();
+      await expect(page).toHaveScreenshot(`assistant-reading-${slug}.png`);
+      await expectAccessible(page, `assistant reading ${slug}`);
+    });
+  }
+
+  for (const [mode, slug] of [
+    ["Sombre", "dark"],
+    ["Clair", "light"],
+  ] as const) {
     test(`estimated value over time, ${slug}`, async ({ page }) => {
       await choose(page, mode, "Magicien Sombre");
       await page.getByRole("link", { name: /^Collection \d/ }).click();
