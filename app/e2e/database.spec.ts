@@ -196,4 +196,26 @@ test.describe("La Database", () => {
     await expect(removed).toBeHidden();
     await expect(dialog.getByRole("table")).toContainText("LOB-005");
   });
+
+  test("a printing added by hand is in the price table, its prices empty until an import prices it", async ({
+    page,
+  }) => {
+    await openApp(page, { path: "/database?q=magicien sombre" });
+    const card = page.getByRole("article", { name: "Magicien Sombre" });
+    await card.getByRole("button", { name: "Corriger les impressions de Magicien Sombre" }).click();
+    const dialog = page.getByRole("dialog", { name: "Impressions de Magicien Sombre" });
+    await dialog.getByRole("button", { name: /^Set : / }).click();
+    await page.getByRole("option", { name: /^MFC · / }).click();
+    await dialog.getByLabel("Numéro").fill("001");
+    await dialog.getByLabel("Rareté").click();
+    await page.getByRole("option", { name: /Super Rare/ }).click();
+    await dialog.getByRole("button", { name: "Ajouter l'impression" }).click();
+    await expect(dialog.getByRole("row", { name: /MFC-001/ })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await card.getByRole("button", { name: "Prix par impression" }).click();
+    const added = card.getByRole("row", { name: /MFC/ });
+    await expect(added).toContainText("Pas de prix");
+    await expect(card.getByRole("row", { name: /LOB/ }).first()).toContainText("€");
+  });
 });

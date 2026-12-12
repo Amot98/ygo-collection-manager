@@ -18,12 +18,14 @@ import {
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
+  CardPrinting_Serialize as CardPrinting,
   DatabaseItem_Serialize as DatabaseItem,
   DatabaseRarity,
   PrintingPrice_Serialize as PrintingPrice,
 } from "@/bindings";
 import { toCoreError } from "@/api/core";
 import {
+  useCard,
   useCardPrices,
   useChoosePriceRarity,
   useDatabaseSearch,
@@ -483,7 +485,9 @@ export function DatabaseCard({
                   {t("database.viewCopies", { count: owned })}
                 </Button>
               )}
-              {price && (
+              {/* A printing without a Cardmarket product yet (one the user added) still opens the
+                  table, its prices empty. */}
+              {(price || printingsCount > 0) && (
                 <CollapsiblePrimitive.Trigger asChild>
                   <Button size="sm" variant="text">
                     {pricesOpen ? t("common.hide") : t("database.showPrices")}
@@ -780,20 +784,27 @@ function MarketPrice({ item }: { item: DatabaseItem }) {
   );
 }
 
-/** « Prix du marché par impression »: every Cardmarket product of the card. */
+/**
+ * « Prix du marché par impression »: every Cardmarket product of the card, then the printings no
+ * product prices yet (one the user added, until the next price import), their prices empty.
+ */
 function PricesPanel({ passcode }: { passcode: number }) {
   const { t } = useTranslation();
   const format = useFormat();
+  const lang = useSettings().data?.cardLanguage ?? "fr";
   const prices = useCardPrices(passcode);
+  const detail = useCard(passcode, lang);
   const remove = useRemovePriceProduct("remove");
   const restore = useRemovePriceProduct("restore");
-  if (prices.isPending) return <Spinner label={t("states.loading")} />;
+  if (prices.isPending || detail.isPending) return <Spinner label={t("states.loading")} />;
   const all = prices.data ?? [];
-  if (all.length === 0) return <p className="text-caption text-fg-secondary">{t("database.noPrices")}</p>;
   // The products the user removed (not the card: a rarity Cardmarket lists by mistake) are listed
   // apart, to be restored.
   const rows = all.filter((r) => !r.removed);
   const removed = all.filter((r) => r.removed);
+  const unpriced = unpricedPrintings(detail.data?.printings ?? [], all);
+  if (rows.length === 0 && removed.length === 0 && unpriced.length === 0)
+    return <p className="text-caption text-fg-secondary">{t("database.noPrices")}</p>;
   // A set code standing for several Cardmarket expansions (LOB, its reprints, its 25th
   // anniversary edition): each row then says which one it comes from.
   const expansions = new Map<string, Set<number>>();
@@ -813,9 +824,11 @@ function PricesPanel({ passcode }: { passcode: number }) {
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-2">
         <h4 className="text-body-strong">{t("database.pricesTitle")}</h4>
-        <span className="text-caption text-fg-secondary">
-          {t("database.pricesSource", { date: format.date(updated) })}
-        </span>
+        {updated && (
+          <span className="text-caption text-fg-secondary">
+            {t("database.pricesSource", { date: format.date(updated) })}
+          </span>
+        )}
       </div>
       <table className="w-full text-body">
         <thead className="text-left text-caption text-fg-secondary">
@@ -883,6 +896,31 @@ function PricesPanel({ passcode }: { passcode: number }) {
               </td>
             </tr>
           ))}
+          {unpriced.map((printing) => (
+            <tr key={`${printing.set}|${printing.rarity}`} className="border-t border-border">
+              <td className="py-1.5">
+                <span className="font-mono text-code">{printing.set}</span>{" "}
+                <span className="text-fg-secondary">{printing.setName}</span>
+                <span className="ml-2 inline-flex items-center gap-2 align-middle">
+                  {printing.rarity !== "UNKNOWN" && <RarityBadge rarity={printing.rarity} full />}
+                  <span className="text-caption text-fg-secondary">{t("card.unpriced")}</span>
+                </span>
+              </td>
+              <td className="py-1.5 text-right">
+                <Price cents={null} accent />
+              </td>
+              <td className="py-1.5 text-right">
+                <Price cents={null} />
+              </td>
+              <td className="py-1.5 text-right">
+                <Price cents={null} />
+              </td>
+              <td className="py-1.5 text-right">
+                <Price cents={null} />
+              </td>
+              <td className="py-1.5 pl-4" />
+            </tr>
+          ))}
         </tbody>
       </table>
       {removed.length > 0 && (
@@ -917,6 +955,20 @@ function PricesPanel({ passcode }: { passcode: number }) {
       )}
     </div>
   );
+}
+
+/**
+ * The card's printings in a set where Cardmarket has no product of it (removed ones included: the
+ * user already dealt with that set), one per (set, rarity).
+ */
+function unpricedPrintings(printings: CardPrinting[], products: PrintingPrice[]): CardPrinting[] {
+  const seen = new Set<string>();
+  return printings.filter((p) => {
+    const key = `${p.set}|${p.rarity}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return !products.some((r) => r.setCode === p.set);
+  });
 }
 
 /**

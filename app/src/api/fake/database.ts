@@ -583,7 +583,11 @@ export class FakeDatabase {
   ) {
     return {
       card: this.toCard(c, lang),
-      printingsCount: c.printings.length,
+      // The user's corrections applied, as the core counts `set_cards`.
+      printingsCount:
+        c.printings.length +
+        this.corrections(c.passcode, "ADD").length -
+        this.corrections(c.passcode, "REMOVE").length,
       printing,
       owned: this.owned(c.passcode, set),
       price: this.prices.best([c.passcode], set)[0] ?? null,
