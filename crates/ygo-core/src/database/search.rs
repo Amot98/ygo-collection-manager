@@ -18,6 +18,7 @@ use specta::Type;
 use crate::collection::cards::CardOwnership;
 use crate::collection::search::{Sort, SortDirection};
 use crate::collection::{cards, store as collection_store};
+use crate::database::criteria::{CardCriteria, card_conditions, placeholders};
 use crate::database::model::Card;
 use crate::error::{AppError, AppResult, FieldError};
 use crate::prices::query::{PrintingPrice, best_prices_in};
@@ -290,42 +291,7 @@ pub fn search(db: &Db, query: DatabaseQuery) -> AppResult<DatabaseResults> {
             _ => {}
         }
 
-        let mut any = |column: &str, values: Vec<Value>, args: &mut Vec<Value>| {
-            if !values.is_empty() {
-                let list = placeholders(args, values.into_iter());
-                conditions.push(format!("{column} in ({list})"));
-            }
-        };
-        any("c.ban_tcg", f.limit.iter().map(|l| Value::Integer((*l).into())).collect(), &mut args);
-        any("c.frame", f.frame.iter().map(|v| Value::Text(v.as_str().into())).collect(), &mut args);
-        any("c.attribute", f.attribute.iter().map(|v| Value::Text(v.as_str().into())).collect(), &mut args);
-        any("c.type", f.card_type.iter().map(|v| Value::Text(v.as_str().into())).collect(), &mut args);
-        any("c.archetype", f.archetype.iter().cloned().map(Value::Text).collect(), &mut args);
-        if !f.subtype.is_empty() {
-            let list = placeholders(&mut args, f.subtype.iter().map(|v| Value::Text(v.as_str().into())));
-            conditions.push(format!(
-                "exists (select 1 from card_subtypes s where s.passcode = c.passcode and s.subtype in ({list}))"
-            ));
-        }
-        if let Some(extra) = f.extra {
-            args.push(Value::Integer(extra.into()));
-            conditions.push(format!("c.extra = ?{}", args.len()));
-        }
-        for (column, op, bound) in [
-            ("c.level", ">=", f.min_level),
-            ("c.level", "<=", f.max_level),
-            ("c.atk", ">=", f.min_atk),
-            ("c.atk", "<=", f.max_atk),
-            ("c.def", ">=", f.min_def),
-            ("c.def", "<=", f.max_def),
-        ] {
-            if let Some(bound) = bound {
-                args.push(Value::Integer(bound.into()));
-                // An ATK or DEF of « ? » (stored -1) is no value: a range never matches it.
-                let known = if column == "c.level" { String::new() } else { format!("{column} >= 0 and ") };
-                conditions.push(format!("{known}{column} {op} ?{}", args.len()));
-            }
-        }
+        card_conditions("c", &CardCriteria::from(f), &mut args, &mut conditions);
 
         let body = format!(
             " from cards c left join card_translations t on t.passcode = c.passcode and t.lang = ?1{from}{}",
@@ -463,15 +429,6 @@ fn order_by(sort: &[Sort<DatabaseSortField>], ranked: bool, in_set: bool) -> Str
         keys.push("sp.number asc".into());
     }
     keys.join(", ")
-}
-
-fn placeholders(args: &mut Vec<Value>, values: impl Iterator<Item = Value>) -> String {
-    let mut list = Vec::new();
-    for value in values {
-        args.push(value);
-        list.push(format!("?{}", args.len()));
-    }
-    list.join(", ")
 }
 
 fn rarity_list(text: Option<&str>) -> Vec<DatabaseRarity> {

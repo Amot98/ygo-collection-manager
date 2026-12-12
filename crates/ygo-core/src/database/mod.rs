@@ -2,6 +2,7 @@
 //! Reference data, reconstructible from upstream at any time — unlike the collection.
 
 pub mod corrections;
+pub(crate) mod criteria;
 pub mod import;
 pub mod model;
 pub mod search;
