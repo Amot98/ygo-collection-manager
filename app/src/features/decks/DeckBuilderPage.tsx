@@ -90,7 +90,7 @@ export function DeckBuilderPage() {
   if (id && saved.isError) {
     const notFound = toCoreError(saved.error).code === "NOT_FOUND";
     return (
-      <div className="overflow-y-auto px-8 py-6">
+      <div className="relative overflow-y-auto px-8 py-6">
         <EmptyState
           role={notFound ? "status" : "alert"}
           tone={notFound ? "primary" : "error"}
@@ -458,7 +458,7 @@ function Builder({ id, saved }: { id: string | null; saved: Deck | null }) {
       accessibility={{ announcements, screenReaderInstructions: { draggable: t("decks.dnd.instructions") } }}
     >
       <div className="flex min-h-0 flex-1">
-        <div className="@container flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-7 py-6">
+        <div className="@container relative flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-7 py-6">
           <Link
             to="/decks"
             className="inline-flex items-center gap-2 self-start text-body-strong text-primary-text"

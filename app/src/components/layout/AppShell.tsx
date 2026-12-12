@@ -89,7 +89,7 @@ function Shell() {
   if (fullPage) {
     return (
       <div className="flex h-full flex-col">
-        <main className="min-h-0 flex-1 overflow-auto bg-background">
+        <main className="relative min-h-0 flex-1 overflow-auto bg-background">
           <Outlet />
         </main>
         <Overlays />
@@ -129,7 +129,7 @@ function Shell() {
             <Outlet />
           </main>
         ) : (
-          <main className="min-h-0 flex-1 overflow-auto bg-background px-8 py-6">
+          <main className="relative min-h-0 flex-1 overflow-auto bg-background px-8 py-6">
             <IntegrityBanner />
             <UpdateBanner />
             <Outlet />

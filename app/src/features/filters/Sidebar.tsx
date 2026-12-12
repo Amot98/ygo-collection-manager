@@ -35,7 +35,7 @@ export function FilterSidebar({
           </span>
         )}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5">
+      <div className="relative min-h-0 flex-1 overflow-y-auto px-5">
         <div className="border-b border-border pb-3">{saved}</div>
         {children}
       </div>

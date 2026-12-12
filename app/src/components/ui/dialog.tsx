@@ -76,7 +76,7 @@ export function DialogContent({
         {...props}
       >
         <Header title={title} description={description} onCloseLabel={t("common.close")} />
-        <div className="-mx-6 min-h-0 flex-1 overflow-y-auto px-6">{children}</div>
+        <div className="relative -mx-6 min-h-0 flex-1 overflow-y-auto px-6">{children}</div>
         {footer && <div className="flex flex-wrap items-center justify-end gap-2">{footer}</div>}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
@@ -113,7 +113,7 @@ export function SheetContent({
         <div className="px-5 pt-5 pb-3">
           <Header title={title} description={description} onCloseLabel={t("common.close")} />
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">{children}</div>
+        <div className="relative min-h-0 flex-1 overflow-y-auto px-5 pb-4">{children}</div>
         {footer && <div className="border-t border-border px-5 py-4">{footer}</div>}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>

@@ -84,7 +84,7 @@ export function DecksSidebar() {
       </label>
       <nav
         aria-label={t("decks.title")}
-        className="-mx-2 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pb-3"
+        className="relative -mx-2 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pb-3"
       >
         {creating && openDeck && openDeck.deckId === null && (
           <DeckRowShell active name={openDeck.name || t("decks.defaultName")} dirty={openDeck.dirty}>

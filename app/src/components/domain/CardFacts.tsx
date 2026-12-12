@@ -26,7 +26,7 @@ export function CardFacts({ card }: { card: Card }) {
         <p className="text-body whitespace-pre-line text-fg-secondary">{card.pendulumText}</p>
       )}
       {card.description && (
-        <p className="max-h-72 overflow-y-auto text-body whitespace-pre-line text-fg-secondary">
+        <p className="relative max-h-72 overflow-y-auto text-body whitespace-pre-line text-fg-secondary">
           {card.description}
         </p>
       )}

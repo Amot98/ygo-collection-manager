@@ -431,6 +431,17 @@ test.describe("Decks", () => {
     await expect(page.getByRole("heading", { name: "Mes decks", level: 1 })).toBeVisible();
   });
 
+  test("the list view keeps the window from scrolling past the builder", async ({ page }) => {
+    // Hidden labels of the opening hand once escaped the deck's scrolling column and lengthened
+    // the page itself.
+    await openApp(page, { path: `/decks/${DARK_MAGICIAN}?view=list` });
+    const hand = page.getByRole("region", { name: "Main de départ" });
+    for (let i = 0; i < 4; i++) await hand.getByRole("button", { name: "Nouveau groupe" }).click();
+    await expect(hand.getByText("Chances pour Groupe 4 :")).toBeAttached();
+    const height = await page.evaluate(() => document.scrollingElement?.scrollHeight ?? 0);
+    expect(height).toBeLessThanOrEqual(page.viewportSize()?.height ?? 0);
+  });
+
   test("the list view edits the deck and shows each check", async ({ page }) => {
     await openApp(page, { path: `/decks/${DARK_MAGICIAN}?view=list` });
     const list = page.getByRole("list", { name: "Main deck en liste" });

@@ -120,7 +120,7 @@ export function DeckPanel({
         onResize={(value) => setWidth("panel", value)}
         onReset={() => reset("panel")}
       />
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pt-5 pb-6">
+      <div className="relative flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pt-5 pb-6">
         <div className="flex items-baseline gap-2">
           <h2 className="flex-1 font-display text-h3">{t("decks.panel.title")}</h2>
           {results.data && (
