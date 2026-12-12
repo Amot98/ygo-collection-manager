@@ -47,7 +47,8 @@ mismatch.
 There is no CI, by choice (no GitHub Actions minutes): `scripts/release.ps1` runs every check,
 builds the per-user NSIS installer (no administrator, `%LOCALAPPDATA%`, Start menu and desktop
 shortcuts), signs the updater artifacts, writes `latest.json`, and with `-Publish` creates the
-GitHub release. Installed copies read `latest.json` from the URL in `src-tauri/tauri.conf.json`
+GitHub release and deletes the older ones (their tags are kept: only the latest release is needed
+for updates). Installed copies read `latest.json` from the URL in `src-tauri/tauri.conf.json`
 (`plugins.updater.endpoints`) and install a new version only when the user clicks **Mettre à jour**.
 
 - **Every release has its notes, in French and English**: `app/release-notes/fr/X.Y.Z.md` and

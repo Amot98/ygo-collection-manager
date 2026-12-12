@@ -4,7 +4,8 @@
 #   scripts/release.ps1                  checks and tests everything, builds the signed installer,
 #                                        the portable zip, latest.json and the release notes
 #                                        (app/release-notes/{fr,en}/<version>.md, written before)
-#   scripts/release.ps1 -Publish         ...then creates the GitHub release v<version> with them
+#   scripts/release.ps1 -Publish         ...then creates the GitHub release v<version> with them,
+#                                        and deletes the older releases (their tags are kept)
 #   scripts/release.ps1 -SkipTests       build only, for trying an installer (refuses -Publish)
 #
 # The version is the workspace Cargo.toml's (bump it with `node scripts/set-version.mjs 1.0.1`),
@@ -130,6 +131,14 @@ try {
                 --repo $Repository --target $commit --title "ygo $version" --notes-file $notesFile
         }
         Write-Host "Published: https://github.com/$Repository/releases/tag/$tag"
+        # Only the newest release is kept: installed copies read releases/latest/download/latest.json
+        # and jump straight to it. Older releases are deleted, their tags kept (notes link to them).
+        $older = gh release list --repo $Repository --limit 1000 --json tagName --jq '.[].tagName' |
+            Where-Object { $_ -and $_ -ne $tag }
+        foreach ($old in $older) {
+            Invoke-Checked "gh release delete $old" { gh release delete $old --repo $Repository --yes }
+            Write-Host "Deleted release $old (tag kept)"
+        }
         $visibility = gh repo view $Repository --json visibility --jq .visibility
         if ($visibility -ne 'PUBLIC') {
             Write-Warning "$Repository is ${visibility}: only its collaborators can download this release, and installed copies cannot read latest.json to update themselves. Make the repository public, or publish to a public releases-only repository (-Repository) whose URL is in plugins.updater.endpoints."
